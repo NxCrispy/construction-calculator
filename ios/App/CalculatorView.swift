@@ -1,10 +1,22 @@
 import SwiftUI
 import UIKit
 
+/// When set, the calculator is used to type a value for a tool field.
+struct ValueInput {
+    enum Kind { case length, number }
+    let title: String
+    let kind: Kind
+    let use: (Quantity) -> Void
+}
+
 struct CalculatorView: View {
     @Environment(CalculatorStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    /// Set when typing a value for a tool field (shows Cancel / Use instead of History / Settings).
+    var input: ValueInput? = nil
     @State private var showHistory = false
     @State private var showSettings = false
+    @State private var showTools = false
     /// "2nd" swaps the unit keys for ( ) √ x² xⁿ π %.
     @State private var second = false
     /// The fraction key swaps the number keys for 1/16 … 15/16.
@@ -38,25 +50,76 @@ struct CalculatorView: View {
         }
         .sheet(isPresented: $showHistory) { HistoryView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showTools) { ToolsView() }
     }
 
     // MARK: Top bar
 
+    @ViewBuilder
     private var topBar: some View {
-        HStack {
-            Button { showHistory = true } label: {
-                Image(systemName: "clock.arrow.circlepath").padding(8)
+        if let input {
+            HStack {
+                Button("Cancel") { dismiss() }
+                Spacer()
+                Text(input.title).font(.headline)
+                Spacer()
+                Button("Use") { use(input) }.fontWeight(.semibold)
             }
-            .accessibilityLabel("History")
-            Spacer()
-            Button { showSettings = true } label: {
-                Image(systemName: "gearshape").padding(8)
+            .tint(.orange)
+            .padding(.horizontal, 6)
+            .padding(.top, 12)
+        } else {
+            HStack {
+                Button { showHistory = true } label: {
+                    Image(systemName: "clock.arrow.circlepath").padding(8)
+                }
+                .accessibilityLabel("History")
+                Spacer()
+                Button { showTools = true } label: {
+                    Image(systemName: "wrench.and.screwdriver").padding(8)
+                }
+                .accessibilityLabel("Tools")
+                Button { showSettings = true } label: {
+                    Image(systemName: "gearshape").padding(8)
+                }
+                .accessibilityLabel("Settings")
             }
-            .accessibilityLabel("Settings")
+            .font(.title3)
+            .foregroundStyle(.secondary)
+            .padding(.top, 4)
         }
-        .font(.title3)
-        .foregroundStyle(.secondary)
-        .padding(.top, 4)
+    }
+
+    /// Hands the typed value back to the tool field. A plain number counts as inches (or mm in metric).
+    private func use(_ input: ValueInput) {
+        let state = store.state
+        var value: Quantity?
+        if state.showingResult {
+            value = state.result
+        } else if !state.tokens.isEmpty {
+            value = try? Evaluator.evaluate(state.tokens)
+        }
+        guard var q = value else {
+            store.state.errorMessage = state.tokens.isEmpty ? "Type a value first" : CalcError.incomplete.message
+            return
+        }
+        switch input.kind {
+        case .length:
+            if q.dimension == 0 {
+                q = Quantity(value: q.value * (store.isMetric ? LengthUnit.millimeter.inches : 1), dimension: 1)
+            }
+            guard q.dimension == 1 else {
+                store.state.errorMessage = "Enter a length"
+                return
+            }
+        case .number:
+            guard q.dimension == 0 else {
+                store.state.errorMessage = "Enter a number without units"
+                return
+            }
+        }
+        input.use(q)
+        dismiss()
     }
 
     // MARK: Display
@@ -449,5 +512,23 @@ enum MeasureText {
         }
         if !plain.isEmpty { result.append(.plain(plain)) }
         return result
+    }
+}
+
+/// The calculator keypad, opened to fill in one tool field.
+struct ValueInputSheet: View {
+    let input: ValueInput
+    let current: Quantity?
+    @State private var store = CalculatorStore(persistent: false)
+
+    var body: some View {
+        CalculatorView(input: input)
+            .environment(store)
+            .tint(.orange)
+            .onAppear {
+                if let current, store.state.tokens.isEmpty {
+                    store.state.tokens = [.answer(current)]
+                }
+            }
     }
 }

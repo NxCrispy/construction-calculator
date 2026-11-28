@@ -14,6 +14,19 @@ A clean construction calculator for iPhone. Type feet, inches, fractions, mm, cm
 - **Rounding:** fractions round to 1/16" by default (Settings: 1/2 to 1/64). A `≈` shows when an answer was rounded.
 - **History:** tap an answer to keep working from it, or tap **Steps** to see every calculation that led to it. Tap any step to work from that step's answer, or edit the calculation.
 
+## Tools
+
+Tap the wrench at the top. Every input opens the calculator keypad, so you can type fractions, any unit, or math (`8 ft − 1 1/2 in`). Each tool has an Imperial | Metric switch.
+
+- **Stairs:** total height (+ run or tread depth) → risers, riser height, treads, stringer, angle. Warns if a riser is over your max.
+- **Roof pitch:** rise and run, or angle and run → X/12, angle, slope %, rise per metre, rafter length.
+- **Diagonal / square:** any two of side A, side B, diagonal → the third. All three → how far out of square.
+- **Layout marks:** length + spacing on center (presets 16 in, 24 in, 400 mm…) → every mark and how many pieces.
+- **Even spacing:** length, piece width, max gap → pieces, exact gap, marks.
+- **Wall panels:** wall width and height, space between panels → panel sizes, edges, moulding and batten totals, with a drawing. Equal panels or a pattern like `1 2 1`.
+- **Rake wall:** low and high heights, length, stud spacing → every stud length and the top plate.
+- **Concrete:** slab/footing or round holes → m³ and yd³ (type in any unit, answer in either), with waste % and bag count.
+
 Typing rules:
 - A number after `ft` means inches (`5 ft 6` = 5 ft 6 in). After `cm` it means mm.
 - A plain number added to a length uses the unit you were just using (`10 ft + 2` = 12 ft).

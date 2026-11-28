@@ -10,6 +10,7 @@ final class CalculatorStore {
 
     var state: CalculatorState {
         didSet {
+            guard persistent else { return }
             if oldValue.history != state.history { saveHistory() }
             if oldValue.lengthUnit != state.lengthUnit || oldValue.areaUnit != state.areaUnit
                 || oldValue.volumeUnit != state.volumeUnit { saveUnits() }
@@ -30,10 +31,17 @@ final class CalculatorStore {
         didSet { UserDefaults.standard.set(useMarks, forKey: "useMarks") }
     }
 
+    /// Values typed into the tools (kept while the app is open).
+    var toolValues: [String: Quantity] = [:]
+    var toolText: [String: String] = [:]
+
+    /// False for the keypad used to fill in a tool field: it doesn't save history or units.
+    @ObservationIgnored private let persistent: Bool
     @ObservationIgnored private let tap = UIImpactFeedbackGenerator(style: .light)
     @ObservationIgnored private let notify = UINotificationFeedbackGenerator()
 
-    init() {
+    init(persistent: Bool = true) {
+        self.persistent = persistent
         let defaults = UserDefaults.standard
         var state = CalculatorState()
         if let data = defaults.data(forKey: Self.historyKey),
@@ -114,6 +122,23 @@ final class CalculatorStore {
         }
         let formatted = text(q, as: unit)
         return (formatted.exact ? "" : "≈ ") + formatted.text
+    }
+
+    // MARK: Tools
+
+    var isMetric: Bool {
+        get { state.lengthUnit.isMetric }
+        set { if newValue != isMetric { state.toggleSystem() } }
+    }
+
+    /// A length (in inches) in the user's current units, e.g. "7 ft 11 7/8 in" or "2435.2 mm".
+    func length(_ inches: Double) -> String {
+        text(Quantity(value: inches, dimension: 1)).text
+    }
+
+    /// A plain number with up to `places` decimals.
+    func number(_ value: Double, places: Int = 2) -> String {
+        MeasureFormat.decimal(value, places: places, suffix: "").text
     }
 
     /// What's on screen right now: the answer after "=", or the live answer while typing.

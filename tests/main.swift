@@ -205,5 +205,38 @@ closeCheck.press(.percent); closeCheck.press(.percent)
 check(closeCheck.tokens == [.number("5"), .percent], "% can't be typed twice")
 check(closeCheck.preview?.value == 0.05, "live answer shows for %")
 
+// Tools
+func near(_ a: Double?, _ b: Double, _ tolerance: Double = 0.001) -> Bool { a.map { abs($0 - b) < tolerance } ?? false }
+
+let stairs = Tools.stairs(totalRise: 108, totalRun: nil, treadDepth: 10, maxRiser: 7.75)
+check(stairs?.risers == 14 && near(stairs?.riserHeight, 7.714286) && stairs?.treads == 13, "stairs: 108 in rise → 14 risers of 7.71 in")
+check(near(stairs?.totalRun, 130) && near(stairs?.stringer, 169.0089) && near(stairs?.angle, 39.7188) && stairs?.overMaxRiser == false, "stairs: run, stringer, angle")
+check(Tools.stairs(totalRise: 108, totalRun: nil, treadDepth: 10, maxRiser: 7.75, risers: 13)?.overMaxRiser == true, "stairs: warns over max riser")
+
+let pitch = Tools.pitch(rise: 6, run: 12)
+check(near(pitch?.angle, 26.5651) && near(pitch?.perTwelve, 6) && near(pitch?.percent, 50) && near(pitch?.rafter, 13.4164), "pitch: 6/12")
+check(near(Tools.pitch(angle: 45, run: 12)?.rise, 12), "pitch: from 45°")
+
+check(near(Tools.triangle(sideA: 36, sideB: 48, diagonal: nil)?.diagonal, 60), "diagonal 3-4-5")
+check(near(Tools.triangle(sideA: 36, sideB: nil, diagonal: 60)?.sideB, 48), "missing side")
+check(near(Tools.triangle(sideA: 36, sideB: 48, diagonal: 60.25)?.outOfSquare, 0.25), "out of square by 1/4 in")
+
+check(Tools.layoutMarks(length: 96, spacing: 16, pieceWidth: 1.5) == [0, 15.25, 31.25, 47.25, 63.25, 79.25, 94.5], "layout: 16 in OC on 8 ft")
+
+let even = Tools.evenSpacing(length: 2500 / 25.4, pieceWidth: 40 / 25.4, maxGap: 100 / 25.4)
+check(even?.pieces == 18 && near(even.map { $0.gap * 25.4 }, 93.6842, 0.01), "even spacing: 18 pieces, 93.7 mm gaps")
+
+let rake = Tools.rakeWall(lowHeight: 96, highHeight: 120, wallLength: 120, spacing: 16, plates: 4.5)
+check(rake?.studs.count == 9 && near(rake?.studs.first?.length, 91.5) && near(rake?.studs.last?.length, 115.5) && near(rake?.topPlate, 122.3765), "rake wall")
+
+let slab = Tools.concrete(shape: .slab, length: 120, width: 120, diameter: nil, depth: 4, wastePercent: 10, bag: .lb80)
+check(near(slab.map { $0.volume / 46656 }, 1.358, 0.001) && slab?.bags == 62, "concrete slab: 1.36 yd³, 62 bags")
+let holes = Tools.concrete(shape: .round, length: nil, width: nil, diameter: 12, depth: 48, count: 4, wastePercent: 0, bag: .lb60)
+check(near(holes.map { $0.volume / 1728 }, 12.566, 0.001) && holes?.bags == 28, "concrete holes: 12.57 ft³, 28 bags")
+
+let panels = Tools.wallPanels(width: 144, height: 96, columns: [1, 2, 1], rows: [1], gap: 4, edge: 6)
+check(panels?.columnWidths == [31, 62, 31] && panels?.columnStarts == [6, 41, 107] && panels?.rowHeights == [84], "wall panels 1 2 1")
+check(Tools.pattern("1 2 1") == [1, 2, 1] && Tools.pattern("2,1") == [2, 1] && Tools.pattern("a") == nil, "panel pattern")
+
 print(failures == 0 ? "All engine tests passed." : "\(failures) engine test(s) failed.")
 exit(failures == 0 ? 0 : 1)

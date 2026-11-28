@@ -1,0 +1,140 @@
+import SwiftUI
+import UIKit
+
+/// Imperial | Metric switch at the top of each tool (shared with the calculator).
+struct SystemPicker: View {
+    @Environment(CalculatorStore.self) private var store
+
+    var body: some View {
+        @Bindable var store = store
+        Picker("Units", selection: $store.isMetric) {
+            Text("Imperial").tag(false)
+            Text("Metric").tag(true)
+        }
+        .pickerStyle(.segmented)
+    }
+}
+
+/// A tool input. Tap it to type the value with the calculator keypad (fractions, units, math).
+struct MeasureField: View {
+    @Environment(CalculatorStore.self) private var store
+    let title: String
+    let key: String
+    var kind: ValueInput.Kind = .length
+    var suffix: String = ""
+    var placeholder: String = "Enter"
+    @State private var editing = false
+
+    var body: some View {
+        let value = store.toolValues[key]
+        Button {
+            editing = true
+        } label: {
+            HStack {
+                Text(title).foregroundStyle(.primary)
+                Spacer()
+                Text(value.map { format($0) } ?? placeholder)
+                    .foregroundStyle(value == nil ? Color.secondary : Color.orange)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        .sheet(isPresented: $editing) {
+            ValueInputSheet(input: ValueInput(title: title, kind: kind) { store.toolValues[key] = $0 },
+                            current: value)
+        }
+        .swipeActions {
+            if value != nil {
+                Button("Clear", role: .destructive) { store.toolValues[key] = nil }
+            }
+        }
+    }
+
+    private func format(_ q: Quantity) -> String {
+        kind == .length ? store.length(q.value) : store.number(q.value) + suffix
+    }
+}
+
+/// Quick picks for common spacings (16" OC, 400 mm…).
+struct PresetRow: View {
+    @Environment(CalculatorStore.self) private var store
+    let key: String
+
+    var body: some View {
+        let presets: [(String, Double)] = store.isMetric
+            ? [("300 mm", 300 / 25.4), ("400 mm", 400 / 25.4), ("600 mm", 600 / 25.4)]
+            : [("12 in", 12), ("16 in", 16), ("19.2 in", 19.2), ("24 in", 24)]
+        HStack(spacing: 8) {
+            ForEach(presets, id: \.0) { preset in
+                Button(preset.0) { store.toolValues[key] = Quantity(value: preset.1, dimension: 1) }
+                    .buttonStyle(.bordered)
+                    .font(.callout)
+            }
+        }
+        .tint(.orange)
+    }
+}
+
+struct ResultRow: View {
+    let title: String
+    let value: String
+    var highlight = false
+    var warning = false
+
+    init(_ title: String, _ value: String, highlight: Bool = false, warning: Bool = false) {
+        self.title = title
+        self.value = value
+        self.highlight = highlight
+        self.warning = warning
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+            Spacer()
+            Text(value)
+                .font(highlight ? .title3.weight(.semibold) : .body)
+                .foregroundStyle(warning ? Color.red : (highlight ? Color.orange : Color.primary))
+                .multilineTextAlignment(.trailing)
+        }
+        .contextMenu {
+            Button { UIPasteboard.general.string = value } label: { Label("Copy", systemImage: "doc.on.doc") }
+        }
+    }
+}
+
+/// A numbered list of marks measured from the start.
+struct MarksSection: View {
+    @Environment(CalculatorStore.self) private var store
+    let title: String
+    let marks: [Double]
+
+    var body: some View {
+        Section(title) {
+            ForEach(Array(marks.enumerated()), id: \.offset) { index, mark in
+                HStack {
+                    Text("\(index + 1).").foregroundStyle(.secondary).monospacedDigit()
+                    Spacer()
+                    Text(store.length(mark)).monospacedDigit()
+                }
+            }
+        }
+    }
+}
+
+/// Count picker (risers, pieces) that shows the worked-out number until you change it.
+struct CountStepper: View {
+    let title: String
+    let value: Int
+    let range: ClosedRange<Int>
+    let set: (Int) -> Void
+
+    var body: some View {
+        Stepper(value: Binding(get: { value }, set: { set($0) }), in: range) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text("\(value)").font(.title3.weight(.semibold)).foregroundStyle(.orange)
+            }
+        }
+    }
+}
