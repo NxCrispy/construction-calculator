@@ -372,15 +372,18 @@ struct MeasureLine: View {
     let size: CGFloat
 
     var body: some View {
+        // On small lines (the grey ones), keep units and fractions big enough to read.
+        let unitScale: CGFloat = size < 24 ? 0.78 : 0.55
+        let fractionScale: CGFloat = size < 24 ? 0.66 : 0.46
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             ForEach(Array(MeasureText.segments(text).enumerated()), id: \.offset) { _, segment in
                 switch segment {
                 case .plain(let s):
                     Text(s).font(.system(size: size, weight: .regular, design: .rounded))
                 case .unit(let s):
-                    Text(s).font(.system(size: size * 0.55, weight: .regular, design: .rounded))
+                    Text(s).font(.system(size: size * unitScale, weight: .regular, design: .rounded))
                 case .fraction(let top, let bottom):
-                    StackedFraction(top: top, bottom: bottom, size: size * 0.46)
+                    StackedFraction(top: top, bottom: bottom, size: size * fractionScale)
                         .padding(.horizontal, size * 0.04)
                         // Line the fraction bar up with the middle of the numbers.
                         .alignmentGuide(.firstTextBaseline) { d in d.height / 2 + size * 0.36 }
