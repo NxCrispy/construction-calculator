@@ -52,3 +52,7 @@ Typing rules:
    - Secrets (same values as ThinkKey): `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID`, `ASC_API_PRIVATE_KEY_P8_BASE64`
    - Secret (new): `APP_PROFILE_BASE64` — the profile from step 2, base64-encoded (`base64 -i profile.mobileprovision`)
 5. Run **Actions → TestFlight → Run workflow** (or change `.github/testflight-trigger`). Then install from the TestFlight app.
+
+## Planned
+
+- **Camera mode:** measure from a photo using known sizes, with a level line when taking the photo. See `docs/CAMERA-PLAN.md`.
