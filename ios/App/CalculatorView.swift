@@ -7,7 +7,7 @@ struct CalculatorView: View {
     @State private var showSettings = false
     /// "2nd" swaps the unit keys for ( ) √ x² xⁿ π %.
     @State private var second = false
-    /// The a/b key swaps the number keys for 1/16 … 15/16.
+    /// The fraction key swaps the number keys for 1/16 … 15/16.
     @State private var showFractions = false
 
     /// Units on the keypad (meters can still appear in old history, but aren't typed).
@@ -231,10 +231,12 @@ struct CalculatorView: View {
         return Grid(horizontalSpacing: 10, verticalSpacing: 10) {
             GridRow {
                 key(isEmpty && !showingResult ? "AC" : "C", .function, keyHeight) { store.press(.clear) }
-                key("a/b", showFractions ? .selected : .function, keyHeight,
-                    label: showFractions ? "Close fractions" : "Fractions") {
+                key(showFractions ? .selected : .function, keyHeight,
+                    label: showFractions ? "Close fractions" : "Fractions", action: {
                     showFractions.toggle()
                     if store.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+                }) {
+                    FractionKeyIcon()
                 }
                 key(systemImage: "delete.left", .function, keyHeight, label: "Delete") { store.press(.backspace) }
                 key("÷", .op, keyHeight) { store.press(.op(.divide)) }
@@ -247,16 +249,19 @@ struct CalculatorView: View {
                             let index = row * 4 + column
                             if index < Self.sixteenths.count {
                                 let fraction = Self.sixteenths[index]
-                                key("\(fraction.0)/\(fraction.1)", .fraction, keyHeight,
-                                    label: "\(fraction.0) over \(fraction.1)") {
+                                key(.fraction, keyHeight, label: "\(fraction.0) over \(fraction.1)", action: {
                                     store.press(.fraction(fraction.0, fraction.1))
                                     showFractions = false
+                                }) {
+                                    StackedFraction(top: "\(fraction.0)", bottom: "\(fraction.1)", size: min(18, keyHeight * 0.3))
                                 }
                             } else {
                                 // Any other fraction: type the top number first, tap this, then the bottom number.
-                                key("x/y", .function, keyHeight, label: "Other fraction") {
+                                key(.function, keyHeight, label: "Other fraction", action: {
                                     store.press(.slash)
                                     showFractions = false
+                                }) {
+                                    StackedFraction(top: "x", bottom: "y", size: min(18, keyHeight * 0.3))
                                 }
                             }
                         }
@@ -284,6 +289,14 @@ struct CalculatorView: View {
             }
         }
         .animation(.snappy(duration: 0.15), value: showFractions)
+    }
+
+    private func key<Content: View>(_ kind: KeyStyle.Kind, _ height: CGFloat, label: String,
+                                    action: @escaping () -> Void,
+                                    @ViewBuilder content: () -> Content) -> some View {
+        Button(action: action, label: content)
+            .buttonStyle(KeyStyle(kind: kind, height: height))
+            .accessibilityLabel(label)
     }
 
     private func digit(_ d: Int, _ height: CGFloat) -> some View {
@@ -346,5 +359,42 @@ struct KeyStyle: ButtonStyle {
         case .function, .unit: return Color(.tertiarySystemFill)
         case .op, .equals, .selected: return Color.orange
         }
+    }
+}
+
+/// The fraction key: a box over 16.
+struct FractionKeyIcon: View {
+    var body: some View {
+        VStack(spacing: 3) {
+            RoundedRectangle(cornerRadius: 2)
+                .stroke(lineWidth: 2)
+                .frame(width: 15, height: 10)
+            Rectangle()
+                .frame(width: 22, height: 2)
+            Text("16")
+                .font(.system(size: 14, weight: .medium, design: .rounded))
+        }
+    }
+}
+
+/// A fraction written top over bottom, like 3 over 8.
+struct StackedFraction: View {
+    let top: String
+    let bottom: String
+    var size: CGFloat = 18
+
+    var body: some View {
+        let wider = top.count >= bottom.count ? top : bottom
+        VStack(spacing: 2) {
+            Text(top)
+            // The bar is as wide as the longer number.
+            Text(wider)
+                .hidden()
+                .frame(height: 1.5)
+                .overlay(Rectangle().frame(height: 1.5))
+            Text(bottom)
+        }
+        .font(.system(size: size, weight: .regular, design: .rounded))
+        .lineLimit(1)
     }
 }
