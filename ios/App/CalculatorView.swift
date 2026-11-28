@@ -81,12 +81,8 @@ struct CalculatorView: View {
         }
 
         return VStack(alignment: .trailing, spacing: 4) {
-            Text(topLine)
-                .font(.body)
+            FittedMeasure(text: topLine, sizes: [17, 15, 13])
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .truncationMode(.head)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if approximate {
                     Text("≈")
@@ -94,21 +90,13 @@ struct CalculatorView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("about")
                 }
-                Text(Self.styled(mainLine, size: 46))
+                FittedMeasure(text: mainLine, sizes: [46, 40, 34, 29, 25])
                     .foregroundStyle(state.showingResult ? Color.orange : Color.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    // While typing a long calculation, keep the end (what you just typed) in view.
-                    .truncationMode(.head)
-                    .contentTransition(.numericText())
             }
             // The answer in the other system (metric under feet, feet under mm). Tap to switch.
             Button { store.press(.convert) } label: {
-                Text(otherLine ?? " ")
-                    .font(.body)
+                FittedMeasure(text: otherLine ?? " ", sizes: [17, 15, 13])
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
             }
             .buttonStyle(.plain)
             .disabled(otherLine == nil)
@@ -129,47 +117,6 @@ struct CalculatorView: View {
             }
         }
         .animation(.snappy(duration: 0.15), value: mainLine)
-    }
-
-    // MARK: Number styling
-
-    private static let unitWords = ["ft²", "ft³", "in²", "yd³", "cm²", "m²", "m³", "ft", "in", "mm", "cm", "m", "L", "'", "\""]
-
-    /// Numbers at full size, unit labels smaller: 5 in + 7 in, 7' 11 7/8".
-    static func styled(_ text: String, size: CGFloat) -> AttributedString {
-        var out = AttributedString()
-        var plain = ""
-
-        func addPlain() {
-            guard !plain.isEmpty else { return }
-            var piece = AttributedString(plain)
-            piece.font = .system(size: size, weight: .regular, design: .rounded)
-            out += piece
-            plain = ""
-        }
-
-        var index = text.startIndex
-        while index < text.endIndex {
-            let rest = text[index...]
-            let before = index == text.startIndex ? nil : text[text.index(before: index)]
-            let startsUnit = before == nil || before == " " || before!.isNumber || before == ")"
-            if startsUnit, let unit = unitWords.first(where: { word in
-                guard rest.hasPrefix(word) else { return false }
-                let end = text.index(index, offsetBy: word.count)
-                return end == text.endIndex || !text[end].isLetter
-            }) {
-                addPlain()
-                var piece = AttributedString(unit)
-                piece.font = .system(size: size * 0.55, weight: .regular, design: .rounded)
-                out += piece
-                index = text.index(index, offsetBy: unit.count)
-            } else {
-                plain.append(text[index])
-                index = text.index(after: index)
-            }
-        }
-        addPlain()
-        return out
     }
 
     // MARK: Units / 2nd row
@@ -396,5 +343,107 @@ struct StackedFraction: View {
         }
         .font(.system(size: size, weight: .regular, design: .rounded))
         .lineLimit(1)
+    }
+}
+
+// MARK: - Measurement text with stacked fractions
+
+/// A measurement or calculation on one line: numbers full size, units small, fractions stacked (3 over 8).
+/// Uses the largest size that fits; if even the smallest doesn't, it scrolls and keeps the end in view.
+struct FittedMeasure: View {
+    let text: String
+    let sizes: [CGFloat]
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach(sizes, id: \.self) { size in
+                MeasureLine(text: text, size: size)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                MeasureLine(text: text, size: sizes.last ?? 17)
+            }
+            .defaultScrollAnchor(.trailing)
+        }
+    }
+}
+
+struct MeasureLine: View {
+    let text: String
+    let size: CGFloat
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            ForEach(Array(MeasureText.segments(text).enumerated()), id: \.offset) { _, segment in
+                switch segment {
+                case .plain(let s):
+                    Text(s).font(.system(size: size, weight: .regular, design: .rounded))
+                case .unit(let s):
+                    Text(s).font(.system(size: size * 0.55, weight: .regular, design: .rounded))
+                case .fraction(let top, let bottom):
+                    StackedFraction(top: top, bottom: bottom, size: size * 0.46)
+                        .padding(.horizontal, size * 0.04)
+                        // Line the fraction bar up with the middle of the numbers.
+                        .alignmentGuide(.firstTextBaseline) { d in d.height / 2 + size * 0.36 }
+                }
+            }
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+    }
+}
+
+enum MeasureText {
+    enum Segment: Equatable {
+        case plain(String)
+        case unit(String)
+        case fraction(String, String)
+    }
+
+    private static let fractionPattern = try! NSRegularExpression(pattern: "(\\d+)/(\\d+)")
+    private static let unitWords = ["ft²", "ft³", "in²", "yd³", "cm²", "m²", "m³", "ft", "in", "mm", "cm", "m", "L", "'", "\""]
+
+    /// Splits "7 ft 11 7/8 in" into numbers, small units and stacked fractions.
+    static func segments(_ text: String) -> [Segment] {
+        var result: [Segment] = []
+        let ns = text as NSString
+        var cursor = 0
+        for match in fractionPattern.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            if match.range.location > cursor {
+                result += unitSegments(ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor)))
+            }
+            result.append(.fraction(ns.substring(with: match.range(at: 1)), ns.substring(with: match.range(at: 2))))
+            cursor = match.range.location + match.range.length
+        }
+        if cursor < ns.length {
+            result += unitSegments(ns.substring(from: cursor))
+        }
+        return result
+    }
+
+    private static func unitSegments(_ text: String) -> [Segment] {
+        var result: [Segment] = []
+        var plain = ""
+        var index = text.startIndex
+        while index < text.endIndex {
+            let rest = text[index...]
+            let before: Character? = index == text.startIndex ? nil : text[text.index(before: index)]
+            let startsUnit = before == nil || before == " " || before?.isNumber == true || before == ")"
+            if startsUnit, let unit = unitWords.first(where: { word in
+                guard rest.hasPrefix(word) else { return false }
+                let end = text.index(index, offsetBy: word.count)
+                return end == text.endIndex || !text[end].isLetter
+            }) {
+                if !plain.isEmpty { result.append(.plain(plain)); plain = "" }
+                result.append(.unit(unit))
+                index = text.index(index, offsetBy: unit.count)
+            } else {
+                plain.append(text[index])
+                index = text.index(after: index)
+            }
+        }
+        if !plain.isEmpty { result.append(.plain(plain)) }
+        return result
     }
 }
