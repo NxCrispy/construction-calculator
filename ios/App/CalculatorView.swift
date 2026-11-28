@@ -94,7 +94,7 @@ struct CalculatorView: View {
                 }
                 Text(mainLine)
                     .font(.system(size: 62, weight: .regular, design: .rounded))
-                    .lineLimit(2)
+                    .lineLimit(state.showingResult ? 1 : 2)
                     .minimumScaleFactor(0.3)
                     .multilineTextAlignment(.trailing)
                     .contentTransition(.numericText())
