@@ -44,7 +44,7 @@ Typing rules:
 
 **TestFlight** uploads a signed build. One-time setup — you can reuse ThinkKey's certificate and App Store Connect key:
 
-1. **Apple Developer → Identifiers:** new App ID, e.g. `com.thinkkey.buildcalc` (no extra capabilities).
+1. **Apple Developer → Identifiers:** new App ID, `com.thinkkey.constructioncalculator` (no extra capabilities).
 2. **Apple Developer → Profiles:** new *App Store Connect* distribution profile for that App ID, using your existing Apple Distribution certificate. Download it.
 3. **App Store Connect → Apps → +:** new app with that bundle ID (the name must be unique on the App Store).
 4. **GitHub repo → Settings → Secrets and variables → Actions:**
