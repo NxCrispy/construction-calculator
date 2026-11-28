@@ -80,29 +80,30 @@ struct CalculatorView: View {
 
         return VStack(alignment: .trailing, spacing: 4) {
             Text(topLine)
-                .font(.title3)
+                .font(.body)
                 .foregroundStyle(.secondary)
-                .lineLimit(2)
+                .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .multilineTextAlignment(.trailing)
+                .truncationMode(.head)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if approximate {
                     Text("≈")
-                        .font(.system(size: 34, weight: .light, design: .rounded))
+                        .font(.system(size: 28, weight: .light, design: .rounded))
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("about")
                 }
                 Text(mainLine)
-                    .font(.system(size: 62, weight: .regular, design: .rounded))
-                    .lineLimit(state.showingResult ? 1 : 2)
-                    .minimumScaleFactor(0.3)
-                    .multilineTextAlignment(.trailing)
+                    .font(.system(size: 46, weight: .regular, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    // While typing a long calculation, keep the end (what you just typed) in view.
+                    .truncationMode(.head)
                     .contentTransition(.numericText())
             }
             // The answer in the other system (metric under feet, feet under mm). Tap to switch.
             Button { store.press(.convert) } label: {
                 Text(otherLine ?? " ")
-                    .font(.title3)
+                    .font(.body)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
