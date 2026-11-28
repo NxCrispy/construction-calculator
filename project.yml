@@ -1,0 +1,36 @@
+name: BuildCalc
+options:
+  minimumXcodeGenVersion: 2.44.1
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    APP_BUNDLE_ID: com.example.buildcalc
+    APPLE_TEAM_ID: ""
+    APP_PROFILE_UUID: ""
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: "$(APPLE_TEAM_ID)"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SUPPORTS_MACCATALYST: NO
+targets:
+  BuildCalc:
+    type: application
+    platform: iOS
+    sources:
+      - path: ios/App
+        excludes:
+          - Info.plist
+      - path: ios/Engine
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID)"
+        INFOPLIST_FILE: ios/App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PROVISIONING_PROFILE_SPECIFIER: "$(APP_PROFILE_UUID)"
+        SKIP_INSTALL: NO

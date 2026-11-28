@@ -1,0 +1,121 @@
+import Foundation
+
+// Engine tests. Run on a Mac with:
+//   swiftc ios/Engine/*.swift tests/main.swift -o build/engine-tests && build/engine-tests
+
+var failures = 0
+func check(_ condition: Bool, _ label: String) {
+    if condition { print("OK  \(label)") } else { failures += 1; print("FAIL \(label)") }
+}
+
+/// Builds tokens from text like "5 ft 7 3/8 in + 25 cm". A fraction right after a whole number joins it.
+func tokens(_ text: String) -> [Token] {
+    var out: [Token] = []
+    for word in text.split(separator: " ").map(String.init) {
+        if let unit = LengthUnit(rawValue: word) {
+            out.append(.unit(unit))
+        } else if let op = Op(rawValue: word) {
+            out.append(.op(op))
+        } else if word.contains("/"), case .number(let prev)? = out.last, !prev.contains("/") {
+            out[out.count - 1] = .number(prev + " " + word)
+        } else {
+            out.append(.number(word))
+        }
+    }
+    return out
+}
+
+func result(_ text: String, _ unit: DisplayUnit, precision: Int = 16) -> String {
+    do { return MeasureFormat.format(try Evaluator.evaluate(tokens(text)), as: unit, precision: precision).text }
+    catch { return "ERR" }
+}
+
+let cases: [(String, DisplayUnit, String)] = [
+    ("5 ft 7 3/8 in + 2 ft 4 1/2 in", .feetInches, "7' 11 7/8\""),
+    ("5 ft 7 3/8 in", .millimeters, "1711.3 mm"),
+    ("25.4 mm", .inches, "1\""),
+    ("1 m", .feetInches, "3' 3 3/8\""),
+    ("10 ft ÷ 16 in", .number, "7.5"),
+    ("12 ft × 10 ft", .sqFeet, "120 ft²"),
+    ("10 ft × 10 ft × 4 in", .cuYards, "1.23 yd³"),
+    ("3 m × 4 m × 10 cm", .cuMeters, "1.2 m³"),
+    ("3/8 + 1/4", .fraction, "5/8"),
+    ("5 ft + 2", .feetInches, "7' 0\""),
+    ("5 ft 3 in + 2", .feetInches, "5' 5\""),
+    ("2 + 5 ft", .feetInches, "7' 0\""),
+    ("5 ft 6", .feetInches, "5' 6\""),
+    ("2 m 50", .meters, "2.5 m"),
+    ("7 in 3/8", .inches, "7 3/8\""),
+    ("− 3 in + 1 in", .inches, "-2\""),
+    ("8 ft × 3", .feetInches, "24' 0\""),
+    ("10 in ÷ 3", .inches, "3 5/16\""),
+    ("15.99 in", .feetInches, "1' 4\""),
+    ("100 mm + 2 in", .millimeters, "150.8 mm"),
+    ("3 × − 2", .number, "-6"),
+    ("1 in × 1 in × 1 in × 1 in", .number, "ERR"),
+    ("5 ÷ 2 ft", .number, "ERR"),
+    ("5 ft ÷ 0", .number, "ERR"),
+    ("12 ft × 10 ft + 3 ft", .number, "ERR"),
+    ("5 +", .number, "ERR"),
+    ("3/0", .number, "ERR"),
+]
+for (text, unit, expected) in cases {
+    let got = result(text, unit)
+    check(got == expected, "\(text) = \(got)  (expected \(expected))")
+}
+
+check(!MeasureFormat.format(Quantity(value: 10.0 / 3, dimension: 1), as: .inches, precision: 16).exact, "rounded values are marked approximate")
+check(result("10 in ÷ 3", .inches, precision: 64) == "3 21/64\"", "precision setting is used")
+
+// Keypad behaviour
+var calc = CalculatorState()
+for key: Key in [.digit(5), .unit(.foot), .digit(7), .fraction(3, 8), .unit(.inch), .op(.add), .digit(2), .unit(.foot), .equals] {
+    calc.press(key)
+}
+check(calc.showingResult, "equals shows a result")
+check(calc.result.map { MeasureFormat.format($0, as: calc.lengthUnit, precision: 16).text } == "7' 7 3/8\"", "keypad entry 5 ft 7 3/8 in + 2 ft")
+check(calc.history.count == 1, "result saved to history")
+
+calc.press(.unit(.millimeter))
+check(calc.lengthUnit == .millimeters, "unit key after = converts the answer")
+
+calc.press(.op(.multiply))
+calc.press(.digit(3))
+calc.press(.equals)
+check(calc.history.count == 2, "continuing from an answer saves a second entry")
+check(calc.history[0].steps.count == 1, "the new entry remembers the step it came from")
+check(calc.history[0].allSteps.count == 2, "full working has both steps")
+
+var fresh = CalculatorState()
+fresh.useAnswer(from: calc.history[1])
+fresh.press(.op(.subtract))
+fresh.press(.digit(1))
+fresh.press(.unit(.foot))
+fresh.press(.equals)
+check(fresh.history[0].steps == [calc.history[1].step], "using an answer from history keeps its working")
+
+fresh.edit(calc.history[1])
+check(fresh.tokens == calc.history[1].tokens && !fresh.showingResult, "edit puts the calculation back on screen")
+
+var fractionSwap = CalculatorState()
+fractionSwap.press(.digit(7))
+fractionSwap.press(.fraction(3, 8))
+fractionSwap.press(.fraction(5, 16))
+check(fractionSwap.tokens == [.number("7 5/16")], "tapping a second fraction replaces the first")
+fractionSwap.press(.backspace)
+fractionSwap.press(.backspace)
+fractionSwap.press(.backspace)
+fractionSwap.press(.backspace)
+check(fractionSwap.tokens == [.number("7")], "backspace removes the fraction cleanly")
+
+var metric = CalculatorState()
+metric.press(.digit(3)); metric.press(.unit(.meter)); metric.press(.op(.multiply))
+metric.press(.digit(4)); metric.press(.unit(.meter)); metric.press(.equals)
+check(metric.areaUnit == .sqMeters, "typing metric shows areas in m²")
+
+var error = CalculatorState()
+error.press(.digit(5)); error.press(.op(.divide)); error.press(.digit(0)); error.press(.equals)
+check(error.errorMessage == CalcError.divideByZero.message && error.history.isEmpty, "errors don't go into history")
+
+print(failures == 0 ? "All engine tests passed." : "\(failures) engine test(s) failed.")
+exit(failures == 0 ? 0 : 1)

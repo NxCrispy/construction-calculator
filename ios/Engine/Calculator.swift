@@ -1,0 +1,320 @@
+import Foundation
+
+/// One calculation that produced an answer.
+struct Step: Codable, Equatable {
+    var tokens: [Token]
+    var result: Quantity
+}
+
+/// A saved answer, plus every earlier step it was built from.
+struct HistoryItem: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var date = Date()
+    var tokens: [Token]
+    var result: Quantity
+    /// Earlier calculations this one continued from, oldest first (not including this one).
+    var steps: [Step] = []
+
+    var step: Step { Step(tokens: tokens, result: result) }
+    /// The full working: earlier steps followed by this one.
+    var allSteps: [Step] { steps + [step] }
+}
+
+enum Key: Equatable {
+    case digit(Int)
+    case dot
+    case slash
+    case fraction(Int, Int)
+    case unit(LengthUnit)
+    case op(Op)
+    case equals
+    case clear
+    case backspace
+}
+
+/// All calculator behaviour, kept free of UI so it can be tested on its own.
+struct CalculatorState {
+    static let historyLimit = 200
+    static let stepLimit = 30
+
+    var tokens: [Token] = []
+    var result: Quantity?
+    var showingResult = false
+    var errorMessage: String?
+
+    var lengthUnit: DisplayUnit = .feetInches
+    var areaUnit: DisplayUnit = .sqFeet
+    var volumeUnit: DisplayUnit = .cuYards
+
+    var history: [HistoryItem] = []
+    /// The earlier steps behind the answer you're currently working from.
+    var chain: [Step] = []
+    /// The history entry for the result on screen.
+    var currentItem: HistoryItem?
+
+    // MARK: Display units
+
+    func displayUnit(for dimension: Int) -> DisplayUnit {
+        switch dimension {
+        case 1: return lengthUnit
+        case 2: return areaUnit
+        case 3: return volumeUnit
+        default: return .number
+        }
+    }
+
+    mutating func select(_ unit: DisplayUnit) {
+        switch unit.dimension {
+        case 1: lengthUnit = unit
+        case 2: areaUnit = unit
+        case 3: volumeUnit = unit
+        default: break
+        }
+    }
+
+    /// Working in a unit system: lengths in that unit, areas and volumes in the matching system.
+    private mutating func adopt(_ unit: LengthUnit) {
+        lengthUnit = DisplayUnit.length(for: unit)
+        if unit.isMetric != areaUnit.isMetric { areaUnit = unit.isMetric ? .sqMeters : .sqFeet }
+        if unit.isMetric != volumeUnit.isMetric { volumeUnit = unit.isMetric ? .cuMeters : .cuYards }
+    }
+
+    /// The live answer while typing (only once there's an operator).
+    var preview: Quantity? {
+        guard !showingResult, tokens.contains(where: { if case .op = $0 { return true }; return false }) else { return nil }
+        return try? Evaluator.evaluate(tokens)
+    }
+
+    private var hasAnswerToken: Bool {
+        tokens.contains { if case .answer = $0 { return true }; return false }
+    }
+
+    private var hasUnitToken: Bool {
+        tokens.contains { if case .unit = $0 { return true }; return false }
+    }
+
+    // MARK: Keys
+
+    mutating func press(_ key: Key) {
+        errorMessage = nil
+        switch key {
+        case .digit, .dot, .slash, .fraction:
+            if showingResult { startFresh() }
+        default:
+            break
+        }
+
+        switch key {
+        case .digit(let d): typeDigit(d)
+        case .dot: typeDot()
+        case .slash: typeSlash()
+        case .fraction(let n, let d): typeFraction(n, d)
+        case .unit(let u): typeUnit(u)
+        case .op(let op): typeOp(op)
+        case .equals: equals()
+        case .clear: clearAll()
+        case .backspace: backspace()
+        }
+    }
+
+    private mutating func startFresh() {
+        tokens = []
+        chain = []
+        result = nil
+        currentItem = nil
+        showingResult = false
+    }
+
+    private mutating func clearAll() {
+        startFresh()
+        errorMessage = nil
+    }
+
+    private var lastNumber: String? {
+        if case .number(let s)? = tokens.last { return s }
+        return nil
+    }
+
+    private mutating func setLastNumber(_ s: String) {
+        if lastNumber != nil { tokens[tokens.count - 1] = .number(s) } else { tokens.append(.number(s)) }
+    }
+
+    private mutating func replaceTrailingAnswer() {
+        if case .answer? = tokens.last {
+            tokens.removeLast()
+            if !hasAnswerToken { chain = [] }
+        }
+    }
+
+    private mutating func typeDigit(_ d: Int) {
+        replaceTrailingAnswer()
+        setLastNumber((lastNumber ?? "") + String(d))
+    }
+
+    private mutating func typeDot() {
+        replaceTrailingAnswer()
+        if let s = lastNumber {
+            guard !s.contains("."), !s.contains("/") else { return }
+            setLastNumber(s + ".")
+        } else {
+            setLastNumber("0.")
+        }
+    }
+
+    private mutating func typeSlash() {
+        guard let s = lastNumber, !s.contains("/"), !s.contains("."), s.last?.isNumber == true else { return }
+        setLastNumber(s + "/")
+    }
+
+    private mutating func typeFraction(_ n: Int, _ d: Int) {
+        replaceTrailingAnswer()
+        let fraction = "\(n)/\(d)"
+        guard let s = lastNumber else {
+            tokens.append(.number(fraction))
+            return
+        }
+        guard !s.contains(".") else { return }
+        if s.contains("/") {
+            // Tapping a fraction again swaps it: "7 3/8" → "7 5/16".
+            let parts = s.split(separator: " ")
+            let whole = parts.count == 2 ? String(parts[0]) : ""
+            setLastNumber(whole.isEmpty ? fraction : whole + " " + fraction)
+        } else {
+            setLastNumber(s + " " + fraction)
+        }
+    }
+
+    private mutating func typeUnit(_ u: LengthUnit) {
+        if showingResult {
+            // After "=", a unit key converts the answer.
+            switch result?.dimension {
+            case 1?: adopt(u)
+            case 2?: areaUnit = DisplayUnit.area(for: u)
+            case 3?: volumeUnit = DisplayUnit.volume(for: u)
+            default: break
+            }
+            return
+        }
+        switch tokens.last {
+        case .number(let s)?:
+            guard s.last?.isNumber == true else { return }
+            if !hasUnitToken && !hasAnswerToken { adopt(u) }
+            tokens.append(.unit(u))
+        case .unit?:
+            tokens[tokens.count - 1] = .unit(u)
+            if tokens.filter({ if case .unit = $0 { return true }; return false }).count == 1 && !hasAnswerToken { adopt(u) }
+        case .answer(let q)?:
+            if q.dimension == 1 { adopt(u) }
+        default:
+            break
+        }
+    }
+
+    private mutating func typeOp(_ op: Op) {
+        if showingResult, let result {
+            tokens = [.answer(result), .op(op)]
+            chain = Array((currentItem?.allSteps ?? []).suffix(Self.stepLimit))
+            showingResult = false
+            self.result = nil
+            currentItem = nil
+            return
+        }
+        switch tokens.last {
+        case nil:
+            if op == .subtract { tokens.append(.op(op)) }
+        case .op(let previous)?:
+            let beforePrevious: Token? = tokens.count >= 2 ? tokens[tokens.count - 2] : nil
+            let previousIsUnary: Bool = {
+                guard previous == .subtract else { return false }
+                if beforePrevious == nil { return true }
+                if case .op? = beforePrevious { return true }
+                return false
+            }()
+            if previousIsUnary { return }
+            if op == .subtract && (previous == .multiply || previous == .divide) {
+                tokens.append(.op(op)) // negative number: 3 × −2
+            } else {
+                tokens[tokens.count - 1] = .op(op)
+            }
+        case .number(let s)?:
+            guard s.last?.isNumber == true || s.hasSuffix(".") else { return }
+            tokens.append(.op(op))
+        default:
+            tokens.append(.op(op))
+        }
+    }
+
+    private mutating func equals() {
+        guard !showingResult, !tokens.isEmpty else { return }
+        if tokens.count == 1, case .answer(let q) = tokens[0] {
+            // Just showing an answer you picked: no new history entry.
+            if let last = chain.last {
+                currentItem = HistoryItem(tokens: last.tokens, result: last.result, steps: Array(chain.dropLast()))
+            } else {
+                currentItem = HistoryItem(tokens: tokens, result: q)
+            }
+            result = q
+            showingResult = true
+            return
+        }
+        do {
+            let q = try Evaluator.evaluate(tokens)
+            let item = HistoryItem(tokens: tokens, result: q, steps: hasAnswerToken ? chain : [])
+            history.insert(item, at: 0)
+            if history.count > Self.historyLimit { history.removeLast(history.count - Self.historyLimit) }
+            result = q
+            currentItem = item
+            showingResult = true
+        } catch let error as CalcError {
+            errorMessage = error.message
+        } catch {
+            errorMessage = CalcError.badNumber.message
+        }
+    }
+
+    private mutating func backspace() {
+        if showingResult {
+            // Go back to editing the calculation.
+            showingResult = false
+            result = nil
+            currentItem = nil
+            return
+        }
+        guard let last = tokens.last else { return }
+        if case .number(var s) = last {
+            s.removeLast()
+            while s.hasSuffix(" ") { s.removeLast() }
+            if s.isEmpty { tokens.removeLast() } else { tokens[tokens.count - 1] = .number(s) }
+        } else {
+            tokens.removeLast()
+            if case .answer = last, !hasAnswerToken { chain = [] }
+        }
+    }
+
+    // MARK: History
+
+    /// Start a new calculation from a saved answer (or add it into the one you're typing).
+    mutating func useAnswer(from item: HistoryItem) {
+        errorMessage = nil
+        if !showingResult, case .op? = tokens.last {
+            tokens.append(.answer(item.result))
+            chain = Array((chain + item.allSteps).suffix(Self.stepLimit))
+        } else {
+            startFresh()
+            tokens = [.answer(item.result)]
+            chain = Array(item.allSteps.suffix(Self.stepLimit))
+        }
+    }
+
+    /// Put a saved calculation back on screen to change it.
+    mutating func edit(_ item: HistoryItem) {
+        startFresh()
+        errorMessage = nil
+        tokens = item.tokens
+        chain = item.steps
+    }
+
+    mutating func delete(_ item: HistoryItem) {
+        history.removeAll { $0.id == item.id }
+    }
+}

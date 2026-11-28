@@ -1,0 +1,40 @@
+name: Build and test
+
+"on":
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Engine tests + compile (no Apple account needed)
+    runs-on: xcode-27  # Xcode 27 and the iOS 27 SDK, same runner as ThinkKey
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Generate project and run engine tests
+        run: bash scripts/prepare_mac.sh
+
+      - name: Compile for simulator and iPhone
+        run: bash scripts/build_unsigned.sh
+
+      - name: Save build logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: buildcalc-build-${{ github.run_number }}
+          path: |
+            build/artifacts/
+            build/logs/
+          if-no-files-found: warn
+          retention-days: 7

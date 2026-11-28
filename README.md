@@ -1,0 +1,38 @@
+# BuildCalc
+
+A clean construction calculator for iPhone. Type feet, inches, fractions, mm, cm and m, mix them in one calculation, and see the answer in any unit.
+
+## What it does
+
+- **Fractions:** tap a fraction chip (1/16 … 15/16) or use `a/b` for any fraction (5/32).
+- **Units:** `ft` `in` `mm` `cm` `m`. `5 ft 7 3/8 in + 25 cm` just works.
+- **Convert:** after `=`, tap a unit key or any chip under the answer (ft-in, inches, decimal feet, mm, cm, m).
+- **Area & volume:** `12 ft × 10 ft` → ft² / m². `× 4 in` → yd³ / m³ of concrete.
+- **Rounding:** fractions round to 1/16" by default (Settings: 1/2 to 1/64). A `≈` shows when an answer was rounded.
+- **History:** tap an answer to keep working from it, or tap **Steps** to see every calculation that led to it. Tap any step to work from that step's answer, or edit the calculation.
+
+Typing rules:
+- A number after `ft` means inches (`5 ft 6` = 5' 6"). After `m` it means cm; after `cm`, mm.
+- A plain number added to a length uses the unit you were just using (`10 ft + 2` = 12').
+- The first unit you type sets the answer's unit.
+
+## Project layout
+
+- `ios/Engine/` — calculator logic (no UI): parsing, units, fractions, history. Tested by `tests/main.swift`.
+- `ios/App/` — SwiftUI screens.
+- `project.yml` — XcodeGen project (same setup as ThinkKey).
+
+## Building (GitHub Actions, no Mac needed)
+
+**Build and test** runs on every push to `main`: engine tests + compile for simulator and iPhone.
+
+**TestFlight** uploads a signed build. One-time setup — you can reuse ThinkKey's certificate and App Store Connect key:
+
+1. **Apple Developer → Identifiers:** new App ID, e.g. `com.thinkkey.buildcalc` (no extra capabilities).
+2. **Apple Developer → Profiles:** new *App Store Connect* distribution profile for that App ID, using your existing Apple Distribution certificate. Download it.
+3. **App Store Connect → Apps → +:** new app with that bundle ID (the name must be unique on the App Store).
+4. **GitHub repo → Settings → Secrets and variables → Actions:**
+   - Variables: `APPLE_TEAM_ID`, `APP_BUNDLE_ID`
+   - Secrets (same values as ThinkKey): `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID`, `ASC_API_PRIVATE_KEY_P8_BASE64`
+   - Secret (new): `APP_PROFILE_BASE64` — the profile from step 2, base64-encoded (`base64 -i profile.mobileprovision`)
+5. Run **Actions → TestFlight → Run workflow** (or change `.github/testflight-trigger`). Then install from the TestFlight app.
