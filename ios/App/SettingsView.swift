@@ -29,6 +29,8 @@ struct SettingsView: View {
                     tip("Convert", "After =, tap a unit key or a chip under the answer.")
                     tip("Area & volume", "12 ft × 10 ft gives ft². Add × 4 in for yd³ of concrete.")
                     tip("Mix units", "100 mm + 2 in works. The first unit you type sets the answer's unit.")
+                    tip("2nd key", "Brackets, √, x², xⁿ, π and %. √ of an area gives a length: √(12 ft × 10 ft).")
+                    tip("Percent", "100 ft + 10% = 110 ft. 200 × 15% = 30.")
                 }
             }
             .navigationTitle("Settings")

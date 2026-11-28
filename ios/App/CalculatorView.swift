@@ -1,9 +1,12 @@
 import SwiftUI
+import UIKit
 
 struct CalculatorView: View {
     @Environment(CalculatorStore.self) private var store
     @State private var showHistory = false
     @State private var showSettings = false
+    /// "2nd" swaps the unit keys for ( ) √ x² xⁿ π %.
+    @State private var second = false
 
     private static let fractions: [(Int, Int)] = [
         (1, 16), (1, 8), (3, 16), (1, 4), (5, 16), (3, 8), (7, 16), (1, 2),
@@ -170,14 +173,40 @@ struct CalculatorView: View {
         .frame(height: 38)
     }
 
+    private static let functions: [(title: String, key: Key, name: String)] = [
+        ("(", .open, "Open bracket"),
+        (")", .close, "Close bracket"),
+        ("√", .sqrt, "Square root"),
+        ("x²", .square, "Squared"),
+        ("xⁿ", .power, "To the power of"),
+        ("π", .pi, "Pi"),
+        ("%", .percent, "Percent"),
+    ]
+
     private func unitRow(height: CGFloat) -> some View {
-        HStack(spacing: 8) {
-            ForEach(LengthUnit.allCases) { unit in
-                Button(unit.rawValue) { store.press(.unit(unit)) }
-                    .buttonStyle(KeyStyle(kind: .unit, height: height))
-                    .accessibilityLabel(unitName(unit))
+        HStack(spacing: second ? 5 : 8) {
+            Button("2nd") {
+                second.toggle()
+                if store.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+            }
+            .buttonStyle(KeyStyle(kind: second ? .secondOn : .unit, height: height))
+            .accessibilityLabel(second ? "Show units" : "Show more functions")
+
+            if second {
+                ForEach(Self.functions, id: \.title) { item in
+                    Button(item.title) { store.press(item.key) }
+                        .buttonStyle(KeyStyle(kind: .unit, height: height))
+                        .accessibilityLabel(item.name)
+                }
+            } else {
+                ForEach(LengthUnit.allCases) { unit in
+                    Button(unit.rawValue) { store.press(.unit(unit)) }
+                        .buttonStyle(KeyStyle(kind: .unit, height: height))
+                        .accessibilityLabel(unitName(unit))
+                }
             }
         }
+        .animation(.snappy(duration: 0.15), value: second)
     }
 
     private func unitName(_ unit: LengthUnit) -> String {
@@ -242,13 +271,15 @@ struct CalculatorView: View {
 }
 
 struct KeyStyle: ButtonStyle {
-    enum Kind { case digit, function, op, equals, unit }
+    enum Kind { case digit, function, op, equals, unit, secondOn }
     let kind: Kind
     let height: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(font)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .foregroundStyle(foreground)
@@ -262,13 +293,13 @@ struct KeyStyle: ButtonStyle {
         switch kind {
         case .digit, .op, .equals: return .system(size: 28, weight: .medium, design: .rounded)
         case .function: return .system(size: 21, weight: .medium, design: .rounded)
-        case .unit: return .system(size: 19, weight: .semibold, design: .rounded)
+        case .unit, .secondOn: return .system(size: 19, weight: .semibold, design: .rounded)
         }
     }
 
     private var foreground: Color {
         switch kind {
-        case .op, .equals: return .white
+        case .op, .equals, .secondOn: return .white
         case .unit: return .orange
         default: return .primary
         }
@@ -281,6 +312,7 @@ struct KeyStyle: ButtonStyle {
         case .op: return Color.orange.opacity(0.85)
         case .equals: return Color.orange
         case .unit: return Color.orange.opacity(0.14)
+        case .secondOn: return Color.orange
         }
     }
 }

@@ -55,6 +55,13 @@ enum Token: Equatable, Codable {
     case unit(LengthUnit)
     case op(Op)
     case answer(Quantity)    // a previous result you're working from
+    case open                // (
+    case close               // )
+    case sqrt                // √ (applies to what follows)
+    case square              // ² (applies to what's before)
+    case power               // ^ (x to the power of n)
+    case pi                  // π
+    case percent             // %
 }
 
 enum CalcError: Error, Equatable {
@@ -63,6 +70,8 @@ enum CalcError: Error, Equatable {
     case divideByZero
     case mismatchedUnits
     case unsupportedUnits
+    case syntax
+    case negativeRoot
 
     var message: String {
         switch self {
@@ -71,6 +80,8 @@ enum CalcError: Error, Equatable {
         case .divideByZero: return "Can't divide by zero"
         case .mismatchedUnits: return "Can't add a length to an area or volume"
         case .unsupportedUnits: return "That unit combination isn't supported"
+        case .syntax: return "Check the brackets"
+        case .negativeRoot: return "Can't take √ of a negative"
         }
     }
 }
@@ -114,107 +125,206 @@ enum Evaluator {
         return v
     }
 
-    private struct Item {
-        var quantity: Quantity
-        /// The unit in use just before this operand; a bare number added to a length takes this unit.
-        var context: LengthUnit?
-    }
-
+    /// Works out the whole calculation. A missing ")" at the end is closed automatically.
     static func evaluate(_ tokens: [Token]) throws -> Quantity {
-        var items: [Item] = []
-        var ops: [Op] = []
-        var current: [Token] = []
-        var negate = false
-        var lastUnit: LengthUnit?
         let firstUnit: LengthUnit? = tokens.lazy.compactMap { token -> LengthUnit? in
             if case .unit(let u) = token { return u }
             return nil
         }.first
+        var parser = Parser(tokens: tokens, firstUnit: firstUnit)
+        let value = try parser.parseExpression()
+        guard parser.index == tokens.count else { throw CalcError.syntax }
+        guard value.plain.value.isFinite else { throw CalcError.badNumber }
+        return value.plain
+    }
 
-        func finishOperand() throws {
-            guard !current.isEmpty else { throw CalcError.incomplete }
-            var item = try resolve(current, lastUnit: &lastUnit)
-            if negate { item.quantity.value = -item.quantity.value }
-            items.append(item)
-            current = []
-            negate = false
+    fileprivate struct Value {
+        var quantity: Quantity
+        /// The unit in use just before this value; a bare number added to a length takes this unit.
+        var context: LengthUnit?
+        /// Typed with %: means quantity/100, or a share of the value it's added to.
+        var percent = false
+
+        var plain: Quantity {
+            percent ? Quantity(value: quantity.value / 100, dimension: quantity.dimension) : quantity
+        }
+    }
+
+    /// expression := term (("+" | "−") term)*
+    /// term       := unary (("×" | "÷") unary | unary)*      (2(3 + 4) and 2π multiply)
+    /// unary      := "−" unary | power
+    /// power      := postfix ("^" unary)?
+    /// postfix    := primary ("²" | "%")*
+    /// primary    := measurement | answer | π | "(" expression ")" | "√" power
+    fileprivate struct Parser {
+        let tokens: [Token]
+        let firstUnit: LengthUnit?
+        var index = 0
+        var lastUnit: LengthUnit?
+
+        init(tokens: [Token], firstUnit: LengthUnit?) {
+            self.tokens = tokens
+            self.firstUnit = firstUnit
         }
 
-        for token in tokens {
-            if case .op(let op) = token {
-                if current.isEmpty {
-                    // An operand was expected: only a minus sign (negative number) makes sense here.
-                    guard op == .subtract else { throw CalcError.incomplete }
-                    negate.toggle()
-                    continue
+        var peek: Token? { index < tokens.count ? tokens[index] : nil }
+
+        mutating func parseExpression() throws -> Value {
+            var lhs = try parseTerm()
+            while case .op(let op)? = peek, op == .add || op == .subtract {
+                index += 1
+                let rhs = try parseTerm()
+                lhs = try addOrSubtract(lhs, rhs, subtract: op == .subtract)
+            }
+            return lhs
+        }
+
+        mutating func parseTerm() throws -> Value {
+            var lhs = try parseUnary()
+            while true {
+                if case .op(let op)? = peek, op == .multiply || op == .divide {
+                    index += 1
+                    let rhs = try parseUnary()
+                    lhs = Value(quantity: try Evaluator.combine(lhs.plain, rhs.plain, op), context: lhs.context)
+                } else if startsOperand(peek) {
+                    let rhs = try parseUnary()
+                    lhs = Value(quantity: try Evaluator.combine(lhs.plain, rhs.plain, .multiply), context: lhs.context)
+                } else {
+                    return lhs
                 }
-                try finishOperand()
-                ops.append(op)
-            } else {
-                current.append(token)
-            }
-        }
-        try finishOperand()
-
-        // × and ÷ first, left to right.
-        var terms: [Item] = [items[0]]
-        var addOps: [Op] = []
-        for (index, op) in ops.enumerated() {
-            let rhs = items[index + 1]
-            switch op {
-            case .multiply, .divide:
-                var lhs = terms.removeLast()
-                lhs.quantity = try combine(lhs.quantity, rhs.quantity, op)
-                terms.append(lhs)
-            case .add, .subtract:
-                terms.append(rhs)
-                addOps.append(op)
             }
         }
 
-        // Then + and −.
-        var total = terms[0]
-        for (index, op) in addOps.enumerated() {
-            total.quantity = try addOrSubtract(total, terms[index + 1], subtract: op == .subtract, fallback: firstUnit)
-        }
-        return total.quantity
-    }
-
-    private static func resolve(_ tokens: [Token], lastUnit: inout LengthUnit?) throws -> Item {
-        let context = lastUnit
-        if tokens.count == 1, case .answer(let q) = tokens[0] {
-            return Item(quantity: q, context: context)
-        }
-        var total = 0.0
-        var pending: Double?
-        var previousUnit: LengthUnit?
-        for token in tokens {
+        private func startsOperand(_ token: Token?) -> Bool {
             switch token {
-            case .number(let text):
-                guard pending == nil else { throw CalcError.badNumber }
-                pending = try parseNumber(text)
-            case .unit(let unit):
-                guard let p = pending else { throw CalcError.badNumber }
+            case .number?, .open?, .sqrt?, .pi?, .answer?: return true
+            default: return false
+            }
+        }
+
+        mutating func parseUnary() throws -> Value {
+            if case .op(let op)? = peek, op == .subtract || op == .add {
+                index += 1
+                var value = try parseUnary()
+                if op == .subtract { value.quantity.value = -value.quantity.value }
+                return value
+            }
+            return try parsePower()
+        }
+
+        mutating func parsePower() throws -> Value {
+            let base = try parsePostfix()
+            guard case .power? = peek else { return base }
+            index += 1
+            let exponent = try parseUnary()
+            return Value(quantity: try Evaluator.raise(base.plain, exponent.plain), context: base.context)
+        }
+
+        mutating func parsePostfix() throws -> Value {
+            var value = try parsePrimary()
+            while let token = peek {
+                if case .square = token {
+                    index += 1
+                    value = Value(quantity: try Evaluator.raise(value.plain, Quantity(value: 2, dimension: 0)), context: value.context)
+                } else if case .percent = token {
+                    index += 1
+                    guard !value.percent else { throw CalcError.syntax }
+                    value.percent = true
+                } else {
+                    break
+                }
+            }
+            return value
+        }
+
+        mutating func parsePrimary() throws -> Value {
+            guard let token = peek else { throw CalcError.incomplete }
+            let context = lastUnit
+            switch token {
+            case .open:
+                index += 1
+                let inner = try parseExpression()
+                if case .close? = peek {
+                    index += 1
+                } else if peek != nil {
+                    throw CalcError.syntax
+                }
+                return Value(quantity: inner.plain, context: context)
+            case .sqrt:
+                index += 1
+                let inner = try parsePower()
+                return Value(quantity: try Evaluator.root(inner.plain), context: context)
+            case .pi:
+                index += 1
+                return Value(quantity: Quantity(value: .pi, dimension: 0), context: context)
+            case .answer(let q):
+                index += 1
+                return Value(quantity: q, context: context)
+            case .number, .unit:
+                return try parseMeasurement()
+            case .close, .square, .power, .percent:
+                throw CalcError.syntax
+            case .op:
+                throw CalcError.incomplete
+            }
+        }
+
+        /// "5 ft 7 3/8 in", "25 cm", "2 m 50" or a plain number.
+        mutating func parseMeasurement() throws -> Value {
+            let context = lastUnit
+            var total = 0.0
+            var pending: Double?
+            var previousUnit: LengthUnit?
+            loop: while let token = peek {
+                switch token {
+                case .number(let text):
+                    guard pending == nil else { throw CalcError.badNumber }
+                    pending = try Evaluator.parseNumber(text)
+                    index += 1
+                case .unit(let unit):
+                    guard let p = pending else { throw CalcError.badNumber }
+                    total += p * unit.inches
+                    pending = nil
+                    previousUnit = unit
+                    lastUnit = unit
+                    index += 1
+                default:
+                    break loop
+                }
+            }
+            if let p = pending {
+                guard let prev = previousUnit else {
+                    return Value(quantity: Quantity(value: p, dimension: 0), context: context)
+                }
+                let unit = prev.smallerUnit
                 total += p * unit.inches
-                pending = nil
-                previousUnit = unit
                 lastUnit = unit
-            case .answer, .op:
-                throw CalcError.badNumber
             }
+            return Value(quantity: Quantity(value: total, dimension: 1), context: context)
         }
-        if let p = pending {
-            guard let prev = previousUnit else {
-                return Item(quantity: Quantity(value: p, dimension: 0), context: context)
+
+        private func addOrSubtract(_ lhs: Value, _ rhs: Value, subtract: Bool) throws -> Value {
+            var a = lhs.plain
+            var b = rhs.plain
+            if rhs.percent {
+                // 100 ft + 10% = 110 ft
+                guard rhs.quantity.dimension == 0 else { throw CalcError.unsupportedUnits }
+                b = Quantity(value: a.value * rhs.quantity.value / 100, dimension: a.dimension)
             }
-            let unit = prev.smallerUnit
-            total += p * unit.inches
-            lastUnit = unit
+            if a.dimension == 0 && b.dimension == 1 { a = try promote(a, lhs.context ?? firstUnit) }
+            if b.dimension == 0 && a.dimension == 1 { b = try promote(b, rhs.context ?? firstUnit) }
+            guard a.dimension == b.dimension else { throw CalcError.mismatchedUnits }
+            let value = subtract ? a.value - b.value : a.value + b.value
+            return Value(quantity: Quantity(value: value, dimension: a.dimension), context: lhs.context)
         }
-        return Item(quantity: Quantity(value: total, dimension: 1), context: context)
+
+        private func promote(_ q: Quantity, _ unit: LengthUnit?) throws -> Quantity {
+            guard let unit else { throw CalcError.mismatchedUnits }
+            return Quantity(value: q.value * unit.inches, dimension: 1)
+        }
     }
 
-    private static func combine(_ a: Quantity, _ b: Quantity, _ op: Op) throws -> Quantity {
+    static func combine(_ a: Quantity, _ b: Quantity, _ op: Op) throws -> Quantity {
         if op == .multiply {
             let dimension = a.dimension + b.dimension
             guard dimension <= 3 else { throw CalcError.unsupportedUnits }
@@ -226,18 +336,26 @@ enum Evaluator {
         return Quantity(value: a.value / b.value, dimension: dimension)
     }
 
-    private static func addOrSubtract(_ lhs: Item, _ rhs: Item, subtract: Bool, fallback: LengthUnit?) throws -> Quantity {
-        var a = lhs.quantity
-        var b = rhs.quantity
-        if a.dimension == 0 && b.dimension == 1 { a = try promote(a, lhs.context ?? fallback) }
-        if b.dimension == 0 && a.dimension == 1 { b = try promote(b, rhs.context ?? fallback) }
-        guard a.dimension == b.dimension else { throw CalcError.mismatchedUnits }
-        return Quantity(value: subtract ? a.value - b.value : a.value + b.value, dimension: a.dimension)
+    /// x², xⁿ. Lengths only take whole powers up to volume: (3 ft)³ = 27 ft³.
+    static func raise(_ base: Quantity, _ exponent: Quantity) throws -> Quantity {
+        guard exponent.dimension == 0 else { throw CalcError.unsupportedUnits }
+        let n = exponent.value
+        if base.dimension == 0 {
+            let value = Foundation.pow(base.value, n)
+            guard value.isFinite else { throw CalcError.badNumber }
+            return Quantity(value: value, dimension: 0)
+        }
+        guard n >= 0, n == n.rounded(), n <= 3 else { throw CalcError.unsupportedUnits }
+        let dimension = base.dimension * Int(n)
+        guard dimension <= 3 else { throw CalcError.unsupportedUnits }
+        return Quantity(value: Foundation.pow(base.value, n), dimension: dimension)
     }
 
-    private static func promote(_ q: Quantity, _ unit: LengthUnit?) throws -> Quantity {
-        guard let unit else { throw CalcError.mismatchedUnits }
-        return Quantity(value: q.value * unit.inches, dimension: 1)
+    /// √ of a number, or of an area to get a length: √(120 ft²) = 10.95 ft.
+    static func root(_ q: Quantity) throws -> Quantity {
+        guard q.dimension % 2 == 0 else { throw CalcError.unsupportedUnits }
+        guard q.value >= 0 else { throw CalcError.negativeRoot }
+        return Quantity(value: q.value.squareRoot(), dimension: q.dimension / 2)
     }
 }
 
@@ -382,32 +500,41 @@ enum MeasureFormat {
         return max(x, 1)
     }
 
-    /// The typed calculation as readable text, e.g. "5 ft 7 3/8 in + 25 cm".
+    /// The typed calculation as readable text, e.g. "5 ft 7 3/8 in + 25 cm" or "√(12 ft × 10 ft)".
     static func expression(_ tokens: [Token], answerText: (Quantity) -> String) -> String {
         var out = ""
+        var tight = true // the next piece attaches without a space
         var previous: Token?
+
+        func add(_ piece: String) {
+            if !tight && !out.isEmpty && !out.hasSuffix(" ") { out += " " }
+            out += piece
+        }
+
         for token in tokens {
             switch token {
-            case .number(let s):
-                if !out.isEmpty && !out.hasSuffix(" ") && !out.hasSuffix("−") { out += " " }
-                out += s
-            case .unit(let u):
-                out += " " + u.rawValue
+            case .number(let s): add(s); tight = false
+            case .answer(let q): add(answerText(q)); tight = false
+            case .pi: add("π"); tight = false
+            case .unit(let u): out += " " + u.rawValue; tight = false
+            case .open: add("("); tight = true
+            case .sqrt: add("√"); tight = true
+            case .close: out += ")"; tight = false
+            case .square: out += "²"; tight = false
+            case .percent: out += "%"; tight = false
+            case .power: out += "^"; tight = true
             case .op(let op):
                 let unary: Bool
                 switch previous {
-                case nil, .op?: unary = op == .subtract
+                case nil, .op?, .open?, .sqrt?, .power?: unary = op == .subtract
                 default: unary = false
                 }
                 if unary {
-                    if !out.isEmpty && !out.hasSuffix(" ") { out += " " }
-                    out += "−"
+                    add("−")
                 } else {
                     out += " \(op.rawValue) "
                 }
-            case .answer(let q):
-                if !out.isEmpty && !out.hasSuffix(" ") && !out.hasSuffix("−") { out += " " }
-                out += answerText(q)
+                tight = true
             }
             previous = token
         }

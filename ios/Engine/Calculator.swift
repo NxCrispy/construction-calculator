@@ -30,6 +30,13 @@ enum Key: Equatable {
     case equals
     case clear
     case backspace
+    case open
+    case close
+    case sqrt
+    case square
+    case power
+    case pi
+    case percent
 }
 
 /// All calculator behaviour, kept free of UI so it can be tested on its own.
@@ -79,10 +86,34 @@ struct CalculatorState {
         if unit.isMetric != volumeUnit.isMetric { volumeUnit = unit.isMetric ? .cuMeters : .cuYards }
     }
 
-    /// The live answer while typing (only once there's an operator).
+    /// The live answer while typing (once there's more than a single measurement).
     var preview: Quantity? {
-        guard !showingResult, tokens.contains(where: { if case .op = $0 { return true }; return false }) else { return nil }
+        guard !showingResult else { return nil }
+        let isCalculation = tokens.contains { token in
+            switch token {
+            case .number, .unit, .answer: return false
+            default: return true
+            }
+        }
+        guard isCalculation else { return nil }
         return try? Evaluator.evaluate(tokens)
+    }
+
+    /// True when the last thing typed is a complete value (so ")", "²", "%" or "^" can follow).
+    private var endsWithOperand: Bool {
+        switch tokens.last {
+        case .number(let s)?: return s.last?.isNumber == true || s.hasSuffix(".")
+        case .unit?, .close?, .pi?, .answer?, .square?, .percent?: return true
+        default: return false
+        }
+    }
+
+    private var openBrackets: Int {
+        tokens.reduce(0) { count, token in
+            if case .open = token { return count + 1 }
+            if case .close = token { return count - 1 }
+            return count
+        }
     }
 
     private var hasAnswerToken: Bool {
@@ -97,11 +128,15 @@ struct CalculatorState {
 
     mutating func press(_ key: Key) {
         errorMessage = nil
-        switch key {
-        case .digit, .dot, .slash, .fraction:
-            if showingResult { startFresh() }
-        default:
-            break
+        if showingResult {
+            switch key {
+            case .digit, .dot, .slash, .fraction, .open, .sqrt, .pi:
+                startFresh()
+            case .square, .power, .percent:
+                continueFromResult()
+            default:
+                break
+            }
         }
 
         switch key {
@@ -114,7 +149,25 @@ struct CalculatorState {
         case .equals: equals()
         case .clear: clearAll()
         case .backspace: backspace()
+        case .open: tokens.append(.open)
+        case .close: if openBrackets > 0 && endsWithOperand { tokens.append(.close) }
+        case .sqrt: tokens.append(.sqrt)
+        case .pi: tokens.append(.pi)
+        case .square: if endsWithOperand { tokens.append(.square) }
+        case .percent:
+            if endsWithOperand, tokens.last != .percent { tokens.append(.percent) }
+        case .power: if endsWithOperand { tokens.append(.power) }
         }
+    }
+
+    /// Keep calculating with the answer on screen.
+    private mutating func continueFromResult() {
+        guard let result else { return }
+        tokens = [.answer(result)]
+        chain = Array((currentItem?.allSteps ?? []).suffix(Self.stepLimit))
+        showingResult = false
+        self.result = nil
+        currentItem = nil
     }
 
     private mutating func startFresh() {
@@ -211,12 +264,9 @@ struct CalculatorState {
     }
 
     private mutating func typeOp(_ op: Op) {
-        if showingResult, let result {
-            tokens = [.answer(result), .op(op)]
-            chain = Array((currentItem?.allSteps ?? []).suffix(Self.stepLimit))
-            showingResult = false
-            self.result = nil
-            currentItem = nil
+        if showingResult, result != nil {
+            continueFromResult()
+            tokens.append(.op(op))
             return
         }
         switch tokens.last {
@@ -226,9 +276,10 @@ struct CalculatorState {
             let beforePrevious: Token? = tokens.count >= 2 ? tokens[tokens.count - 2] : nil
             let previousIsUnary: Bool = {
                 guard previous == .subtract else { return false }
-                if beforePrevious == nil { return true }
-                if case .op? = beforePrevious { return true }
-                return false
+                switch beforePrevious {
+                case nil, .op?, .open?, .sqrt?, .power?: return true
+                default: return false
+                }
             }()
             if previousIsUnary { return }
             if op == .subtract && (previous == .multiply || previous == .divide) {
@@ -239,6 +290,9 @@ struct CalculatorState {
         case .number(let s)?:
             guard s.last?.isNumber == true || s.hasSuffix(".") else { return }
             tokens.append(.op(op))
+        case .open?, .sqrt?, .power?:
+            // A value is expected next: only a minus sign (negative number) fits.
+            if op == .subtract { tokens.append(.op(op)) }
         default:
             tokens.append(.op(op))
         }

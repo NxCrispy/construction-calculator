@@ -12,7 +12,10 @@ func check(_ condition: Bool, _ label: String) {
 func tokens(_ text: String) -> [Token] {
     var out: [Token] = []
     for word in text.split(separator: " ").map(String.init) {
-        if let unit = LengthUnit(rawValue: word) {
+        let symbols: [String: Token] = ["(": .open, ")": .close, "√": .sqrt, "²": .square, "^": .power, "π": .pi, "%": .percent]
+        if let symbol = symbols[word] {
+            out.append(symbol)
+        } else if let unit = LengthUnit(rawValue: word) {
             out.append(.unit(unit))
         } else if let op = Op(rawValue: word) {
             out.append(.op(op))
@@ -58,6 +61,31 @@ let cases: [(String, DisplayUnit, String)] = [
     ("12 ft × 10 ft + 3 ft", .number, "ERR"),
     ("5 +", .number, "ERR"),
     ("3/0", .number, "ERR"),
+    // 2nd keys
+    ("( 5 ft + 3 in ) × 2", .feetInches, "10' 6\""),
+    ("√ ( 12 ft × 10 ft )", .feetInches, "10' 11 7/16\""),
+    ("3 ft ²", .sqFeet, "9 ft²"),
+    ("2 ^ 10", .number, "1024"),
+    ("3 ft ^ 3", .cuYards, "1 yd³"),
+    ("π × 2 ft ²", .sqFeet, "12.57 ft²"),
+    ("100 ft + 10 %", .feetInches, "110' 0\""),
+    ("100 ft − 10 %", .feetInches, "90' 0\""),
+    ("200 × 15 %", .number, "30"),
+    ("50 %", .number, "0.5"),
+    ("− 2 ^ 2", .number, "-4"),
+    ("2 ( 3 + 4 )", .number, "14"),
+    ("( 2 + 3", .number, "5"),
+    ("√ 9 + 7", .number, "10"),
+    ("2 π", .number, "6.283185"),
+    ("4 ^ 0.5", .number, "2"),
+    ("( 10 ft + 2 ) × 3", .feetInches, "36' 0\""),
+    ("12 ft × 10 ft + 10 %", .sqFeet, "132 ft²"),
+    ("2 ^ − 1", .number, "0.5"),
+    ("√ 2 ft", .number, "ERR"),
+    ("2 ft ^ 0.5", .number, "ERR"),
+    ("1 ft ^ 4", .number, "ERR"),
+    ("2 )", .number, "ERR"),
+    ("√ − 4", .number, "ERR"),
 ]
 for (text, unit, expected) in cases {
     let got = result(text, unit)
@@ -116,6 +144,22 @@ check(metric.areaUnit == .sqMeters, "typing metric shows areas in m²")
 var error = CalculatorState()
 error.press(.digit(5)); error.press(.op(.divide)); error.press(.digit(0)); error.press(.equals)
 check(error.errorMessage == CalcError.divideByZero.message && error.history.isEmpty, "errors don't go into history")
+
+// 2nd keys on the keypad
+var second = CalculatorState()
+for key: Key in [.sqrt, .open, .digit(1), .digit(2), .unit(.foot), .op(.multiply), .digit(1), .digit(0), .unit(.foot), .close, .equals] {
+    second.press(key)
+}
+check(second.result.map { MeasureFormat.format($0, as: .feetInches, precision: 16).text } == "10' 11 7/16\"", "keypad √(12 ft × 10 ft)")
+check(MeasureFormat.expression(second.tokens) { _ in "" } == "√(12 ft × 10 ft)", "brackets display neatly")
+second.press(.square)
+check(!second.showingResult && second.tokens.count == 2, "x² after = keeps working from the answer")
+var closeCheck = CalculatorState()
+closeCheck.press(.digit(5)); closeCheck.press(.close)
+check(closeCheck.tokens == [.number("5")], ") without ( is ignored")
+closeCheck.press(.percent); closeCheck.press(.percent)
+check(closeCheck.tokens == [.number("5"), .percent], "% can't be typed twice")
+check(closeCheck.preview?.value == 0.05, "live answer shows for %")
 
 print(failures == 0 ? "All engine tests passed." : "\(failures) engine test(s) failed.")
 exit(failures == 0 ? 0 : 1)
