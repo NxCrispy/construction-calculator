@@ -365,6 +365,7 @@ enum Evaluator {
 enum DisplayUnit: String, CaseIterable, Codable, Identifiable {
     case number, fraction
     case feetInches, inches, feetDecimal, millimeters, centimeters, meters
+    case centimetersMillimeters // 171 cm 1.3 mm
     case sqFeet, sqInches, sqMeters, sqCentimeters
     case cuYards, cuFeet, cuMeters, liters
 
@@ -373,7 +374,7 @@ enum DisplayUnit: String, CaseIterable, Codable, Identifiable {
     var dimension: Int {
         switch self {
         case .number, .fraction: return 0
-        case .feetInches, .inches, .feetDecimal, .millimeters, .centimeters, .meters: return 1
+        case .feetInches, .inches, .feetDecimal, .millimeters, .centimeters, .meters, .centimetersMillimeters: return 1
         case .sqFeet, .sqInches, .sqMeters, .sqCentimeters: return 2
         case .cuYards, .cuFeet, .cuMeters, .liters: return 3
         }
@@ -381,7 +382,7 @@ enum DisplayUnit: String, CaseIterable, Codable, Identifiable {
 
     var isMetric: Bool {
         switch self {
-        case .millimeters, .centimeters, .meters, .sqMeters, .sqCentimeters, .cuMeters, .liters: return true
+        case .millimeters, .centimeters, .meters, .centimetersMillimeters, .sqMeters, .sqCentimeters, .cuMeters, .liters: return true
         default: return false
         }
     }
@@ -440,6 +441,7 @@ enum MeasureFormat {
         case .millimeters: return decimal(v * 25.4, places: 1, suffix: " mm")
         case .centimeters: return decimal(v * 2.54, places: 2, suffix: " cm")
         case .meters: return decimal(v * 0.0254, places: 3, suffix: " m")
+        case .centimetersMillimeters: return centimetersAndMillimeters(v)
         case .sqFeet: return decimal(v / 144, places: 2, suffix: " ft²")
         case .sqInches: return decimal(v, places: 1, suffix: " in²")
         case .sqMeters: return decimal(v * in2, places: 3, suffix: " m²")
@@ -449,6 +451,21 @@ enum MeasureFormat {
         case .cuMeters: return decimal(v * in3, places: 3, suffix: " m³")
         case .liters: return decimal(v * in3 * 1000, places: 1, suffix: " L")
         }
+    }
+
+    /// Whole centimeters plus the rest in mm, to 0.1 mm: "171 cm 1.3 mm".
+    static func centimetersAndMillimeters(_ inches: Double) -> Formatted {
+        let totalMM = abs(inches) * 25.4
+        let tenths = (totalMM * 10).rounded()
+        let exact = abs(tenths / 10 - totalMM) <= 1e-9 * max(1, totalMM)
+        let t = Int(tenths)
+        let cm = t / 100
+        let mmTenths = t % 100
+        var parts: [String] = []
+        if cm > 0 { parts.append("\(cm) cm") }
+        if mmTenths > 0 || cm == 0 { parts.append(decimal(Double(mmTenths) / 10, places: 1, suffix: " mm").text) }
+        let sign = (inches < 0 && t > 0) ? "-" : ""
+        return Formatted(text: sign + parts.joined(separator: " "), exact: exact)
     }
 
     static func decimal(_ x: Double, places: Int, suffix: String) -> Formatted {

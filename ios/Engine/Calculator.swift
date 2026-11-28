@@ -95,6 +95,47 @@ struct CalculatorState {
         volumeUnit = toMetric ? .cuMeters : .cuYards
     }
 
+    // MARK: Unit keys on an answer
+
+    /// The unit keys that make up the current length display (lit up after "=").
+    var selectedUnits: Set<LengthUnit> { Self.units(for: lengthUnit) }
+
+    static func units(for display: DisplayUnit) -> Set<LengthUnit> {
+        switch display {
+        case .feetInches: return [.foot, .inch]
+        case .feetDecimal: return [.foot]
+        case .inches: return [.inch]
+        case .millimeters: return [.millimeter]
+        case .centimeters: return [.centimeter]
+        case .centimetersMillimeters: return [.centimeter, .millimeter]
+        case .meters: return [.meter]
+        default: return []
+        }
+    }
+
+    static func display(for units: Set<LengthUnit>) -> DisplayUnit? {
+        let options: [DisplayUnit] = [.feetInches, .feetDecimal, .inches, .millimeters,
+                                      .centimeters, .centimetersMillimeters, .meters]
+        return options.first { Self.units(for: $0) == units }
+    }
+
+    /// After "=", unit keys switch on and off: mm answer → tap in → inches → tap ft → feet and inches.
+    /// A unit from the other system starts fresh with just that unit.
+    mutating func toggleAnswerUnit(_ unit: LengthUnit) {
+        var units = selectedUnits
+        if units.isEmpty || units.contains(where: { $0.isMetric != unit.isMetric }) {
+            units = [unit]
+        } else if units.contains(unit) {
+            guard units.count > 1 else { return }
+            units.remove(unit)
+        } else {
+            units.insert(unit)
+        }
+        lengthUnit = Self.display(for: units) ?? DisplayUnit.length(for: unit)
+        if unit.isMetric != areaUnit.isMetric { areaUnit = unit.isMetric ? .sqMeters : .sqFeet }
+        if unit.isMetric != volumeUnit.isMetric { volumeUnit = unit.isMetric ? .cuMeters : .cuYards }
+    }
+
     /// How a value would show in the other system (the grey line under the answer).
     func otherSystemUnit(for dimension: Int) -> DisplayUnit? {
         switch dimension {
@@ -268,13 +309,7 @@ struct CalculatorState {
         if showingResult {
             // After "=", a unit key converts the answer.
             switch result?.dimension {
-            case 1?:
-                // Tapping ft again shows decimal feet (7.99 ft), and back.
-                if u == .foot && lengthUnit == .feetInches {
-                    lengthUnit = .feetDecimal
-                } else {
-                    adopt(u)
-                }
+            case 1?: toggleAnswerUnit(u)
             case 2?: areaUnit = DisplayUnit.area(for: u)
             case 3?: volumeUnit = DisplayUnit.volume(for: u)
             default: break

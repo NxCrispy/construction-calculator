@@ -136,7 +136,7 @@ struct CalculatorView: View {
                 second.toggle()
                 if store.haptics { UISelectionFeedbackGenerator().selectionChanged() }
             }
-            .buttonStyle(KeyStyle(kind: second ? .secondOn : .unit, height: height))
+            .buttonStyle(KeyStyle(kind: second ? .selected : .unit, height: height))
             .accessibilityLabel(second ? "Show units" : "Show more functions")
 
             if second {
@@ -148,12 +148,18 @@ struct CalculatorView: View {
             } else {
                 ForEach(Self.units) { unit in
                     Button(unit.rawValue) { store.press(.unit(unit)) }
-                        .buttonStyle(KeyStyle(kind: .unit, height: height))
+                        .buttonStyle(KeyStyle(kind: litUnits.contains(unit) ? .selected : .unit, height: height))
                         .accessibilityLabel(unitName(unit))
                 }
             }
         }
         .animation(.snappy(duration: 0.15), value: second)
+    }
+
+    /// After "=", the units the answer is shown in are lit up.
+    private var litUnits: Set<LengthUnit> {
+        guard store.state.showingResult, store.state.result?.dimension == 1 else { return [] }
+        return store.state.selectedUnits
     }
 
     private func unitName(_ unit: LengthUnit) -> String {
@@ -220,7 +226,7 @@ struct CalculatorView: View {
 }
 
 struct KeyStyle: ButtonStyle {
-    enum Kind { case digit, function, op, equals, unit, secondOn }
+    enum Kind { case digit, function, op, equals, unit, selected }
     let kind: Kind
     let height: CGFloat
 
@@ -242,13 +248,13 @@ struct KeyStyle: ButtonStyle {
         switch kind {
         case .digit, .op, .equals: return .system(size: 28, weight: .regular, design: .rounded)
         case .function: return .system(size: 21, weight: .regular, design: .rounded)
-        case .unit, .secondOn: return .system(size: 18, weight: .medium, design: .rounded)
+        case .unit, .selected: return .system(size: 18, weight: .medium, design: .rounded)
         }
     }
 
     private var foreground: Color {
         switch kind {
-        case .op, .equals, .secondOn: return .white
+        case .op, .equals, .selected: return .white
         default: return .primary
         }
     }
@@ -257,7 +263,7 @@ struct KeyStyle: ButtonStyle {
         switch kind {
         case .digit: return Color(.secondarySystemBackground)
         case .function, .unit: return Color(.tertiarySystemFill)
-        case .op, .equals, .secondOn: return Color.orange
+        case .op, .equals, .selected: return Color.orange
         }
     }
 }
