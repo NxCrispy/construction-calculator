@@ -7,6 +7,8 @@ struct CalculatorView: View {
     @State private var showSettings = false
     /// "2nd" swaps the unit keys for ( ) √ x² xⁿ π %.
     @State private var second = false
+    /// The a/b key swaps the number keys for 1/16 … 15/16.
+    @State private var showFractions = false
 
     /// Units on the keypad (meters can still appear in old history, but aren't typed).
     private static let units: [LengthUnit] = [.foot, .inch, .millimeter, .centimeter]
@@ -216,36 +218,72 @@ struct CalculatorView: View {
 
     // MARK: Keypad
 
+    /// 1/16 to 15/16, reduced: 2/16 shows as 1/8.
+    private static let sixteenths: [(Int, Int)] = (1...15).map { n in
+        var (a, b) = (n, 16)
+        while b != 0 { (a, b) = (b, a % b) }
+        return (n / a, 16 / a)
+    }
+
     private func keypad(keyHeight: CGFloat) -> some View {
         let showingResult = store.state.showingResult
         let isEmpty = store.state.tokens.isEmpty
         return Grid(horizontalSpacing: 10, verticalSpacing: 10) {
             GridRow {
                 key(isEmpty && !showingResult ? "AC" : "C", .function, keyHeight) { store.press(.clear) }
-                key(systemImage: "delete.left", .function, keyHeight, label: "Delete") { store.press(.backspace) }
-                key("a/b", .function, keyHeight, label: "Fraction") { store.press(.slash) }
+                key("a/b", showFractions ? .selected : .function, keyHeight,
+                    label: showFractions ? "Close fractions" : "Fractions") {
+                    showFractions.toggle()
+                    if store.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+                }
+                .gridCellColumns(2)
                 key("÷", .op, keyHeight) { store.press(.op(.divide)) }
             }
-            GridRow {
-                digit(7, keyHeight); digit(8, keyHeight); digit(9, keyHeight)
-                key("×", .op, keyHeight) { store.press(.op(.multiply)) }
-            }
-            GridRow {
-                digit(4, keyHeight); digit(5, keyHeight); digit(6, keyHeight)
-                key("−", .op, keyHeight) { store.press(.op(.subtract)) }
-            }
-            GridRow {
-                digit(1, keyHeight); digit(2, keyHeight); digit(3, keyHeight)
-                key("+", .op, keyHeight) { store.press(.op(.add)) }
-            }
-            GridRow {
-                key(systemImage: "arrow.left.arrow.right", .function, keyHeight,
-                    label: "Switch between imperial and metric") { store.press(.convert) }
-                digit(0, keyHeight)
-                key(".", .digit, keyHeight, label: "Decimal point") { store.press(.dot) }
-                key("=", .equals, keyHeight, label: "Equals") { store.press(.equals) }
+            if showFractions {
+                // Tap a fraction: it's added to the number you're typing (7 → 7 3/8) and the grid closes.
+                ForEach(0..<4, id: \.self) { row in
+                    GridRow {
+                        ForEach(0..<4, id: \.self) { column in
+                            let index = row * 4 + column
+                            if index < Self.sixteenths.count {
+                                let fraction = Self.sixteenths[index]
+                                key("\(fraction.0)/\(fraction.1)", .fraction, keyHeight,
+                                    label: "\(fraction.0) over \(fraction.1)") {
+                                    store.press(.fraction(fraction.0, fraction.1))
+                                    showFractions = false
+                                }
+                            } else {
+                                // Any other fraction: type the top number first, tap this, then the bottom number.
+                                key("x/y", .function, keyHeight, label: "Other fraction") {
+                                    store.press(.slash)
+                                    showFractions = false
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                GridRow {
+                    digit(7, keyHeight); digit(8, keyHeight); digit(9, keyHeight)
+                    key("×", .op, keyHeight) { store.press(.op(.multiply)) }
+                }
+                GridRow {
+                    digit(4, keyHeight); digit(5, keyHeight); digit(6, keyHeight)
+                    key("−", .op, keyHeight) { store.press(.op(.subtract)) }
+                }
+                GridRow {
+                    digit(1, keyHeight); digit(2, keyHeight); digit(3, keyHeight)
+                    key("+", .op, keyHeight) { store.press(.op(.add)) }
+                }
+                GridRow {
+                    key(".", .digit, keyHeight, label: "Decimal point") { store.press(.dot) }
+                    digit(0, keyHeight)
+                    key(systemImage: "delete.left", .function, keyHeight, label: "Delete") { store.press(.backspace) }
+                    key("=", .equals, keyHeight, label: "Equals") { store.press(.equals) }
+                }
             }
         }
+        .animation(.snappy(duration: 0.15), value: showFractions)
     }
 
     private func digit(_ d: Int, _ height: CGFloat) -> some View {
@@ -268,7 +306,7 @@ struct CalculatorView: View {
 }
 
 struct KeyStyle: ButtonStyle {
-    enum Kind { case digit, function, op, equals, unit, selected }
+    enum Kind { case digit, fraction, function, op, equals, unit, selected }
     let kind: Kind
     let height: CGFloat
 
@@ -290,6 +328,7 @@ struct KeyStyle: ButtonStyle {
         switch kind {
         case .digit, .op, .equals: return .system(size: 28, weight: .regular, design: .rounded)
         case .function: return .system(size: 21, weight: .regular, design: .rounded)
+        case .fraction: return .system(size: 22, weight: .regular, design: .rounded)
         case .unit, .selected: return .system(size: 18, weight: .medium, design: .rounded)
         }
     }
@@ -303,7 +342,7 @@ struct KeyStyle: ButtonStyle {
 
     private var background: Color {
         switch kind {
-        case .digit: return Color(.secondarySystemBackground)
+        case .digit, .fraction: return Color(.secondarySystemBackground)
         case .function, .unit: return Color(.tertiarySystemFill)
         case .op, .equals, .selected: return Color.orange
         }
