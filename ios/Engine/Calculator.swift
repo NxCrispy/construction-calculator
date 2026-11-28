@@ -37,6 +37,7 @@ enum Key: Equatable {
     case power
     case pi
     case percent
+    case convert   // ⇄ imperial ↔ metric
 }
 
 /// All calculator behaviour, kept free of UI so it can be tested on its own.
@@ -49,7 +50,14 @@ struct CalculatorState {
     var showingResult = false
     var errorMessage: String?
 
-    var lengthUnit: DisplayUnit = .feetInches
+    var lengthUnit: DisplayUnit = .feetInches {
+        didSet {
+            if lengthUnit.isMetric { metricLength = lengthUnit } else { imperialLength = lengthUnit }
+        }
+    }
+    /// The last length display used in each system, so ⇄ goes back to it.
+    var metricLength: DisplayUnit = .millimeters
+    var imperialLength: DisplayUnit = .feetInches
     var areaUnit: DisplayUnit = .sqFeet
     var volumeUnit: DisplayUnit = .cuYards
 
@@ -76,6 +84,24 @@ struct CalculatorState {
         case 2: areaUnit = unit
         case 3: volumeUnit = unit
         default: break
+        }
+    }
+
+    /// ⇄: show answers in the other system (feet-inches ↔ mm, ft² ↔ m², yd³ ↔ m³).
+    mutating func toggleSystem() {
+        let toMetric = !lengthUnit.isMetric
+        lengthUnit = toMetric ? metricLength : imperialLength
+        areaUnit = toMetric ? .sqMeters : .sqFeet
+        volumeUnit = toMetric ? .cuMeters : .cuYards
+    }
+
+    /// How a value would show in the other system (the grey line under the answer).
+    func otherSystemUnit(for dimension: Int) -> DisplayUnit? {
+        switch dimension {
+        case 1: return lengthUnit.isMetric ? imperialLength : metricLength
+        case 2: return areaUnit.isMetric ? .sqFeet : .sqMeters
+        case 3: return volumeUnit.isMetric ? .cuYards : .cuMeters
+        default: return nil
         }
     }
 
@@ -157,6 +183,7 @@ struct CalculatorState {
         case .percent:
             if endsWithOperand, tokens.last != .percent { tokens.append(.percent) }
         case .power: if endsWithOperand { tokens.append(.power) }
+        case .convert: toggleSystem()
         }
     }
 
@@ -241,7 +268,13 @@ struct CalculatorState {
         if showingResult {
             // After "=", a unit key converts the answer.
             switch result?.dimension {
-            case 1?: adopt(u)
+            case 1?:
+                // Tapping ft again shows decimal feet (7.99 ft), and back.
+                if u == .foot && lengthUnit == .feetInches {
+                    lengthUnit = .feetDecimal
+                } else {
+                    adopt(u)
+                }
             case 2?: areaUnit = DisplayUnit.area(for: u)
             case 3?: volumeUnit = DisplayUnit.volume(for: u)
             default: break

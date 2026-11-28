@@ -98,13 +98,16 @@ final class CalculatorStore {
         MeasureFormat.expression(tokens) { self.text($0).text }
     }
 
-    /// Every other way to show a value, without duplicates (e.g. "5" and "5" for whole numbers).
-    func conversions(for q: Quantity) -> [ConversionOption] {
-        var seen = Set<String>()
-        return DisplayUnit.options(for: q.dimension).compactMap { unit in
-            let formatted = text(q, as: unit)
-            return seen.insert(formatted.text).inserted ? ConversionOption(unit: unit, text: formatted) : nil
+    /// The answer in the other system, e.g. "2435.2 mm" under 7' 11 7/8". Nil for plain numbers.
+    func otherSystemText(_ q: Quantity) -> String? {
+        guard let unit = state.otherSystemUnit(for: q.dimension) else {
+            // Plain numbers: show the fraction if it's a neat one (0.625 → 5/8).
+            let fraction = text(q, as: .fraction)
+            let number = text(q, as: .number)
+            return fraction.exact && fraction.text != number.text ? fraction.text : nil
         }
+        let formatted = text(q, as: unit)
+        return (formatted.exact ? "" : "≈ ") + formatted.text
     }
 
     /// What's on screen right now: the answer after "=", or the live answer while typing.
@@ -113,8 +116,3 @@ final class CalculatorStore {
     }
 }
 
-struct ConversionOption: Identifiable {
-    let unit: DisplayUnit
-    let text: Formatted
-    var id: DisplayUnit { unit }
-}

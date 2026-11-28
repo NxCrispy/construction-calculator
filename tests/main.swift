@@ -145,6 +145,19 @@ var error = CalculatorState()
 error.press(.digit(5)); error.press(.op(.divide)); error.press(.digit(0)); error.press(.equals)
 check(error.errorMessage == CalcError.divideByZero.message && error.history.isEmpty, "errors don't go into history")
 
+// ⇄ imperial ↔ metric
+var swap = CalculatorState()
+for key: Key in [.digit(1), .digit(0), .unit(.foot), .equals] { swap.press(key) }
+check(swap.otherSystemUnit(for: 1) == .millimeters, "metric shows under a feet answer")
+swap.press(.convert)
+check(swap.lengthUnit == .millimeters, "⇄ switches the answer to metric")
+swap.press(.convert)
+check(swap.lengthUnit == .feetInches, "⇄ switches back to feet-inches")
+swap.press(.unit(.foot))
+check(swap.lengthUnit == .feetDecimal, "tapping ft again shows decimal feet")
+swap.press(.convert); swap.press(.convert)
+check(swap.lengthUnit == .feetDecimal, "⇄ remembers decimal feet")
+
 // 2nd keys on the keypad
 var second = CalculatorState()
 for key: Key in [.sqrt, .open, .digit(1), .digit(2), .unit(.foot), .op(.multiply), .digit(1), .digit(0), .unit(.foot), .close, .equals] {

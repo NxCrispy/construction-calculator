@@ -8,20 +8,26 @@ struct CalculatorView: View {
     /// "2nd" swaps the unit keys for ( ) √ x² xⁿ π %.
     @State private var second = false
 
-    private static let fractions: [(Int, Int)] = [
-        (1, 16), (1, 8), (3, 16), (1, 4), (5, 16), (3, 8), (7, 16), (1, 2),
-        (9, 16), (5, 8), (11, 16), (3, 4), (13, 16), (7, 8), (15, 16)
+    /// Units on the keypad (meters can still appear in old history, but aren't typed).
+    private static let units: [LengthUnit] = [.foot, .inch, .millimeter, .centimeter]
+
+    private static let functions: [(title: String, key: Key, name: String)] = [
+        ("(", .open, "Open bracket"),
+        (")", .close, "Close bracket"),
+        ("√", .sqrt, "Square root"),
+        ("x²", .square, "Squared"),
+        ("xⁿ", .power, "To the power of"),
+        ("π", .pi, "Pi"),
+        ("%", .percent, "Percent"),
     ]
 
     var body: some View {
         GeometryReader { geo in
-            let keyHeight = min(72, max(44, geo.size.height * 0.08))
+            let keyHeight = min(74, max(46, geo.size.height * 0.085))
             VStack(spacing: 10) {
                 topBar
                 Spacer(minLength: 0)
                 display
-                conversions
-                fractionRow
                 unitRow(height: keyHeight * 0.72)
                 keypad(keyHeight: keyHeight)
             }
@@ -37,21 +43,17 @@ struct CalculatorView: View {
     private var topBar: some View {
         HStack {
             Button { showHistory = true } label: {
-                Label("History", systemImage: "clock.arrow.circlepath")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color(.secondarySystemBackground), in: Capsule())
+                Image(systemName: "clock.arrow.circlepath").padding(8)
             }
+            .accessibilityLabel("History")
             Spacer()
             Button { showSettings = true } label: {
-                Image(systemName: "gearshape")
-                    .font(.title3)
-                    .padding(8)
+                Image(systemName: "gearshape").padding(8)
             }
             .accessibilityLabel("Settings")
         }
-        .tint(.orange)
+        .font(.title3)
+        .foregroundStyle(.secondary)
         .padding(.top, 4)
     }
 
@@ -63,19 +65,16 @@ struct CalculatorView: View {
         let topLine: String
         let mainLine: String
         var approximate = false
+        var otherLine: String?
 
         if state.showingResult, let result = state.result {
             let formatted = store.text(result)
             topLine = expression + " ="
             mainLine = formatted.text
             approximate = !formatted.exact
+            otherLine = store.otherSystemText(result)
         } else {
-            if let preview = state.preview {
-                let formatted = store.text(preview)
-                topLine = "= " + formatted.text
-            } else {
-                topLine = " "
-            }
+            topLine = state.preview.map { "= " + store.text($0).text } ?? " "
             mainLine = expression.isEmpty ? "0" : expression
         }
 
@@ -89,99 +88,47 @@ struct CalculatorView: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if approximate {
                     Text("≈")
-                        .font(.system(size: 34, weight: .regular, design: .rounded))
+                        .font(.system(size: 34, weight: .light, design: .rounded))
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("about")
                 }
                 Text(mainLine)
-                    .font(.system(size: 58, weight: .semibold, design: .rounded))
+                    .font(.system(size: 62, weight: .regular, design: .rounded))
                     .lineLimit(2)
                     .minimumScaleFactor(0.3)
                     .multilineTextAlignment(.trailing)
                     .contentTransition(.numericText())
             }
+            // The answer in the other system (metric under feet, feet under mm). Tap to switch.
+            Button { store.press(.convert) } label: {
+                Text(otherLine ?? " ")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .buttonStyle(.plain)
+            .disabled(otherLine == nil)
+            .accessibilityHint("Switch between imperial and metric")
             if let error = state.errorMessage {
                 Text(error)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.red)
-                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.horizontal, 4)
         .contentShape(Rectangle())
         .contextMenu {
             Button { store.copy(mainLine) } label: { Label("Copy", systemImage: "doc.on.doc") }
+            if let otherLine {
+                Button { store.copy(otherLine) } label: { Label("Copy \(otherLine)", systemImage: "doc.on.doc") }
+            }
         }
         .animation(.snappy(duration: 0.15), value: mainLine)
     }
 
-    // MARK: Conversions
-
-    @ViewBuilder
-    private var conversions: some View {
-        if let q = store.shownQuantity, q.dimension > 0 || store.state.showingResult {
-            let selected = store.state.displayUnit(for: q.dimension)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(store.conversions(for: q)) { option in
-                        let isSelected = option.unit == selected
-                        Button {
-                            store.state.select(option.unit)
-                        } label: {
-                            Text((option.text.exact ? "" : "≈ ") + option.text.text)
-                                .font(.callout.weight(isSelected ? .semibold : .regular))
-                                .monospacedDigit()
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .foregroundStyle(isSelected ? Color.white : Color.primary)
-                                .background(isSelected ? Color.orange : Color(.secondarySystemBackground), in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button { store.copy(option.text.text) } label: { Label("Copy", systemImage: "doc.on.doc") }
-                        }
-                    }
-                }
-                .padding(.horizontal, 2)
-            }
-            .scrollClipDisabled()
-        } else {
-            Color.clear.frame(height: 34)
-        }
-    }
-
-    // MARK: Fractions and units
-
-    private var fractionRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Array(Self.fractions.enumerated()), id: \.offset) { _, fraction in
-                    Button {
-                        store.press(.fraction(fraction.0, fraction.1))
-                    } label: {
-                        Text("\(fraction.0)/\(fraction.1)")
-                            .font(.system(.callout, design: .rounded).weight(fraction.1 <= 8 ? .semibold : .regular))
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 8)
-                            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(fraction.0) over \(fraction.1)")
-                }
-            }
-        }
-        .frame(height: 38)
-    }
-
-    private static let functions: [(title: String, key: Key, name: String)] = [
-        ("(", .open, "Open bracket"),
-        (")", .close, "Close bracket"),
-        ("√", .sqrt, "Square root"),
-        ("x²", .square, "Squared"),
-        ("xⁿ", .power, "To the power of"),
-        ("π", .pi, "Pi"),
-        ("%", .percent, "Percent"),
-    ]
+    // MARK: Units / 2nd row
 
     private func unitRow(height: CGFloat) -> some View {
         HStack(spacing: second ? 5 : 8) {
@@ -199,7 +146,7 @@ struct CalculatorView: View {
                         .accessibilityLabel(item.name)
                 }
             } else {
-                ForEach(LengthUnit.allCases) { unit in
+                ForEach(Self.units) { unit in
                     Button(unit.rawValue) { store.press(.unit(unit)) }
                         .buttonStyle(KeyStyle(kind: .unit, height: height))
                         .accessibilityLabel(unitName(unit))
@@ -244,7 +191,9 @@ struct CalculatorView: View {
                 key("+", .op, keyHeight) { store.press(.op(.add)) }
             }
             GridRow {
-                digit(0, keyHeight).gridCellColumns(2)
+                key(systemImage: "arrow.left.arrow.right", .function, keyHeight,
+                    label: "Switch between imperial and metric") { store.press(.convert) }
+                digit(0, keyHeight)
                 key(".", .digit, keyHeight, label: "Decimal point") { store.press(.dot) }
                 key("=", .equals, keyHeight, label: "Equals") { store.press(.equals) }
             }
@@ -291,16 +240,15 @@ struct KeyStyle: ButtonStyle {
 
     private var font: Font {
         switch kind {
-        case .digit, .op, .equals: return .system(size: 28, weight: .medium, design: .rounded)
-        case .function: return .system(size: 21, weight: .medium, design: .rounded)
-        case .unit, .secondOn: return .system(size: 19, weight: .semibold, design: .rounded)
+        case .digit, .op, .equals: return .system(size: 28, weight: .regular, design: .rounded)
+        case .function: return .system(size: 21, weight: .regular, design: .rounded)
+        case .unit, .secondOn: return .system(size: 18, weight: .medium, design: .rounded)
         }
     }
 
     private var foreground: Color {
         switch kind {
         case .op, .equals, .secondOn: return .white
-        case .unit: return .orange
         default: return .primary
         }
     }
@@ -308,11 +256,8 @@ struct KeyStyle: ButtonStyle {
     private var background: Color {
         switch kind {
         case .digit: return Color(.secondarySystemBackground)
-        case .function: return Color(.tertiarySystemFill)
-        case .op: return Color.orange.opacity(0.85)
-        case .equals: return Color.orange
-        case .unit: return Color.orange.opacity(0.14)
-        case .secondOn: return Color.orange
+        case .function, .unit: return Color(.tertiarySystemFill)
+        case .op, .equals, .secondOn: return Color.orange
         }
     }
 }

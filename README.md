@@ -4,16 +4,16 @@ A clean construction calculator for iPhone. Type feet, inches, fractions, mm, cm
 
 ## What it does
 
-- **Fractions:** tap a fraction chip (1/16 … 15/16) or use `a/b` for any fraction (5/32).
-- **Units:** `ft` `in` `mm` `cm` `m`. `5 ft 7 3/8 in + 25 cm` just works.
-- **Convert:** after `=`, tap a unit key or any chip under the answer (ft-in, inches, decimal feet, mm, cm, m).
+- **Fractions:** `3 a/b 8` = 3/8. For 7 3/8": type `7 in 3 a/b 8`.
+- **Units:** `ft` `in` `mm` `cm`. `5 ft 7 3/8 in + 25 cm` just works.
+- **Convert:** the answer in the other system shows under it. Tap `⇄` (bottom left) to switch imperial ↔ metric, or tap a unit key after `=`. Tap `ft` twice for decimal feet.
 - **Area & volume:** `12 ft × 10 ft` → ft² / m². `× 4 in` → yd³ / m³ of concrete.
 - **2nd key:** swaps the unit keys for `( ) √ x² xⁿ π %`. `√(12 ft × 10 ft)` gives a length, `3 ft ^ 3` gives ft³, `100 ft + 10%` = 110 ft.
 - **Rounding:** fractions round to 1/16" by default (Settings: 1/2 to 1/64). A `≈` shows when an answer was rounded.
 - **History:** tap an answer to keep working from it, or tap **Steps** to see every calculation that led to it. Tap any step to work from that step's answer, or edit the calculation.
 
 Typing rules:
-- A number after `ft` means inches (`5 ft 6` = 5' 6"). After `m` it means cm; after `cm`, mm.
+- A number after `ft` means inches (`5 ft 6` = 5' 6"). After `cm` it means mm.
 - A plain number added to a length uses the unit you were just using (`10 ft + 2` = 12').
 - The first unit you type sets the answer's unit.
 
