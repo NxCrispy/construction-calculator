@@ -34,25 +34,25 @@ func result(_ text: String, _ unit: DisplayUnit, precision: Int = 16) -> String 
 }
 
 let cases: [(String, DisplayUnit, String)] = [
-    ("5 ft 7 3/8 in + 2 ft 4 1/2 in", .feetInches, "7' 11 7/8\""),
+    ("5 ft 7 3/8 in + 2 ft 4 1/2 in", .feetInches, "7 ft 11 7/8 in"),
     ("5 ft 7 3/8 in", .millimeters, "1711.3 mm"),
-    ("25.4 mm", .inches, "1\""),
-    ("1 m", .feetInches, "3' 3 3/8\""),
+    ("25.4 mm", .inches, "1 in"),
+    ("1 m", .feetInches, "3 ft 3 3/8 in"),
     ("10 ft ÷ 16 in", .number, "7.5"),
     ("12 ft × 10 ft", .sqFeet, "120 ft²"),
     ("10 ft × 10 ft × 4 in", .cuYards, "1.23 yd³"),
     ("3 m × 4 m × 10 cm", .cuMeters, "1.2 m³"),
     ("3/8 + 1/4", .fraction, "5/8"),
-    ("5 ft + 2", .feetInches, "7' 0\""),
-    ("5 ft 3 in + 2", .feetInches, "5' 5\""),
-    ("2 + 5 ft", .feetInches, "7' 0\""),
-    ("5 ft 6", .feetInches, "5' 6\""),
+    ("5 ft + 2", .feetInches, "7 ft"),
+    ("5 ft 3 in + 2", .feetInches, "5 ft 5 in"),
+    ("2 + 5 ft", .feetInches, "7 ft"),
+    ("5 ft 6", .feetInches, "5 ft 6 in"),
     ("2 m 50", .meters, "2.5 m"),
-    ("7 in 3/8", .inches, "7 3/8\""),
-    ("− 3 in + 1 in", .inches, "-2\""),
-    ("8 ft × 3", .feetInches, "24' 0\""),
-    ("10 in ÷ 3", .inches, "3 5/16\""),
-    ("15.99 in", .feetInches, "1' 4\""),
+    ("7 in 3/8", .inches, "7 3/8 in"),
+    ("− 3 in + 1 in", .inches, "-2 in"),
+    ("8 ft × 3", .feetInches, "24 ft"),
+    ("10 in ÷ 3", .inches, "3 5/16 in"),
+    ("15.99 in", .feetInches, "1 ft 4 in"),
     ("100 mm + 2 in", .millimeters, "150.8 mm"),
     ("3 × − 2", .number, "-6"),
     ("1 in × 1 in × 1 in × 1 in", .number, "ERR"),
@@ -62,14 +62,14 @@ let cases: [(String, DisplayUnit, String)] = [
     ("5 +", .number, "ERR"),
     ("3/0", .number, "ERR"),
     // 2nd keys
-    ("( 5 ft + 3 in ) × 2", .feetInches, "10' 6\""),
-    ("√ ( 12 ft × 10 ft )", .feetInches, "10' 11 7/16\""),
+    ("( 5 ft + 3 in ) × 2", .feetInches, "10 ft 6 in"),
+    ("√ ( 12 ft × 10 ft )", .feetInches, "10 ft 11 7/16 in"),
     ("3 ft ²", .sqFeet, "9 ft²"),
     ("2 ^ 10", .number, "1024"),
     ("3 ft ^ 3", .cuYards, "1 yd³"),
     ("π × 2 ft ²", .sqFeet, "12.57 ft²"),
-    ("100 ft + 10 %", .feetInches, "110' 0\""),
-    ("100 ft − 10 %", .feetInches, "90' 0\""),
+    ("100 ft + 10 %", .feetInches, "110 ft"),
+    ("100 ft − 10 %", .feetInches, "90 ft"),
     ("200 × 15 %", .number, "30"),
     ("50 %", .number, "0.5"),
     ("− 2 ^ 2", .number, "-4"),
@@ -78,7 +78,7 @@ let cases: [(String, DisplayUnit, String)] = [
     ("√ 9 + 7", .number, "10"),
     ("2 π", .number, "6.283185"),
     ("4 ^ 0.5", .number, "2"),
-    ("( 10 ft + 2 ) × 3", .feetInches, "36' 0\""),
+    ("( 10 ft + 2 ) × 3", .feetInches, "36 ft"),
     ("12 ft × 10 ft + 10 %", .sqFeet, "132 ft²"),
     ("2 ^ − 1", .number, "0.5"),
     ("√ 2 ft", .number, "ERR"),
@@ -93,7 +93,7 @@ for (text, unit, expected) in cases {
 }
 
 check(!MeasureFormat.format(Quantity(value: 10.0 / 3, dimension: 1), as: .inches, precision: 16).exact, "rounded values are marked approximate")
-check(result("10 in ÷ 3", .inches, precision: 64) == "3 21/64\"", "precision setting is used")
+check(result("10 in ÷ 3", .inches, precision: 64) == "3 21/64 in", "precision setting is used")
 
 // Keypad behaviour
 var calc = CalculatorState()
@@ -101,7 +101,7 @@ for key: Key in [.digit(5), .unit(.foot), .digit(7), .fraction(3, 8), .unit(.inc
     calc.press(key)
 }
 check(calc.showingResult, "equals shows a result")
-check(calc.result.map { MeasureFormat.format($0, as: calc.lengthUnit, precision: 16).text } == "7' 7 3/8\"", "keypad entry 5 ft 7 3/8 in + 2 ft")
+check(calc.result.map { MeasureFormat.format($0, as: calc.lengthUnit, precision: 16).text } == "7 ft 7 3/8 in", "keypad entry 5 ft 7 3/8 in + 2 ft")
 check(calc.history.count == 1, "result saved to history")
 
 calc.press(.unit(.millimeter))
@@ -178,7 +178,7 @@ var second = CalculatorState()
 for key: Key in [.sqrt, .open, .digit(1), .digit(2), .unit(.foot), .op(.multiply), .digit(1), .digit(0), .unit(.foot), .close, .equals] {
     second.press(key)
 }
-check(second.result.map { MeasureFormat.format($0, as: .feetInches, precision: 16).text } == "10' 11 7/16\"", "keypad √(12 ft × 10 ft)")
+check(second.result.map { MeasureFormat.format($0, as: .feetInches, precision: 16).text } == "10 ft 11 7/16 in", "keypad √(12 ft × 10 ft)")
 check(MeasureFormat.expression(second.tokens) { _ in "" } == "√(12 ft × 10 ft)", "brackets display neatly")
 second.press(.square)
 check(!second.showingResult && second.tokens.count == 2, "x² after = keeps working from the answer")

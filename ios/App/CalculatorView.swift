@@ -92,8 +92,8 @@ struct CalculatorView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("about")
                 }
-                Text(mainLine)
-                    .font(.system(size: 46, weight: .regular, design: .rounded))
+                Text(Self.styled(mainLine, size: 46))
+                    .foregroundStyle(state.showingResult ? Color.orange : Color.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     // While typing a long calculation, keep the end (what you just typed) in view.
@@ -127,6 +127,47 @@ struct CalculatorView: View {
             }
         }
         .animation(.snappy(duration: 0.15), value: mainLine)
+    }
+
+    // MARK: Number styling
+
+    private static let unitWords = ["ft²", "ft³", "in²", "yd³", "cm²", "m²", "m³", "ft", "in", "mm", "cm", "m", "L", "'", "\""]
+
+    /// Numbers at full size, unit labels smaller: 5 in + 7 in, 7' 11 7/8".
+    static func styled(_ text: String, size: CGFloat) -> AttributedString {
+        var out = AttributedString()
+        var plain = ""
+
+        func addPlain() {
+            guard !plain.isEmpty else { return }
+            var piece = AttributedString(plain)
+            piece.font = .system(size: size, weight: .regular, design: .rounded)
+            out += piece
+            plain = ""
+        }
+
+        var index = text.startIndex
+        while index < text.endIndex {
+            let rest = text[index...]
+            let before = index == text.startIndex ? nil : text[text.index(before: index)]
+            let startsUnit = before == nil || before == " " || before!.isNumber || before == ")"
+            if startsUnit, let unit = unitWords.first(where: { word in
+                guard rest.hasPrefix(word) else { return false }
+                let end = text.index(index, offsetBy: word.count)
+                return end == text.endIndex || !text[end].isLetter
+            }) {
+                addPlain()
+                var piece = AttributedString(unit)
+                piece.font = .system(size: size * 0.55, weight: .regular, design: .rounded)
+                out += piece
+                index = text.index(index, offsetBy: unit.count)
+            } else {
+                plain.append(text[index])
+                index = text.index(after: index)
+            }
+        }
+        addPlain()
+        return out
     }
 
     // MARK: Units / 2nd row

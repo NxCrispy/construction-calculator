@@ -500,13 +500,15 @@ enum MeasureFormat {
         case .plain:
             return Formatted(text: sign + part(n / d, n % d), exact: exact)
         case .inches:
-            return Formatted(text: sign + part(n / d, n % d) + "\"", exact: exact)
+            return Formatted(text: sign + part(n / d, n % d) + " in", exact: exact)
         case .feetInches:
+            // "7 ft 11 7/8 in", "5 ft", "3/8 in"
             let perFoot = 12 * d
             let feet = n / perFoot
             let rest = n % perFoot
-            let inchText = part(rest / d, rest % d) + "\""
-            let text = feet > 0 ? "\(feet)' \(inchText)" : inchText
+            let inchText = part(rest / d, rest % d) + " in"
+            let text: String
+            if feet == 0 { text = inchText } else if rest == 0 { text = "\(feet) ft" } else { text = "\(feet) ft \(inchText)" }
             return Formatted(text: sign + text, exact: exact)
         }
     }
