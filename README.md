@@ -10,7 +10,7 @@ A clean construction calculator for iPhone. Type feet, inches, fractions, mm, cm
 - **Area & volume:** `12 ft × 10 ft` → ft² / m². `× 4 in` → yd³ / m³ of concrete.
 - **ans:** clears the screen and brings back your last answer, ready to keep working from it.
 - **2nd key:** swaps the unit keys for `( ) √ x² xⁿ π %`. `√(12 ft × 10 ft)` gives a length, `3 ft ^ 3` gives ft³, `100 ft + 10%` = 110 ft.
-- **Answers:** numbers big, units small, in orange: `7 ft 11 7/8 in`.
+- **Answers:** numbers big, units small, in orange: `7 ft 11 7/8 in`. Settings can switch feet and inches to marks: `7' 11 7/8"`.
 - **Rounding:** fractions round to 1/16" by default (Settings: 1/2 to 1/64). A `≈` shows when an answer was rounded.
 - **History:** tap an answer to keep working from it, or tap **Steps** to see every calculation that led to it. Tap any step to work from that step's answer, or edit the calculation.
 

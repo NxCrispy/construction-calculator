@@ -428,16 +428,17 @@ struct Formatted: Equatable {
 
 enum MeasureFormat {
 
-    static func format(_ q: Quantity, as unit: DisplayUnit, precision: Int) -> Formatted {
+    /// `marks`: write feet and inches as ' and " (5' 7 3/8") instead of words (5 ft 7 3/8 in).
+    static func format(_ q: Quantity, as unit: DisplayUnit, precision: Int, marks: Bool = false) -> Formatted {
         let v = q.value
         let in2 = 0.0254 * 0.0254
         let in3 = in2 * 0.0254
         switch unit {
         case .number: return decimal(v, places: 6, suffix: "")
         case .fraction: return fraction(v, denominator: precision, style: .plain)
-        case .feetInches: return fraction(v, denominator: precision, style: .feetInches)
-        case .inches: return fraction(v, denominator: precision, style: .inches)
-        case .feetDecimal: return decimal(v / 12, places: 3, suffix: " ft")
+        case .feetInches: return fraction(v, denominator: precision, style: .feetInches, marks: marks)
+        case .inches: return fraction(v, denominator: precision, style: .inches, marks: marks)
+        case .feetDecimal: return decimal(v / 12, places: 3, suffix: marks ? "'" : " ft")
         case .millimeters: return decimal(v * 25.4, places: 1, suffix: " mm")
         case .centimeters: return decimal(v * 2.54, places: 2, suffix: " cm")
         case .meters: return decimal(v * 0.0254, places: 3, suffix: " m")
@@ -481,7 +482,7 @@ enum MeasureFormat {
 
     enum FractionStyle { case plain, inches, feetInches }
 
-    static func fraction(_ x: Double, denominator: Int, style: FractionStyle) -> Formatted {
+    static func fraction(_ x: Double, denominator: Int, style: FractionStyle, marks: Bool = false) -> Formatted {
         let d = max(1, denominator)
         let magnitude = abs(x)
         let units = (magnitude * Double(d)).rounded()
@@ -500,15 +501,16 @@ enum MeasureFormat {
         case .plain:
             return Formatted(text: sign + part(n / d, n % d), exact: exact)
         case .inches:
-            return Formatted(text: sign + part(n / d, n % d) + " in", exact: exact)
+            return Formatted(text: sign + part(n / d, n % d) + (marks ? "\"" : " in"), exact: exact)
         case .feetInches:
-            // "7 ft 11 7/8 in", "5 ft", "3/8 in"
+            // "7 ft 11 7/8 in", "5 ft", "3/8 in"  —  or with marks: 7' 11 7/8", 5', 3/8"
             let perFoot = 12 * d
             let feet = n / perFoot
             let rest = n % perFoot
-            let inchText = part(rest / d, rest % d) + " in"
+            let inchText = part(rest / d, rest % d) + (marks ? "\"" : " in")
+            let feetText = marks ? "\(feet)'" : "\(feet) ft"
             let text: String
-            if feet == 0 { text = inchText } else if rest == 0 { text = "\(feet) ft" } else { text = "\(feet) ft \(inchText)" }
+            if feet == 0 { text = inchText } else if rest == 0 { text = feetText } else { text = feetText + " " + inchText }
             return Formatted(text: sign + text, exact: exact)
         }
     }
@@ -520,7 +522,7 @@ enum MeasureFormat {
     }
 
     /// The typed calculation as readable text, e.g. "5 ft 7 3/8 in + 25 cm" or "√(12 ft × 10 ft)".
-    static func expression(_ tokens: [Token], answerText: (Quantity) -> String) -> String {
+    static func expression(_ tokens: [Token], marks: Bool = false, answerText: (Quantity) -> String) -> String {
         var out = ""
         var tight = true // the next piece attaches without a space
         var previous: Token?
@@ -535,7 +537,13 @@ enum MeasureFormat {
             case .number(let s): add(s); tight = false
             case .answer(let q): add(answerText(q)); tight = false
             case .pi: add("π"); tight = false
-            case .unit(let u): out += " " + u.rawValue; tight = false
+            case .unit(let u):
+                switch (marks, u) {
+                case (true, .foot): out += "'"
+                case (true, .inch): out += "\""
+                default: out += " " + u.rawValue
+                }
+                tight = false
             case .open: add("("); tight = true
             case .sqrt: add("√"); tight = true
             case .close: out += ")"; tight = false

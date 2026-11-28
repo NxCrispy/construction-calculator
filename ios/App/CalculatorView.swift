@@ -405,7 +405,8 @@ enum MeasureText {
     }
 
     private static let fractionPattern = try! NSRegularExpression(pattern: "(\\d+)/(\\d+)")
-    private static let unitWords = ["ft²", "ft³", "in²", "yd³", "cm²", "m²", "m³", "ft", "in", "mm", "cm", "m", "L", "'", "\""]
+    // ' and " stay full size; word units (ft, in, mm…) are drawn smaller.
+    private static let unitWords = ["ft²", "ft³", "in²", "yd³", "cm²", "m²", "m³", "ft", "in", "mm", "cm", "m", "L"]
 
     /// Splits "7 ft 11 7/8 in" into numbers, small units and stacked fractions.
     static func segments(_ text: String) -> [Segment] {

@@ -25,6 +25,11 @@ final class CalculatorStore {
         didSet { UserDefaults.standard.set(haptics, forKey: "haptics") }
     }
 
+    /// Show feet and inches as ' and " instead of ft and in.
+    var useMarks: Bool {
+        didSet { UserDefaults.standard.set(useMarks, forKey: "useMarks") }
+    }
+
     @ObservationIgnored private let tap = UIImpactFeedbackGenerator(style: .light)
     @ObservationIgnored private let notify = UINotificationFeedbackGenerator()
 
@@ -44,6 +49,7 @@ final class CalculatorStore {
         let savedPrecision = defaults.integer(forKey: "precision")
         precision = [2, 4, 8, 16, 32, 64].contains(savedPrecision) ? savedPrecision : 16
         haptics = defaults.object(forKey: "haptics") as? Bool ?? true
+        useMarks = defaults.bool(forKey: "useMarks")
     }
 
     private func saveHistory() {
@@ -87,15 +93,15 @@ final class CalculatorStore {
     // MARK: Text
 
     func text(_ q: Quantity) -> Formatted {
-        MeasureFormat.format(q, as: state.displayUnit(for: q.dimension), precision: precision)
+        MeasureFormat.format(q, as: state.displayUnit(for: q.dimension), precision: precision, marks: useMarks)
     }
 
     func text(_ q: Quantity, as unit: DisplayUnit) -> Formatted {
-        MeasureFormat.format(q, as: unit, precision: precision)
+        MeasureFormat.format(q, as: unit, precision: precision, marks: useMarks)
     }
 
     func expression(_ tokens: [Token]) -> String {
-        MeasureFormat.expression(tokens) { self.text($0).text }
+        MeasureFormat.expression(tokens, marks: useMarks) { self.text($0).text }
     }
 
     /// The answer in the other system, e.g. "2435.2 mm" under 7' 11 7/8". Nil for plain numbers.

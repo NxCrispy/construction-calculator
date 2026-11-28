@@ -183,6 +183,12 @@ ansCheck.press(.op(.multiply)); ansCheck.press(.digit(2)); ansCheck.press(.equal
 check(ansCheck.result == Quantity(value: 240, dimension: 1), "keep working from it: × 2 = 20 ft")
 check(ansCheck.history[0].steps.count == 1, "the working behind the answer is kept")
 
+// ' and " option
+check(MeasureFormat.format(Quantity(value: 67.375, dimension: 1), as: .feetInches, precision: 16, marks: true).text == "5' 7 3/8\"", "marks: 5' 7 3/8\"")
+check(MeasureFormat.format(Quantity(value: 60, dimension: 1), as: .feetInches, precision: 16, marks: true).text == "5'", "marks: 5'")
+check(MeasureFormat.format(Quantity(value: 25, dimension: 1), as: .inches, precision: 16, marks: true).text == "25\"", "marks: 25\"")
+check(MeasureFormat.expression([.number("5"), .unit(.foot), .number("7 3/8"), .unit(.inch), .op(.add), .number("25"), .unit(.centimeter)], marks: true) { _ in "" } == "5' 7 3/8\" + 25 cm", "marks in the calculation")
+
 // 2nd keys on the keypad
 var second = CalculatorState()
 for key: Key in [.sqrt, .open, .digit(1), .digit(2), .unit(.foot), .op(.multiply), .digit(1), .digit(0), .unit(.foot), .close, .equals] {

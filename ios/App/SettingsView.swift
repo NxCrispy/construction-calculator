@@ -19,6 +19,18 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("Feet and inches", selection: $store.useMarks) {
+                        Text("ft  in").tag(false)
+                        Text("'  \"").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Feet and inches")
+                } footer: {
+                    Text(store.useMarks ? "Shows 5' 7 3/8\"" : "Shows 5 ft 7 3/8 in")
+                }
+
+                Section {
                     Toggle("Key vibration", isOn: $store.haptics)
                 }
 
