@@ -417,11 +417,14 @@ struct CalculatorState {
 
     // MARK: History
 
-    /// ans: put the last answer in. Starts a new calculation after "=", or fills the gap after + − × ÷ ( √ ^.
+    /// ans: clear the screen and bring back the last answer, ready to keep working from it.
     private mutating func insertLastAnswer() {
-        guard let item = currentItem ?? history.first else { return }
-        guard showingResult || tokens.isEmpty || expectsValue else { return }
-        useAnswer(from: item)
+        guard let item = history.first else { return }
+        tokens = item.tokens
+        chain = item.steps
+        result = item.result
+        currentItem = item
+        showingResult = true
     }
 
     /// True when the next thing has to be a value (after + − × ÷, "(", √ or ^).

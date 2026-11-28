@@ -175,13 +175,13 @@ check(MeasureFormat.format(Quantity(value: 67.375, dimension: 1), as: .centimete
 
 // ans key
 var ansCheck = CalculatorState()
-for key: Key in [.digit(1), .digit(0), .unit(.foot), .equals, .clear, .digit(2), .op(.multiply), .ans, .equals] {
+for key: Key in [.digit(1), .digit(0), .unit(.foot), .equals, .clear, .digit(5), .ans] {
     ansCheck.press(key)
 }
-check(ansCheck.result == Quantity(value: 240, dimension: 1), "2 × ans = 20 ft")
-check(ansCheck.history[0].steps.count == 1, "ans keeps the working behind the answer")
-ansCheck.press(.clear); ansCheck.press(.digit(5)); ansCheck.press(.ans)
-check(ansCheck.tokens == [.number("5")], "ans right after a number is ignored")
+check(ansCheck.showingResult && ansCheck.result == Quantity(value: 120, dimension: 1), "ans clears and brings back the last answer")
+ansCheck.press(.op(.multiply)); ansCheck.press(.digit(2)); ansCheck.press(.equals)
+check(ansCheck.result == Quantity(value: 240, dimension: 1), "keep working from it: × 2 = 20 ft")
+check(ansCheck.history[0].steps.count == 1, "the working behind the answer is kept")
 
 // 2nd keys on the keypad
 var second = CalculatorState()
