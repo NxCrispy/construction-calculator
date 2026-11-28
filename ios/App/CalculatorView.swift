@@ -236,7 +236,7 @@ struct CalculatorView: View {
                     showFractions.toggle()
                     if store.haptics { UISelectionFeedbackGenerator().selectionChanged() }
                 }
-                key("ans", .function, keyHeight, label: "Last answer") { store.press(.ans) }
+                key(systemImage: "delete.left", .function, keyHeight, label: "Delete") { store.press(.backspace) }
                 key("÷", .op, keyHeight) { store.press(.op(.divide)) }
             }
             if showFractions {
@@ -278,7 +278,7 @@ struct CalculatorView: View {
                 GridRow {
                     key(".", .digit, keyHeight, label: "Decimal point") { store.press(.dot) }
                     digit(0, keyHeight)
-                    key(systemImage: "delete.left", .function, keyHeight, label: "Delete") { store.press(.backspace) }
+                    key("ans", .function, keyHeight, label: "Last answer") { store.press(.ans) }
                     key("=", .equals, keyHeight, label: "Equals") { store.press(.equals) }
                 }
             }
