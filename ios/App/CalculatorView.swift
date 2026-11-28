@@ -236,7 +236,7 @@ struct CalculatorView: View {
                     showFractions.toggle()
                     if store.haptics { UISelectionFeedbackGenerator().selectionChanged() }
                 }
-                .gridCellColumns(2)
+                key("ans", .function, keyHeight, label: "Last answer") { store.press(.ans) }
                 key("÷", .op, keyHeight) { store.press(.op(.divide)) }
             }
             if showFractions {

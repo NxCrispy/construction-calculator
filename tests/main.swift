@@ -173,6 +173,16 @@ swap.press(.convert)
 check(swap.lengthUnit == .centimetersMillimeters, "⇄ goes back to the last metric choice")
 check(MeasureFormat.format(Quantity(value: 67.375, dimension: 1), as: .centimetersMillimeters, precision: 16).text == "171 cm 1.3 mm", "5' 7 3/8\" = 171 cm 1.3 mm")
 
+// ans key
+var ansCheck = CalculatorState()
+for key: Key in [.digit(1), .digit(0), .unit(.foot), .equals, .clear, .digit(2), .op(.multiply), .ans, .equals] {
+    ansCheck.press(key)
+}
+check(ansCheck.result == Quantity(value: 240, dimension: 1), "2 × ans = 20 ft")
+check(ansCheck.history[0].steps.count == 1, "ans keeps the working behind the answer")
+ansCheck.press(.clear); ansCheck.press(.digit(5)); ansCheck.press(.ans)
+check(ansCheck.tokens == [.number("5")], "ans right after a number is ignored")
+
 // 2nd keys on the keypad
 var second = CalculatorState()
 for key: Key in [.sqrt, .open, .digit(1), .digit(2), .unit(.foot), .op(.multiply), .digit(1), .digit(0), .unit(.foot), .close, .equals] {

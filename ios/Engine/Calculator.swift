@@ -38,6 +38,7 @@ enum Key: Equatable {
     case pi
     case percent
     case convert   // ⇄ imperial ↔ metric
+    case ans       // last answer
 }
 
 /// All calculator behaviour, kept free of UI so it can be tested on its own.
@@ -225,6 +226,7 @@ struct CalculatorState {
             if endsWithOperand, tokens.last != .percent { tokens.append(.percent) }
         case .power: if endsWithOperand { tokens.append(.power) }
         case .convert: toggleSystem()
+        case .ans: insertLastAnswer()
         }
     }
 
@@ -415,10 +417,25 @@ struct CalculatorState {
 
     // MARK: History
 
+    /// ans: put the last answer in. Starts a new calculation after "=", or fills the gap after + − × ÷ ( √ ^.
+    private mutating func insertLastAnswer() {
+        guard let item = currentItem ?? history.first else { return }
+        guard showingResult || tokens.isEmpty || expectsValue else { return }
+        useAnswer(from: item)
+    }
+
+    /// True when the next thing has to be a value (after + − × ÷, "(", √ or ^).
+    private var expectsValue: Bool {
+        switch tokens.last {
+        case .op?, .open?, .sqrt?, .power?: return true
+        default: return false
+        }
+    }
+
     /// Start a new calculation from a saved answer (or add it into the one you're typing).
     mutating func useAnswer(from item: HistoryItem) {
         errorMessage = nil
-        if !showingResult, case .op? = tokens.last {
+        if !showingResult, expectsValue {
             tokens.append(.answer(item.result))
             chain = Array((chain + item.allSteps).suffix(Self.stepLimit))
         } else {
