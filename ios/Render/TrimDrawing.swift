@@ -256,18 +256,21 @@ struct TrimLayout {
                     }
                 } else {
                     // Measured along the flange from the fold edge, set out past the folded layer.
-                    let along = CGPoint(x: e.x - tip.x, y: e.y - tip.y)
-                    let len = max(hypot(along.x, along.y), 0.001)
-                    let u = CGPoint(x: along.x / len, y: along.y / len)
+                    // Straight along the flange it folds back onto (not corner to corner across the fold gap).
+                    let flangeFrom = end == .start ? main[1] : main[main.count - 2]
+                    let along = CGPoint(x: e.x - flangeFrom.x, y: e.y - flangeFrom.y)
+                    let al = max(hypot(along.x, along.y), 0.001)
+                    let u = CGPoint(x: along.x / al, y: along.y / al)
+                    let len = CGFloat(hem.length) * view.scale
                     let foldSide = path.dropFirst().reduce(CGPoint.zero) { acc, p in
                         CGPoint(x: acc.x + (p.x - e.x), y: acc.y + (p.y - e.y))
                     }
                     let n0 = CGPoint(x: -u.y, y: u.x)
                     let sideSign: CGFloat = n0.x * foldSide.x + n0.y * foldSide.y >= 0 ? 1 : -1
                     let normal = n0 * sideSign
-                    let start = CGPoint(x: tip.x + u.x * len, y: tip.y + u.y * len)
+                    let back = CGPoint(x: e.x - u.x * len, y: e.y - u.y * len)
                     let gapPoints = path.map { ($0.x - e.x) * normal.x + ($0.y - e.y) * normal.y }.max() ?? 0
-                    var mark = Self.aligned(tip, start, normal: normal, distance: gapPoints + fontSize * 1.3, text: text, size: size,
+                    var mark = Self.aligned(back, e, normal: normal, distance: gapPoints + fontSize * 1.3, text: text, size: size,
                                             target: .hemDimension(end), fontSize: fontSize, level: options.clean)
                     mark.subtext = options.clean ? nil : sub
                     occupied.append(mark.textRect)
@@ -668,6 +671,21 @@ enum TrimRenderer {
             for (a, b) in d.extensions {
                 ctx.move(to: a); ctx.addLine(to: b)
             }
+            let span = hypot(d.b.x - d.a.x, d.b.y - d.a.y)
+            if span < 16 && span > 0.5 {
+                // Too short for arrows inside: arrows outside, pointing in (drafting convention).
+                let u = CGPoint(x: (d.b.x - d.a.x) / span, y: (d.b.y - d.a.y) / span)
+                let outA = CGPoint(x: d.a.x - u.x * 8, y: d.a.y - u.y * 8), outB = CGPoint(x: d.b.x + u.x * 8, y: d.b.y + u.y * 8)
+                ctx.move(to: outA); ctx.addLine(to: outB)
+                ctx.strokePath()
+                if options.clean {
+                    openArrow(at: d.a, from: outA, color: color, in: ctx)
+                    openArrow(at: d.b, from: outB, color: color, in: ctx)
+                } else {
+                    arrow(at: d.a, from: outA, color: color, in: ctx)
+                    arrow(at: d.b, from: outB, color: color, in: ctx)
+                }
+            } else {
             ctx.move(to: d.a); ctx.addLine(to: d.b)
             ctx.strokePath()
             if options.clean {
@@ -676,6 +694,7 @@ enum TrimRenderer {
             } else {
                 arrow(at: d.a, from: d.b, color: color, in: ctx)
                 arrow(at: d.b, from: d.a, color: color, in: ctx)
+            }
             }
             TrimText.draw(d.text, center: d.textCenter, angle: d.angle, font: font, color: selected ? style.selection : style.text, in: ctx)
             if let sub = d.subtext {
