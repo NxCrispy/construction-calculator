@@ -30,7 +30,8 @@ jobs:
 
       - name: Trim Designer simulator screenshots
         if: success()
-        timeout-minutes: 8
+        continue-on-error: true
+        timeout-minutes: 15
         run: bash scripts/trim_screenshots.sh
 
       - name: Share trim drawings and PDFs for review

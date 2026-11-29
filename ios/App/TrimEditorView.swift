@@ -258,7 +258,11 @@ struct TrimEditor: View {
                     onPan: { delta in view.offset.x += delta.x; view.offset.y += delta.y }
                 )
             }
-            .onAppear { canvas = geo.size; fitIfNeeded() }
+            .onAppear {
+                canvas = geo.size
+                fitIfNeeded()
+                if current.profile.segments.isEmpty { mode = .draw }
+            }
             .onChange(of: geo.size) { _, size in canvas = size; fitIfNeeded() }
         }
         .clipped()

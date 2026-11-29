@@ -12,11 +12,20 @@ names=[(rt,x) for rt,v in d.items() if "iOS" in rt for x in v if x["name"].start
 pick=[x for rt,x in names if "Pro" not in x["name"] and "Plus" not in x["name"] and "Max" not in x["name"]] or [x for rt,x in names]
 print(pick[-1]["udid"] if pick else "")')
 [ -n "$DEV" ] || { echo "No iPhone simulator"; exit 0; }
-xcrun simctl boot "$DEV" 2>/dev/null || true
-xcrun simctl bootstatus "$DEV" -b >/dev/null
+echo "Simulator: $DEV"
+xcrun simctl list devices | grep "$DEV" || true
+date; echo "Booting…"
+xcrun simctl boot "$DEV" 2>&1 || true
+for i in $(seq 1 90); do
+  if xcrun simctl list devices | grep "$DEV" | grep -q Booted; then echo "Booted after ${i}0 s"; break; fi
+  sleep 10
+done
+sleep 20
 xcrun simctl ui "$DEV" appearance dark || true
 xcrun simctl status_bar "$DEV" override --time "9:41" --batteryLevel 100 --batteryState charged 2>/dev/null || true
+date; echo "Installing…"
 xcrun simctl install "$DEV" "$APP"
+date
 BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
 shot() {
   local name="$1"; shift
