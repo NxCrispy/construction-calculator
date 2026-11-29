@@ -14,6 +14,8 @@ struct DiagramLabel: Identifiable {
     /// The tool value it edits when tapped (inputs, and answers you can type over).
     var editKey: String?
     var kind: ValueInput.Kind = .length
+    /// For a worked-out answer you can type over: its value, so typing starts from it.
+    var prefill: Quantity?
 }
 
 extension CalculatorStore {
@@ -27,76 +29,242 @@ extension CalculatorStore {
 
     /// An answer box. Give `editKey` to let the person type over it.
     func resultLabel(_ id: String, _ title: String, _ x: Double, _ y: Double, _ value: String?,
-                     editKey: String? = nil) -> DiagramLabel {
+                     editKey: String? = nil, prefill: Quantity? = nil) -> DiagramLabel {
         DiagramLabel(id: "result." + id, title: title, point: CGPoint(x: x, y: y), role: .result,
-                     value: value, editKey: editKey)
+                     value: value, editKey: editKey, prefill: prefill)
     }
 }
 
-/// A tool drawing with measurement boxes on it. Tap an input box to change it with the keypad.
+/// A tool drawing with measurement tags on it. Tap an input tag to type it with the keypad below.
 struct ToolDiagram: View {
     @Environment(CalculatorStore.self) private var store
     let aspect: CGFloat
     let labels: [DiagramLabel]
     let draw: (Sketch) -> Void
-    @State private var editing: DiagramLabel?
 
     var body: some View {
         GeometryReader { geo in
+            let points = Self.arrange(labels, in: geo.size)
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in
                     let sketch = Sketch(context: context, size: size)
                     sketch.grid()
                     draw(sketch)
                 }
-                ForEach(labels) { label in
+                ForEach(Array(labels.enumerated()), id: \.element.id) { index, label in
+                    let editing = label.editKey != nil && store.toolEdit?.key == label.editKey
                     Button {
-                        if label.editKey != nil { editing = label }
+                        if let key = label.editKey {
+                            if store.toolEdit?.key != key, let prefill = label.prefill { store.toolValues[key] = prefill }
+                            store.beginEdit(key, title: label.title, kind: label.kind)
+                        }
                     } label: {
-                        DiagramChip(label: label)
+                        DiagramChip(label: label, editing: editing, liveText: editing ? store.toolEditText : "")
                     }
                     .buttonStyle(.plain)
                     .disabled(label.editKey == nil)
-                    .position(x: label.point.x * geo.size.width, y: label.point.y * geo.size.height)
+                    .position(x: points[index].x * geo.size.width, y: points[index].y * geo.size.height)
+                    .zIndex(editing ? 1 : 0)
                     .accessibilityLabel("\(label.title): \(label.value ?? "not set")")
                 }
             }
         }
         .aspectRatio(aspect, contentMode: .fit)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-        .sheet(item: $editing) { label in
-            if let key = label.editKey {
-                ValueInputSheet(input: ValueInput(title: label.title, kind: label.kind) { store.toolValues[key] = $0 },
-                                current: store.toolValues[key])
+    }
+
+    /// Keeps answer tags off each other and off the input tags: each one moves to the nearest clear spot.
+    static func arrange(_ labels: [DiagramLabel], in size: CGSize) -> [CGPoint] {
+        var points = labels.map(\.point)
+        guard size.width > 0, size.height > 0 else { return points }
+        let boxes: [CGSize] = labels.map { label in
+            let value = (label.value ?? label.title)
+                .replacingOccurrences(of: #"(\d+)/(\d+)"#, with: "$1", options: .regularExpression)
+            let title = label.role == .result ? Double(label.title.count) * 5.6 + 4 : 0
+            return CGSize(width: (18 + title + 7.4 * Double(value.count)) / size.width, height: 31 / size.height)
+        }
+        func inside(_ p: CGPoint, _ b: CGSize) -> Bool {
+            p.x >= b.width / 2 && p.x <= 1 - b.width / 2 && p.y >= b.height / 2 && p.y <= 1 - b.height / 2
+        }
+        func clashes(_ p: CGPoint, _ i: Int) -> Bool {
+            labels.indices.contains { j in
+                j != i && (labels[j].role != .result || j < i)
+                    && (boxes[i].width + boxes[j].width) / 2 - abs(p.x - points[j].x) > 0
+                    && (boxes[i].height + boxes[j].height) / 2 - abs(p.y - points[j].y) > 0
             }
         }
+        let directions: [(Double, Double)] = [(0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)]
+        for i in labels.indices where labels[i].role == .result {
+            let b = boxes[i]
+            var p = points[i]
+            p.x = min(max(p.x, b.width / 2), 1 - b.width / 2)
+            p.y = min(max(p.y, b.height / 2), 1 - b.height / 2)
+            points[i] = p
+            guard clashes(p, i) else { continue }
+            search: for step in 1...14 {
+                let d = Double(step) * 0.03
+                for (dx, dy) in directions {
+                    let c = CGPoint(x: p.x + dx * d * 1.4, y: p.y + dy * d * size.width / size.height)
+                    if inside(c, b) && !clashes(c, i) {
+                        points[i] = c
+                        break search
+                    }
+                }
+            }
+        }
+        return points
     }
 }
 
+/// A slim tag: inputs show just their value (or their name, dashed, when empty);
+/// answers are orange with a small label.
 struct DiagramChip: View {
     let label: DiagramLabel
+    var editing = false
+    var liveText = ""
 
     var body: some View {
-        let isResult = label.role == .result
-        let isEmpty = label.value == nil
-        VStack(spacing: 0) {
-            Text(label.title)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(isResult ? Color.white.opacity(0.85) : Color.secondary)
-            Text(label.value ?? (isResult ? "?" : "Tap"))
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                .foregroundStyle(isResult ? Color.white : (isEmpty ? Color.secondary : Color.orange))
+        let isResult = label.role == .result && !editing
+        let isEmpty = label.value == nil && !editing
+        HStack(spacing: 4) {
+            if isResult || editing {
+                Text(label.title)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(editing ? Color.orange : Color.white.opacity(0.7))
+            }
+            if editing {
+                MeasureLine(text: liveText.isEmpty ? " " : liveText, size: 13)
+                Rectangle().fill(Color.orange).frame(width: 2, height: 14)
+            } else if let value = label.value {
+                MeasureLine(text: value, size: 13)
+            } else {
+                Text(isResult ? "?" : label.title).font(.system(size: 13, weight: .semibold))
+            }
         }
-        .lineLimit(1)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(isResult ? Color.orange : Color(.systemBackground), in: RoundedRectangle(cornerRadius: 8))
+        .foregroundStyle(isResult ? Color.white : (isEmpty ? Color.secondary : (editing ? Color.white : Color.orange)))
+        .padding(.horizontal, 7)
+        .frame(minHeight: 24)
+        .background(isResult ? Color.orange : Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 7))
         .overlay(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: 7)
                 .stroke(isResult ? Color.clear : (isEmpty ? Color.secondary : Color.orange),
-                        style: StrokeStyle(lineWidth: 1.5, dash: isEmpty && !isResult ? [4, 3] : []))
+                        style: StrokeStyle(lineWidth: editing ? 2 : 1.5, dash: isEmpty ? [4, 3] : []))
         )
+        .shadow(color: editing ? Color.orange.opacity(0.5) : .clear, radius: 5)
         .fixedSize()
+    }
+}
+
+/// One box a tool asks for, in the order Next goes through them.
+struct ToolField: Equatable {
+    let key: String
+    let title: String
+    var kind: ValueInput.Kind = .length
+}
+
+/// The keypad at the bottom of a tool screen: units, fractions, numbers, Next / Done.
+struct ToolKeypad: View {
+    @Environment(CalculatorStore.self) private var store
+    let order: [ToolField]
+
+    private static let sixteenths: [(Int, Int)] = (1...15).map { n in
+        var (a, b) = (n, 16)
+        while b != 0 { (a, b) = (b, a % b) }
+        return (n / a, 16 / a)
+    }
+
+    var body: some View {
+        if let edit = store.toolEdit {
+            let index = order.firstIndex { $0.key == edit.key }
+            let next: ToolField? = index.flatMap { $0 + 1 < order.count ? order[$0 + 1] : nil }
+            let h: CGFloat = 46
+            VStack(spacing: 7) {
+                HStack {
+                    Text(edit.title).font(.subheadline.weight(.semibold))
+                    Spacer()
+                    if let error = edit.state.errorMessage {
+                        Text(error).font(.footnote).foregroundStyle(.red)
+                    }
+                }
+                if edit.kind == .length {
+                    HStack(spacing: 6) {
+                        ForEach([LengthUnit.foot, .inch, .millimeter, .centimeter]) { unit in
+                            Button(unit.rawValue) { store.pressTool(.unit(unit)) }
+                                .buttonStyle(KeyStyle(kind: .unit, height: 38))
+                        }
+                    }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(Array(Self.sixteenths.enumerated()), id: \.offset) { _, f in
+                                Button { store.pressTool(.fraction(f.0, f.1)) } label: {
+                                    StackedFraction(top: "\(f.0)", bottom: "\(f.1)", size: 14)
+                                        .frame(minWidth: 48, minHeight: 42)
+                                        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("\(f.0) over \(f.1)")
+                            }
+                            Button { store.pressTool(.slash) } label: {
+                                StackedFraction(top: "x", bottom: "y", size: 14)
+                                    .frame(minWidth: 48, minHeight: 42)
+                                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Other fraction")
+                        }
+                    }
+                }
+                GeometryReader { geo in
+                    let column = (geo.size.width - 21) / 4
+                    HStack(alignment: .top, spacing: 7) {
+                        Grid(horizontalSpacing: 7, verticalSpacing: 7) {
+                            GridRow { digit(7, h); digit(8, h); digit(9, h) }
+                            GridRow { digit(4, h); digit(5, h); digit(6, h) }
+                            GridRow { digit(1, h); digit(2, h); digit(3, h) }
+                            GridRow {
+                                Button(".") { store.pressTool(.dot) }.buttonStyle(KeyStyle(kind: .digit, height: h))
+                                digit(0, h).gridCellColumns(2)
+                            }
+                        }
+                        .frame(width: column * 3 + 14)
+                        VStack(spacing: 7) {
+                            Button { store.pressTool(.backspace) } label: { Image(systemName: "delete.left") }
+                                .buttonStyle(KeyStyle(kind: .function, height: h))
+                                .accessibilityLabel("Delete")
+                            Button("C") { store.pressTool(.clear) }
+                                .buttonStyle(KeyStyle(kind: .function, height: h))
+                            Button(next == nil ? "Done" : "Next") {
+                                guard store.finishEdit() else { return }
+                                if let next {
+                                    store.beginEdit(next.key, title: next.title, kind: next.kind)
+                                } else {
+                                    store.toolEdit = nil
+                                }
+                            }
+                            .buttonStyle(KeyStyle(kind: .equals, height: h * 2 + 7))
+                        }
+                        .frame(width: column)
+                    }
+                }
+                .frame(height: h * 4 + 21)
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 8)
+            .padding(.bottom, 6)
+            .background(.bar)
+        }
+    }
+
+    private func digit(_ d: Int, _ h: CGFloat) -> some View {
+        Button("\(d)") { store.pressTool(.digit(d)) }
+            .buttonStyle(KeyStyle(kind: .digit, height: h))
+    }
+}
+
+extension View {
+    /// Adds the tool keypad at the bottom of a tool screen. `order` is the boxes Next goes through.
+    func toolKeypad(_ order: [ToolField]) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { ToolKeypad(order: order) }
     }
 }
 

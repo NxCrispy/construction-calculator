@@ -15,7 +15,7 @@ struct SystemPicker: View {
     }
 }
 
-/// A tool input. Tap it to type the value with the calculator keypad (fractions, units, math).
+/// A tool input row. Tap it to type the value with the keypad at the bottom of the screen.
 struct MeasureField: View {
     @Environment(CalculatorStore.self) private var store
     let title: String
@@ -23,25 +23,27 @@ struct MeasureField: View {
     var kind: ValueInput.Kind = .length
     var suffix: String = ""
     var placeholder: String = "Enter"
-    @State private var editing = false
 
     var body: some View {
         let value = store.toolValues[key]
+        let editing = store.toolEdit?.key == key
         Button {
-            editing = true
+            store.beginEdit(key, title: title, kind: kind)
         } label: {
             HStack {
                 Text(title).foregroundStyle(.primary)
                 Spacer()
-                Text(value.map { format($0) } ?? placeholder)
-                    .foregroundStyle(value == nil ? Color.secondary : Color.orange)
-                    .multilineTextAlignment(.trailing)
+                if editing {
+                    MeasureLine(text: store.toolEditText.isEmpty ? " " : store.toolEditText, size: 17)
+                    Rectangle().fill(Color.orange).frame(width: 2, height: 18)
+                } else {
+                    Text(value.map { format($0) } ?? placeholder)
+                        .foregroundStyle(value == nil ? Color.secondary : Color.orange)
+                        .multilineTextAlignment(.trailing)
+                }
             }
         }
-        .sheet(isPresented: $editing) {
-            ValueInputSheet(input: ValueInput(title: title, kind: kind) { store.toolValues[key] = $0 },
-                            current: value)
-        }
+        .listRowBackground(editing ? Color.orange.opacity(0.15) : nil)
         .swipeActions {
             if value != nil {
                 Button("Clear", role: .destructive) { store.toolValues[key] = nil }

@@ -210,7 +210,13 @@ func near(_ a: Double?, _ b: Double, _ tolerance: Double = 0.001) -> Bool { a.ma
 
 let stairs = Tools.stairs(totalRise: 108, totalRun: nil, treadDepth: 10, maxRiser: 7.75)
 check(stairs?.risers == 14 && near(stairs?.riserHeight, 7.714286) && stairs?.treads == 13, "stairs: 108 in rise → 14 risers of 7.71 in")
-check(near(stairs?.totalRun, 130) && near(stairs?.stringer, 169.0089) && near(stairs?.angle, 39.7188) && stairs?.overMaxRiser == false, "stairs: run, stringer, angle")
+check(near(stairs?.totalRun, 130) && near(stairs?.stringer, 169.0089) && near(stairs?.angle, 37.6476) && stairs?.overMaxRiser == false, "stairs: run, stringer, angle")
+let landing = Tools.stairs(totalRise: 108, totalRun: nil, treadDepth: 10, maxRiser: 7.75, landingAt: 7, landingDepth: 36)
+check(landing?.landingAt == 7 && near(landing?.landingHeight, 54) && near(landing?.totalRun, 156)
+      && near(landing?.lowerStringer, 80.7217) && near(landing?.upperStringer, 80.7217) && landing?.stringer == nil, "stairs with a landing")
+let grid = Tools.trimGrid(width: 144, height: 96, columns: [1, 1, 1], rows: [1], trim: 3.5)
+check(near(grid?.openingWidths.first, 43.3333) && near(grid?.openingHeights.first, 89) && grid?.rails == 2
+      && grid?.verticalsPerRow == 4 && near(grid?.total, 644) && near(grid?.trimStarts.last, 140.5), "shared trim grid")
 check(Tools.stairs(totalRise: 108, totalRun: nil, treadDepth: 10, maxRiser: 7.75, risers: 13)?.overMaxRiser == true, "stairs: warns over max riser")
 
 let pitch = Tools.pitch(rise: 6, run: 12)

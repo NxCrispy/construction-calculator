@@ -124,6 +124,104 @@ final class CalculatorStore {
         return (formatted.exact ? "" : "≈ ") + formatted.text
     }
 
+    // MARK: Tool keypad
+
+    /// The tool box being typed into with the keypad at the bottom of a tool screen.
+    struct ToolEdit {
+        var key: String
+        var title: String
+        var kind: ValueInput.Kind
+        var state: CalculatorState
+        /// True once a key has been pressed (just tapping through with Next changes nothing).
+        var dirty = false
+    }
+
+    var toolEdit: ToolEdit?
+    /// Diagonal tool: the boxes in the order they were typed into (the last two decide the third).
+    var diagonalOrder: [String] = []
+
+    /// Starts typing into a tool box. Returns false if the box being typed into has a mistake to fix first.
+    @discardableResult
+    func beginEdit(_ key: String, title: String, kind: ValueInput.Kind) -> Bool {
+        if toolEdit?.key == key { return true }
+        guard finishEdit() else { return false }
+        var editState = CalculatorState()
+        editState.lengthUnit = state.lengthUnit
+        editState.metricLength = state.metricLength
+        editState.imperialLength = state.imperialLength
+        if let value = toolValues[key] { editState.tokens = [.answer(value)] }
+        toolEdit = ToolEdit(key: key, title: title, kind: kind, state: editState)
+        if haptics { tap.impactOccurred() }
+        return true
+    }
+
+    func pressTool(_ key: Key) {
+        guard var edit = toolEdit else { return }
+        edit.state.press(key)
+        edit.dirty = true
+        toolEdit = edit
+        commitLive()
+        if haptics { tap.impactOccurred() }
+    }
+
+    /// Checks what was typed. Returns false (and shows why) if it isn't a value for this box.
+    @discardableResult
+    func finishEdit() -> Bool {
+        guard var edit = toolEdit else { return true }
+        edit.state.errorMessage = nil
+        guard edit.dirty, !edit.state.tokens.isEmpty else { toolEdit = edit; return true }
+        do {
+            let q = try Evaluator.evaluate(edit.state.tokens)
+            if edit.kind == .length && q.dimension > 1 { edit.state.errorMessage = "Enter a length" }
+            if edit.kind == .number && q.dimension != 0 { edit.state.errorMessage = "Enter a number without units" }
+        } catch let error as CalcError {
+            edit.state.errorMessage = error.message
+        } catch {
+            edit.state.errorMessage = CalcError.badNumber.message
+        }
+        toolEdit = edit
+        if edit.state.errorMessage != nil {
+            if haptics { notify.notificationOccurred(.error) }
+            return false
+        }
+        commitLive()
+        return true
+    }
+
+    func endEdit() {
+        if finishEdit() { toolEdit = nil }
+    }
+
+    /// Every key updates the box (and the answers) as soon as what's typed so far works.
+    private func commitLive() {
+        guard let edit = toolEdit else { return }
+        if edit.state.tokens.isEmpty {
+            toolValues[edit.key] = nil
+            return
+        }
+        guard var q = try? Evaluator.evaluate(edit.state.tokens) else { return }
+        switch edit.kind {
+        case .length:
+            if q.dimension == 0 {
+                q = Quantity(value: q.value * (isMetric ? LengthUnit.millimeter.inches : 1), dimension: 1)
+            }
+            guard q.dimension == 1 else { return }
+        case .number:
+            guard q.dimension == 0 else { return }
+        }
+        toolValues[edit.key] = q
+        if edit.key.hasPrefix("diag.") && edit.key != "diag.measured" {
+            diagonalOrder.removeAll { $0 == edit.key }
+            diagonalOrder.append(edit.key)
+        }
+    }
+
+    /// What's typed so far in the box being edited, e.g. "9 ft 1 1/2".
+    var toolEditText: String {
+        guard let edit = toolEdit else { return "" }
+        return MeasureFormat.expression(edit.state.tokens, marks: useMarks) { self.text($0).text }
+    }
+
     // MARK: Tools
 
     var isMetric: Bool {

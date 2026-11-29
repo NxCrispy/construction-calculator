@@ -11,38 +11,62 @@ enum Tools {
         var treads: Int
         var treadDepth: Double?
         var totalRun: Double?
+        /// Without a landing: one stringer.
         var stringer: Double?
-        var angle: Double?          // degrees
+        /// The stair's angle: riser over tread, in degrees.
+        var angle: Double?
         var overMaxRiser: Bool
+        /// With a landing: which riser it sits on, its depth and height, and the two stringers.
+        var landingAt: Int?
+        var landingDepth: Double?
+        var landingHeight: Double?
+        var lowerStringer: Double?
+        var upperStringer: Double?
     }
 
     /// Picks the fewest risers that stay under `maxRiser` (or uses `risers` if you set it).
     /// Give either the total run or a tread depth to get the run, stringer and angle.
-    static func stairs(totalRise: Double, totalRun: Double?, treadDepth: Double?,
-                       maxRiser: Double, risers chosen: Int? = nil) -> Stairs? {
+    /// A landing (after riser `landingAt`, `landingDepth` deep) replaces one tread and splits the stair into two flights.
+    static func stairs(totalRise: Double, totalRun: Double?, treadDepth: Double?, maxRiser: Double,
+                       risers chosen: Int? = nil, landingAt: Int? = nil, landingDepth: Double? = nil) -> Stairs? {
         guard totalRise > 0, maxRiser > 0 else { return nil }
         let automatic = max(1, Int((totalRise / maxRiser - 1e-9).rounded(.up)))
         let risers = max(1, chosen ?? automatic)
         let riserHeight = totalRise / Double(risers)
         let treads = risers - 1
+        var landing: (at: Int, depth: Double)?
+        if let depth = landingDepth, depth > 0, risers >= 3 {
+            landing = (min(risers - 1, max(1, landingAt ?? Int((Double(risers) / 2).rounded()))), depth)
+        }
+        let normalTreads = landing == nil ? treads : treads - 1
+        let landingRun = landing?.depth ?? 0
         var tread: Double?
         var run: Double?
-        if let r = totalRun, r > 0, treads > 0 {
-            run = r
-            tread = r / Double(treads)
+        if let r = totalRun, r > 0, normalTreads > 0 {
+            let t = (r - landingRun) / Double(normalTreads)
+            if t > 0 { tread = t; run = r }
         } else if let t = treadDepth, t > 0 {
             tread = t
-            run = t * Double(treads)
+            run = t * Double(normalTreads) + landingRun
         }
-        var stringer: Double?
-        var angle: Double?
-        if let run, run > 0 {
-            stringer = (run * run + totalRise * totalRise).squareRoot()
-            angle = atan(totalRise / run) * 180 / .pi
+        var result = Stairs(risers: risers, riserHeight: riserHeight, treads: treads, treadDepth: tread,
+                            totalRun: run, stringer: nil, angle: nil, overMaxRiser: riserHeight > maxRiser + 1e-9,
+                            landingAt: landing?.at, landingDepth: landing?.depth)
+        if let tread, let run {
+            result.angle = atan(riserHeight / tread) * 180 / .pi
+            if let landing {
+                let below = Double(landing.at)
+                let above = Double(risers - landing.at)
+                result.landingHeight = below * riserHeight
+                result.lowerStringer = ((below * riserHeight) * (below * riserHeight)
+                                        + ((below - 1) * tread) * ((below - 1) * tread)).squareRoot()
+                result.upperStringer = ((above * riserHeight) * (above * riserHeight)
+                                        + ((above - 1) * tread) * ((above - 1) * tread)).squareRoot()
+            } else {
+                result.stringer = (run * run + totalRise * totalRise).squareRoot()
+            }
         }
-        return Stairs(risers: risers, riserHeight: riserHeight, treads: treads, treadDepth: tread,
-                      totalRun: run, stringer: stringer, angle: angle,
-                      overMaxRiser: riserHeight > maxRiser + 1e-9)
+        return result
     }
 
     // MARK: Roof pitch
@@ -268,6 +292,45 @@ enum Tools {
                           columnStarts: starts(widths), rowStarts: starts(heights),
                           frameMoulding: frame, verticalBattens: verticals, horizontalBattens: horizontals,
                           battenLength: Double(verticals) * height + Double(horizontals) * width)
+    }
+
+    struct TrimGrid: Equatable {
+        var openingWidths: [Double]
+        var openingHeights: [Double]
+        /// Left edge of each opening and top edge of each row of openings.
+        var openingStarts: [Double]
+        var rowStarts: [Double]
+        /// Left edge of each vertical trim, and top edge of each rail.
+        var trimStarts: [Double]
+        var railStarts: [Double]
+        var rails: Int
+        /// Verticals in each row: how many and how long (they fit between the rails).
+        var verticalsPerRow: Int
+        var verticalLengths: [Double]
+        var total: Double
+    }
+
+    /// Shared trim (board and batten): one trim width around the edges and between openings.
+    /// Rails run the full width; verticals fit between the rails.
+    static func trimGrid(width: Double, height: Double, columns: [Double], rows: [Double], trim: Double) -> TrimGrid? {
+        guard width > 0, height > 0, trim >= 0, !columns.isEmpty, !rows.isEmpty,
+              columns.allSatisfy({ $0 > 0 }), rows.allSatisfy({ $0 > 0 }) else { return nil }
+        let freeWidth = width - Double(columns.count + 1) * trim
+        let freeHeight = height - Double(rows.count + 1) * trim
+        guard freeWidth > 0, freeHeight > 0 else { return nil }
+        let widths = columns.map { freeWidth * $0 / columns.reduce(0, +) }
+        let heights = rows.map { freeHeight * $0 / rows.reduce(0, +) }
+        var trims: [Double] = [0]
+        for w in widths { trims.append(trims[trims.count - 1] + trim + w) }
+        var rails: [Double] = [0]
+        for h in heights { rails.append(rails[rails.count - 1] + trim + h) }
+        let verticals = columns.count + 1
+        return TrimGrid(openingWidths: widths, openingHeights: heights,
+                        openingStarts: widths.indices.map { trims[$0] + trim },
+                        rowStarts: heights.indices.map { rails[$0] + trim },
+                        trimStarts: trims, railStarts: rails, rails: rows.count + 1,
+                        verticalsPerRow: verticals, verticalLengths: heights,
+                        total: Double(rows.count + 1) * width + heights.reduce(0) { $0 + Double(verticals) * $1 })
     }
 
     /// Reads a size pattern like "1 2 1" or "2,1". Empty or invalid → nil.

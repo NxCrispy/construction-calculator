@@ -81,47 +81,122 @@ struct ToolsView: View {
 
 // MARK: - Stairs
 
+/// Where everything goes in the stairs drawing: your real number of steps, true proportions, and the landing.
+struct StairShape {
+    static let aspect = 1.35
+    var profile: [Sketch.P] = []
+    var x0 = 0.12, y0 = 0.86, xe = 0.0, ye = 0.0, end = 0.0
+    var landing: (x0: Double, x1: Double, y: Double)?
+    var angle = 0.0
+    var tread = 0.0
+    var riser = 0.0
+
+    init(result r: Tools.Stairs?, showLanding: Bool, landingAt: Int?, landingDepth: Double, metric: Bool) {
+        let n = r?.risers ?? (showLanding ? 8 : 5)
+        let rh = r?.riserHeight ?? 7.5
+        let td = r?.treadDepth ?? (metric ? 280 / 25.4 : 10)
+        var at: Int?
+        var depth = landingDepth
+        if let a = r?.landingAt {
+            at = a
+            depth = r?.landingDepth ?? depth
+        } else if showLanding && n >= 3 {
+            at = min(n - 1, max(1, landingAt ?? Int((Double(n) / 2).rounded())))
+        }
+        func width(_ i: Int) -> Double { (at != nil && i == at! - 1) ? depth : td }
+        var run = 0.0
+        for i in 0..<max(0, n - 1) { run += width(i) }
+        run = max(run, td)
+        let rise = Double(n) * rh
+        let w = 300.0
+        let h = w / Self.aspect
+        let k = min(0.62 * w / run, 0.66 * h / rise)
+        let sx = k / w
+        let sy = k / h
+        xe = x0 + run * sx
+        ye = y0 - rise * sy
+        var x = x0
+        profile = [(x0, y0)]
+        for i in 0..<n {
+            let y = y0 - Double(i + 1) * rh * sy
+            profile.append((x, y))
+            let step = i < n - 1 ? width(i) * sx : min(0.08, 0.9 - x)
+            profile.append((x + step, y))
+            x += step
+        }
+        end = x
+        if let at {
+            var xx = x0
+            for _ in 0..<(at - 1) { xx += td * sx }
+            landing = (xx, xx + depth * sx, y0 - Double(at) * rh * sy)
+        }
+        angle = atan((rh * sy * h) / (td * sx * w)) * 180 / .pi
+        tread = td * sx
+        riser = rh * sy
+    }
+}
+
 struct StairsTool: View {
     @Environment(CalculatorStore.self) private var store
     @State private var risers: Int?
+    @State private var hasLanding = false
+    @State private var landingAt: Int?
 
     var body: some View {
         let values = store.toolValues
-        let defaultMax = store.isMetric ? 200 / 25.4 : 7.75
+        let metric = store.isMetric
+        let defaultMax = metric ? 200 / 25.4 : 7.75
+        let defaultLanding = metric ? 900 / 25.4 : 36.0
         let maxRiser = values["stairs.max"]?.value ?? defaultMax
+        let landingDepth: Double? = hasLanding ? (values["stairs.landing"]?.value ?? defaultLanding) : nil
         let r = values["stairs.rise"].flatMap {
             Tools.stairs(totalRise: $0.value, totalRun: values["stairs.run"]?.value,
-                         treadDepth: values["stairs.tread"]?.value, maxRiser: maxRiser, risers: risers)
+                         treadDepth: values["stairs.tread"]?.value, maxRiser: maxRiser, risers: risers,
+                         landingAt: landingAt, landingDepth: landingDepth)
         }
-        Form {
+        let shape = StairShape(result: r, showLanding: hasLanding, landingAt: landingAt,
+                               landingDepth: landingDepth ?? defaultLanding, metric: metric)
+        let labels = stairLabels(r, shape)
+        var order = [ToolField(key: "stairs.rise", title: "Height"), ToolField(key: "stairs.run", title: "Run"),
+                     ToolField(key: "stairs.tread", title: "Tread")]
+        if hasLanding { order.append(ToolField(key: "stairs.landing", title: "Landing depth")) }
+        order.append(ToolField(key: "stairs.max", title: "Max riser"))
+        let over = r?.overMaxRiser == true
+
+        return Form {
             Section {
                 SystemPicker()
-                ToolDiagram(aspect: 1.35, labels: [
-                    store.inputLabel("stairs.rise", "Height", 0.87, 0.52),
-                    store.inputLabel("stairs.run", "Run", 0.45, 0.92),
-                    store.inputLabel("stairs.tread", "Tread", 0.58, 0.1),
-                    store.resultLabel("riser", "Riser", 0.17, 0.58, r.map { store.length($0.riserHeight) }),
-                    store.resultLabel("stringer", "Stringer", 0.4, 0.36, r?.stringer.map { store.length($0) }),
-                    store.resultLabel("angle", "Angle", 0.3, 0.77, r?.angle.map { store.number($0, places: 1) + "°" }),
-                ]) { s in
-                    var profile: [Sketch.P] = [(0.12, 0.85)]
-                    for i in 0..<5 {
-                        let x = 0.12 + Double(i) * 0.132
-                        let y = 0.85 - Double(i + 1) * 0.13
-                        profile.append((x, y))
-                        profile.append((x + 0.132, y))
+                ToolDiagram(aspect: StairShape.aspect, labels: labels) { s in
+                    s.fill(shape.profile + [(shape.end, shape.y0)], color: over ? Color.red.opacity(0.22) : nil)
+                    s.stroke(shape.profile, color: over ? Color.red : nil)
+                    s.stroke([(0.04, shape.y0), (max(shape.end, shape.xe) + 0.02, shape.y0)], width: 1.5)
+                    if let l = shape.landing {
+                        s.stroke([(shape.x0, shape.y0), (l.x0, l.y)], width: 1.5, color: .orange, dashed: true)
+                        s.stroke([(l.x1, l.y), (shape.xe, shape.ye)], width: 1.5, color: .orange, dashed: true)
+                        s.fill([(l.x0, l.y), (l.x1, l.y), (l.x1, l.y + 0.025), (l.x0, l.y + 0.025)], color: s.mid)
+                    } else {
+                        s.stroke([(shape.x0, shape.y0), (shape.xe, shape.ye)], width: 1.5, color: .orange, dashed: true)
                     }
-                    s.fill(profile + [(0.78, 0.85)])
-                    s.stroke(profile)
-                    s.stroke([(0.04, 0.85), (0.8, 0.85)], width: 1.5)
-                    s.stroke([(0.12, 0.85), (0.78, 0.2)], width: 1.5, color: .orange, dashed: true)
-                    s.angleArc(at: (0.12, 0.85), radius: 0.09, from: 0, to: 36)
-                    s.dimension((0.86, 0.2), (0.86, 0.85))
-                    s.dimension((0.12, 0.92), (0.78, 0.92))
+                    s.angleArc(at: (shape.x0, shape.y0), radius: 0.08, from: 0, to: shape.angle)
+                    s.dimension((shape.end + 0.03, shape.ye), (shape.end + 0.03, shape.y0))
+                    s.dimension((shape.x0, 0.94), (shape.xe, 0.94))
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                Picker("Landing", selection: $hasLanding) {
+                    Text("No landing").tag(false)
+                    Text("Landing").tag(true)
+                }
+                .pickerStyle(.segmented)
             } footer: {
-                Text("Tap a box to enter it. Height is finished floor to finished floor. Add the run or a tread depth for the stringer and angle.")
+                Text("Tap a tag to enter it. Height is finished floor to finished floor. Add the run or a tread depth for the stringer and angle.")
+            }
+            if hasLanding {
+                Section {
+                    MeasureField(title: "Landing depth", key: "stairs.landing", placeholder: store.length(defaultLanding))
+                    if let at = r?.landingAt {
+                        CountStepper(title: "Landing after riser", value: at, range: 1...max(1, (r?.risers ?? 2) - 1)) { landingAt = $0 }
+                    }
+                }
             }
             if let r {
                 Section("Steps") {
@@ -129,20 +204,50 @@ struct StairsTool: View {
                     if r.overMaxRiser {
                         Text("Risers are taller than your max. Add a riser.").font(.footnote).foregroundStyle(.red)
                     }
-                    ResultRow("Treads", "\(r.treads)")
+                    ResultRow("Treads", r.landingAt == nil ? "\(r.treads)" : "\(r.treads - 1) + landing")
                     if let tread = r.treadDepth { ResultRow("Tread depth", store.length(tread)) }
                     if let run = r.totalRun { ResultRow("Total run", store.length(run)) }
+                    if let angle = r.angle { ResultRow("Angle", store.number(angle, places: 1) + "°") }
+                    if let height = r.landingHeight { ResultRow("Landing height", store.length(height), highlight: true) }
+                    if let lower = r.lowerStringer { ResultRow("Lower stringer", store.length(lower)) }
+                    if let upper = r.upperStringer { ResultRow("Upper stringer", store.length(upper)) }
                 }
             }
             Section {
                 MeasureField(title: "Max riser", key: "stairs.max", placeholder: store.length(defaultMax))
             } footer: {
-                Text("Check your local code for riser and tread limits.")
+                Text("Landing height is from the floor to the top of the landing. Check your local code for riser, tread and landing limits.")
             }
         }
         .navigationTitle("Stairs")
+        .toolKeypad(order)
+        .onDisappear { store.toolEdit = nil }
         .onChange(of: values["stairs.rise"]) { risers = nil }
         .onChange(of: values["stairs.max"]) { risers = nil }
+    }
+
+    private func stairLabels(_ r: Tools.Stairs?, _ shape: StairShape) -> [DiagramLabel] {
+        func cl(_ v: Double, _ a: Double, _ b: Double) -> Double { max(a, min(b, v)) }
+        var labels = [
+            store.inputLabel("stairs.rise", "Height", cl(shape.end + 0.07, 0.1, 0.9), cl((shape.y0 + shape.ye) / 2, 0.15, 0.8)),
+            store.inputLabel("stairs.run", "Run", cl((shape.x0 + shape.xe) / 2, 0.15, 0.85), 0.94),
+            store.inputLabel("stairs.tread", "Tread", cl(shape.xe - 0.5 * shape.tread - 0.02, 0.12, 0.8), cl(shape.ye - 0.06, 0.08, 0.8)),
+            store.resultLabel("riser", "Riser", cl(shape.x0 + shape.tread - 0.07, 0.1, 0.9), cl(shape.y0 - 1.5 * shape.riser, 0.1, 0.85),
+                              r.map { store.length($0.riserHeight) }),
+        ]
+        if let l = shape.landing {
+            labels.append(store.inputLabel("stairs.landing", "Landing", cl((l.x0 + l.x1) / 2, 0.15, 0.85), cl(l.y + 0.07, 0.1, 0.85)))
+            labels.append(store.resultLabel("lower", "Lower stringer", cl((shape.x0 + l.x0) / 2 - 0.1, 0.12, 0.8),
+                                            cl((shape.y0 + l.y) / 2 - 0.07, 0.1, 0.8), r?.lowerStringer.map { store.length($0) }))
+            labels.append(store.resultLabel("upper", "Upper stringer", cl((l.x1 + shape.xe) / 2 - 0.1, 0.12, 0.8),
+                                            cl((l.y + shape.ye) / 2 - 0.08, 0.08, 0.8), r?.upperStringer.map { store.length($0) }))
+        } else {
+            labels.append(store.resultLabel("angle", "Angle", cl(shape.x0 + 0.22, 0.1, 0.85), 0.81,
+                                            r?.angle.map { store.number($0, places: 1) + "°" }))
+            labels.append(store.resultLabel("stringer", "Stringer", cl((shape.x0 + shape.xe) / 2 - 0.07, 0.12, 0.8),
+                                            cl((shape.y0 + shape.ye) / 2 - 0.11, 0.1, 0.8), r?.stringer.map { store.length($0) }))
+        }
+        return labels
     }
 }
 
@@ -154,6 +259,9 @@ struct PitchTool: View {
 
     var body: some View {
         let values = store.toolValues
+        let order: [ToolField] = byAngle
+            ? [ToolField(key: "pitch.angle", title: "Angle", kind: .number), ToolField(key: "pitch.run", title: "Run")]
+            : [ToolField(key: "pitch.rise", title: "Rise"), ToolField(key: "pitch.run", title: "Run")]
         let p: Tools.Pitch? = {
             guard let run = values["pitch.run"]?.value else { return nil }
             if byAngle { return values["pitch.angle"].flatMap { Tools.pitch(angle: $0.value, run: run) } }
@@ -199,6 +307,8 @@ struct PitchTool: View {
             }
         }
         .navigationTitle("Roof pitch")
+        .toolKeypad(order)
+        .onDisappear { store.toolEdit = nil }
     }
 }
 
@@ -207,59 +317,7 @@ struct PitchTool: View {
 struct DiagonalTool: View {
     @Environment(CalculatorStore.self) private var store
 
-    var body: some View {
-        let values = store.toolValues
-        let a = values["diag.a"]?.value
-        let b = values["diag.b"]?.value
-        let c = values["diag.c"]?.value
-        let t = Tools.triangle(sideA: a, sideB: b, diagonal: c)
-        let presets = store.isMetric ? Self.metricPresets : Self.imperialPresets
-        Form {
-            Section {
-                SystemPicker()
-                ToolDiagram(aspect: 1.4, labels: [
-                    label("diag.a", "Side A", 0.46, 0.9, entered: a, computed: t?.sideA),
-                    label("diag.b", "Side B", 0.88, 0.5, entered: b, computed: t?.sideB),
-                    label("diag.c", "Diagonal", 0.4, 0.42, entered: c, computed: t?.diagonal),
-                ]) { s in
-                    s.stroke([(0.12, 0.8), (0.12, 0.2), (0.8, 0.2)], width: 1.5, color: .secondary, dashed: true)
-                    s.fill([(0.12, 0.8), (0.8, 0.8), (0.8, 0.2)])
-                    s.stroke([(0.12, 0.8), (0.8, 0.8), (0.8, 0.2), (0.12, 0.8)])
-                    s.rightAngle(at: (0.8, 0.8), towardX: -1, towardY: -1)
-                    s.dimension((0.12, 0.9), (0.8, 0.9))
-                    s.dimension((0.88, 0.2), (0.88, 0.8))
-                }
-                .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-                HStack(spacing: 8) {
-                    ForEach(presets, id: \.0) { preset in
-                        Button(preset.0) {
-                            store.toolValues["diag.a"] = Quantity(value: preset.1, dimension: 1)
-                            store.toolValues["diag.b"] = Quantity(value: preset.2, dimension: 1)
-                            store.toolValues["diag.c"] = nil
-                        }
-                        .buttonStyle(.bordered)
-                        .font(.caption)
-                    }
-                }
-                .tint(.orange)
-            } footer: {
-                Text("Fill in two to get the third. Fill in all three to check if a corner is square.")
-            }
-            if let t, let off = t.outOfSquare {
-                Section("Square check") {
-                    ResultRow("Square diagonal", store.length(t.diagonal), highlight: true)
-                    if abs(off) <= 1.0 / 32 {
-                        ResultRow("Your corner", "Square")
-                    } else {
-                        ResultRow(off > 0 ? "Diagonal too long by" : "Diagonal too short by", store.length(abs(off)), warning: true)
-                    }
-                }
-            }
-        }
-        .navigationTitle("Diagonal / square")
-    }
-
-    /// Quick 3-4-5 triangles: (label, side A in inches, side B in inches).
+    private static let keys = ["diag.a", "diag.b", "diag.c"]
     private static let imperialPresets: [(String, Double, Double)] = [
         ("3 · 4 · 5 ft", 36.0, 48.0),
         ("6 · 8 · 10 ft", 72.0, 96.0),
@@ -272,11 +330,80 @@ struct DiagonalTool: View {
         ("3 · 4 · 5 m", 3000.0 * mm, 4000.0 * mm),
     ]
 
-    /// Shows what you typed, or the worked-out value as an answer you can still type over.
+    var body: some View {
+        let values = store.toolValues
+        // The 2 boxes you typed into most recently decide the 3rd, which always updates.
+        let given = Array(store.diagonalOrder.filter { values[$0] != nil }.suffix(2))
+        let solve = given.count == 2 ? Self.keys.first { !given.contains($0) } : nil
+        let pick: (String) -> Double? = { given.contains($0) ? values[$0]?.value : nil }
+        let t = solve == nil ? nil : Tools.triangle(sideA: pick("diag.a"), sideB: pick("diag.b"), diagonal: pick("diag.c"))
+        let worked: [String: Double] = t.map { ["diag.a": $0.sideA, "diag.b": $0.sideB, "diag.c": $0.diagonal] } ?? [:]
+        let measured = values["diag.measured"]?.value
+        let off: Double? = (t != nil && measured != nil) ? measured! - t!.diagonal : nil
+        let presets = store.isMetric ? Self.metricPresets : Self.imperialPresets
+        let order = [ToolField(key: "diag.a", title: "Side A"), ToolField(key: "diag.b", title: "Side B"),
+                     ToolField(key: "diag.c", title: "Diagonal"), ToolField(key: "diag.measured", title: "Measured diagonal")]
+
+        return Form {
+            Section {
+                SystemPicker()
+                ToolDiagram(aspect: 1.4, labels: [
+                    label("diag.a", "Side A", 0.46, 0.9, solve: solve, worked: worked),
+                    label("diag.b", "Side B", 0.88, 0.5, solve: solve, worked: worked),
+                    label("diag.c", "Diagonal", 0.4, 0.42, solve: solve, worked: worked),
+                ]) { s in
+                    s.stroke([(0.12, 0.8), (0.12, 0.2), (0.8, 0.2)], width: 1.5, color: .secondary, dashed: true)
+                    s.fill([(0.12, 0.8), (0.8, 0.8), (0.8, 0.2)])
+                    s.stroke([(0.12, 0.8), (0.8, 0.8), (0.8, 0.2), (0.12, 0.8)])
+                    s.rightAngle(at: (0.8, 0.8), towardX: -1, towardY: -1)
+                    s.dimension((0.12, 0.9), (0.8, 0.9))
+                    s.dimension((0.88, 0.2), (0.88, 0.8))
+                }
+                .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                HStack(spacing: 8) {
+                    ForEach(presets, id: \.0) { preset in
+                        Button(preset.0) {
+                            store.toolEdit = nil
+                            store.toolValues["diag.a"] = Quantity(value: preset.1, dimension: 1)
+                            store.toolValues["diag.b"] = Quantity(value: preset.2, dimension: 1)
+                            store.toolValues["diag.c"] = nil
+                            store.diagonalOrder = ["diag.a", "diag.b"]
+                        }
+                        .buttonStyle(.bordered)
+                        .font(.caption)
+                    }
+                }
+                .tint(.orange)
+            } footer: {
+                Text("Fill in any 2 and the 3rd updates. Change a box and the other one keeps up.")
+            }
+            Section {
+                MeasureField(title: "Measured diagonal", key: "diag.measured", placeholder: "Optional")
+                if let off {
+                    if abs(off) <= 1.0 / 32 {
+                        ResultRow("Your corner", "Square", highlight: true)
+                    } else {
+                        ResultRow(off > 0 ? "Too long by" : "Too short by", store.length(abs(off)), warning: true)
+                    }
+                }
+            } header: {
+                Text("Check a corner for square")
+            } footer: {
+                Text("Measure corner to corner on site and enter it here to see how far out of square you are.")
+            }
+        }
+        .navigationTitle("Diagonal / square")
+        .toolKeypad(order)
+        .onDisappear { store.toolEdit = nil }
+    }
+
+    /// The box you didn't type in shows the worked-out value; you can still tap it to type over it.
     private func label(_ key: String, _ title: String, _ x: Double, _ y: Double,
-                       entered: Double?, computed: Double?) -> DiagramLabel {
-        if entered == nil, let computed {
-            return store.resultLabel(key, title, x, y, store.length(computed), editKey: key)
+                       solve: String?, worked: [String: Double]) -> DiagramLabel {
+        if key == solve {
+            let value = worked[key]
+            return store.resultLabel(key, title, x, y, value.map { store.length($0) }, editKey: key,
+                                     prefill: value.map { Quantity(value: $0, dimension: 1) })
         }
         return store.inputLabel(key, title, x, y)
     }
@@ -289,6 +416,8 @@ struct LayoutTool: View {
 
     var body: some View {
         let values = store.toolValues
+        let order = [ToolField(key: "layout.length", title: "Length"), ToolField(key: "layout.spacing", title: "On center"),
+                     ToolField(key: "layout.width", title: "Width")]
         let marks: [Double] = {
             guard let length = values["layout.length"]?.value, let spacing = values["layout.spacing"]?.value else { return [] }
             return Tools.layoutMarks(length: length, spacing: spacing, pieceWidth: values["layout.width"]?.value)
@@ -320,6 +449,8 @@ struct LayoutTool: View {
             }
         }
         .navigationTitle("Layout marks")
+        .toolKeypad(order)
+        .onDisappear { store.toolEdit = nil }
     }
 }
 
@@ -331,6 +462,8 @@ struct EvenSpacingTool: View {
 
     var body: some View {
         let values = store.toolValues
+        let order = [ToolField(key: "even.length", title: "Between posts"), ToolField(key: "even.width", title: "Width"),
+                     ToolField(key: "even.gap", title: "Max gap")]
         let r: Tools.EvenSpacing? = {
             guard let length = values["even.length"]?.value, let width = values["even.width"]?.value,
                   let gap = values["even.gap"]?.value else { return nil }
@@ -373,6 +506,8 @@ struct EvenSpacingTool: View {
             }
         }
         .navigationTitle("Even spacing")
+        .toolKeypad(order)
+        .onDisappear { store.toolEdit = nil }
         .onChange(of: values["even.length"]) { pieces = nil }
         .onChange(of: values["even.width"]) { pieces = nil }
         .onChange(of: values["even.gap"]) { pieces = nil }
@@ -385,6 +520,7 @@ struct WallPanelsTool: View {
     @Environment(CalculatorStore.self) private var store
     @State private var columns = 3
     @State private var rows = 1
+    @State private var shared = false
 
     var body: some View {
         let values = store.toolValues
@@ -394,55 +530,105 @@ struct WallPanelsTool: View {
         let rowSizes = rowPattern ?? Array(repeating: 1, count: rows)
         let width = values["panels.width"]?.value
         let height = values["panels.height"]?.value
-        let gap = values["panels.gap"]?.value
-        let result: Tools.WallPanels? = {
-            guard let width, let height, let gap else { return nil }
+        let moulding = values["panels.moulding"]?.value
+        let trim = values["panels.trim"]?.value
+        let boxes: Tools.WallPanels? = {
+            guard !shared, let width, let height, let gap = values["panels.gap"]?.value else { return nil }
             return Tools.wallPanels(width: width, height: height, columns: columnSizes, rows: rowSizes,
                                     gap: gap, edge: values["panels.edge"]?.value)
         }()
+        let grid: Tools.TrimGrid? = {
+            guard shared, let width, let height, let trim else { return nil }
+            return Tools.trimGrid(width: width, height: height, columns: columnSizes, rows: rowSizes, trim: trim)
+        }()
+        let ready = shared ? grid != nil : boxes != nil
         // The drawing uses your sizes once they work, or a sample wall until then.
-        let drawW = result == nil ? 144.0 : width ?? 144
-        let drawH = result == nil ? 96.0 : height ?? 96
-        let drawing = result
+        let drawW = ready ? width ?? 144 : 144.0
+        let drawH = ready ? height ?? 96 : 96.0
+        let mapX: (Double) -> Double = { 0.04 + 0.74 * $0 / drawW }
+        let mapY: (Double) -> Double = { 0.05 + 0.75 * $0 / drawH }
+        let sampleBoxes = boxes
             ?? Tools.wallPanels(width: 144, height: 96, columns: columnSizes, rows: rowSizes, gap: 5, edge: 7)
             ?? Tools.wallPanels(width: 144, height: 96, columns: [1, 1, 1], rows: [1], gap: 5, edge: 7)!
-        let mapX: (Double) -> Double = { 0.05 + 0.78 * $0 / drawW }
-        let mapY: (Double) -> Double = { 0.05 + 0.75 * $0 / drawH }
+        let sampleGrid = grid
+            ?? Tools.trimGrid(width: 144, height: 96, columns: columnSizes, rows: rowSizes, trim: 3.5)
+            ?? Tools.trimGrid(width: 144, height: 96, columns: [1, 1, 1], rows: [1], trim: 3.5)!
+
         var labels: [DiagramLabel] = [
-            store.inputLabel("panels.width", "Wall width", 0.44, 0.91),
-            store.inputLabel("panels.height", "Height", 0.88, 0.43),
+            store.inputLabel("panels.width", "Wall width", 0.41, 0.92),
+            store.inputLabel("panels.height", "Height", 0.9, 0.43),
         ]
-        if let result, result.columnWidths.count <= 5 {
-            for (index, w) in result.columnWidths.enumerated() {
-                labels.append(store.resultLabel("col\(index)", "Panel", mapX(result.columnStarts[index] + w / 2),
-                                                mapY(result.rowStarts[0] + result.rowHeights[0] / 2), store.length(w)))
+        if shared, let grid, grid.openingWidths.count <= 5 {
+            for (i, w) in grid.openingWidths.enumerated() {
+                labels.append(store.resultLabel("open\(i)", "Opening", mapX(grid.openingStarts[i] + w / 2),
+                                                mapY(grid.rowStarts[0] + grid.openingHeights[0] / 2), store.length(w)))
+            }
+        } else if !shared, let boxes, boxes.columnWidths.count <= 5 {
+            for (i, w) in boxes.columnWidths.enumerated() {
+                labels.append(store.resultLabel("col\(i)", "Box", mapX(boxes.columnStarts[i] + w / 2),
+                                                mapY(boxes.rowStarts[0] + boxes.rowHeights[0] / 2), store.length(w)))
             }
         }
+        var order = [ToolField(key: "panels.width", title: "Wall width"), ToolField(key: "panels.height", title: "Height")]
+        if shared {
+            order.append(ToolField(key: "panels.trim", title: "Trim width"))
+        } else {
+            order += [ToolField(key: "panels.gap", title: "Space between boxes"), ToolField(key: "panels.edge", title: "Space at edges"),
+                      ToolField(key: "panels.moulding", title: "Moulding width")]
+        }
+
         return Form {
             Section {
                 SystemPicker()
                 ToolDiagram(aspect: 1.6, labels: labels) { s in
-                    s.rect(0.05, 0.05, 0.78, 0.75, fill: s.light)
-                    for (column, x) in drawing.columnStarts.enumerated() {
-                        for (row, y) in drawing.rowStarts.enumerated() {
-                            let x0 = mapX(x)
-                            let y0 = mapY(y)
-                            s.rect(x0, y0, mapX(x + drawing.columnWidths[column]) - x0,
-                                   mapY(y + drawing.rowHeights[row]) - y0, width: 2)
+                    s.rect(0.04, 0.05, 0.74, 0.75, fill: s.light, width: 1.5)
+                    if shared {
+                        let g = sampleGrid
+                        let t = ready ? trim ?? 3.5 : 3.5
+                        for x in g.trimStarts {
+                            s.rect(mapX(x), mapY(0), mapX(x + t) - mapX(x), 0.75, fill: s.mid, width: 1)
+                        }
+                        for y in g.railStarts {
+                            s.rect(0.04, mapY(y), 0.74, mapY(y + t) - mapY(y), fill: s.mid, width: 1)
+                        }
+                    } else {
+                        let b = sampleBoxes
+                        let m = ready ? moulding ?? 0 : 1.75
+                        for (c, x) in b.columnStarts.enumerated() {
+                            for (r, y) in b.rowStarts.enumerated() {
+                                let w = b.columnWidths[c], h = b.rowHeights[r]
+                                s.rect(mapX(x), mapY(y), mapX(x + w) - mapX(x), mapY(y + h) - mapY(y), width: 2)
+                                if m > 0, w > 2 * m, h > 2 * m {
+                                    s.rect(mapX(x + m), mapY(y + m), mapX(x + w - m) - mapX(x + m),
+                                           mapY(y + h - m) - mapY(y + m), width: 1)
+                                }
+                            }
                         }
                     }
-                    s.dimension((0.05, 0.91), (0.83, 0.91))
-                    s.dimension((0.9, 0.05), (0.9, 0.8))
+                    s.dimension((0.04, 0.86), (0.78, 0.86))
+                    s.dimension((0.84, 0.05), (0.84, 0.8))
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                Picker("Style", selection: $shared) {
+                    Text("Separate boxes").tag(false)
+                    Text("Shared trim").tag(true)
+                }
+                .pickerStyle(.segmented)
             } footer: {
-                Text("Height is the area you're paneling (e.g. top of baseboard to under the crown).")
+                Text(shared
+                     ? "Shared trim: one grid of boards, the boxes share the trim between them (like board and batten)."
+                     : "Separate boxes: each box is its own moulding frame, with wall showing between them.")
             }
             Section {
-                MeasureField(title: "Space between panels", key: "panels.gap")
-                MeasureField(title: "Space at edges", key: "panels.edge", placeholder: "Same as between")
+                if shared {
+                    MeasureField(title: "Trim width", key: "panels.trim")
+                } else {
+                    MeasureField(title: "Space between boxes", key: "panels.gap")
+                    MeasureField(title: "Space at edges", key: "panels.edge", placeholder: "Same as between")
+                    MeasureField(title: "Moulding width", key: "panels.moulding", placeholder: "Optional")
+                }
                 if columnPattern == nil {
-                    Stepper("Panels across: \(columns)", value: $columns, in: 1...20)
+                    Stepper("Across: \(columns)", value: $columns, in: 1...20)
                 }
                 TextField("Sizes across, e.g. 1 2 1", text: Binding(
                     get: { store.toolText["panels.columns"] ?? "" },
@@ -458,29 +644,84 @@ struct WallPanelsTool: View {
             } header: {
                 Text("Layout")
             } footer: {
-                Text("For board and batten, the space is your batten width. Leave sizes empty for equal panels; 1 2 1 makes the middle twice as wide, 2 1 makes the top row twice as tall.")
+                Text("Height is the area you're paneling (e.g. top of baseboard to under the crown). Leave sizes empty for equal boxes; 1 2 1 makes the middle twice as wide.")
             }
-            if let result {
-                Section("Panel sizes") {
-                    ForEach(Array(result.columnWidths.enumerated()), id: \.offset) { index, w in
-                        ResultRow(result.columnWidths.count == 1 ? "Width" : "Width, column \(index + 1)", store.length(w), highlight: true)
-                    }
-                    ForEach(Array(result.rowHeights.enumerated()), id: \.offset) { index, h in
-                        ResultRow(result.rowHeights.count == 1 ? "Height" : "Height, row \(index + 1)", store.length(h), highlight: true)
-                    }
-                }
-                MarksSection(title: "Left edge of each column, from the left", marks: result.columnStarts)
-                if result.rowStarts.count > 1 {
-                    MarksSection(title: "Top edge of each row, from the top", marks: result.rowStarts)
-                }
-                Section("Material") {
-                    ResultRow("Picture-frame moulding", store.length(result.frameMoulding))
-                    ResultRow("Battens", "\(result.verticalBattens) up, \(result.horizontalBattens) across")
-                    ResultRow("Batten length total", store.length(result.battenLength))
-                }
+            if let boxes {
+                boxResults(boxes, moulding: moulding)
+            }
+            if let grid, let width, let trim {
+                trimResults(grid, width: width, trim: trim)
             }
         }
         .navigationTitle("Wall panels")
+        .toolKeypad(order)
+        .onDisappear { store.toolEdit = nil }
+    }
+
+    @ViewBuilder
+    private func boxResults(_ b: Tools.WallPanels, moulding: Double?) -> some View {
+        let m = moulding ?? 0
+        Section {
+            ForEach(Array(b.columnWidths.enumerated()), id: \.offset) { i, w in
+                ResultRow(b.columnWidths.count == 1 ? "Box width" : "Box width, column \(i + 1)", store.length(w), highlight: true)
+            }
+            ForEach(Array(b.rowHeights.enumerated()), id: \.offset) { i, h in
+                ResultRow(b.rowHeights.count == 1 ? "Box height" : "Box height, row \(i + 1)", store.length(h), highlight: true)
+            }
+            if m > 0 {
+                ForEach(Array(b.columnWidths.enumerated()), id: \.offset) { i, w in
+                    ResultRow(b.columnWidths.count == 1 ? "Opening inside, width" : "Opening inside, column \(i + 1)",
+                              store.length(max(0, w - 2 * m)))
+                }
+                ForEach(Array(b.rowHeights.enumerated()), id: \.offset) { i, h in
+                    ResultRow(b.rowHeights.count == 1 ? "Opening inside, height" : "Opening inside, row \(i + 1)",
+                              store.length(max(0, h - 2 * m)))
+                }
+            }
+        } header: {
+            Text("Box sizes (outside)")
+        }
+        MarksSection(title: "Left edge of each box, from the left", marks: b.columnStarts)
+        if b.rowStarts.count > 1 {
+            MarksSection(title: "Top edge of each row, from the top", marks: b.rowStarts)
+        }
+        Section {
+            ForEach(Array(b.columnWidths.enumerated()), id: \.offset) { _, w in
+                ResultRow("Tops and bottoms", "\(2 * b.rowHeights.count) × \(store.length(w))")
+            }
+            ForEach(Array(b.rowHeights.enumerated()), id: \.offset) { _, h in
+                ResultRow("Sides", "\(2 * b.columnWidths.count) × \(store.length(h))")
+            }
+            ResultRow("Total moulding", store.length(b.frameMoulding), highlight: true)
+        } header: {
+            Text("Cut list")
+        } footer: {
+            Text("Lengths are long point to long point (outside of the miters).")
+        }
+    }
+
+    @ViewBuilder
+    private func trimResults(_ g: Tools.TrimGrid, width: Double, trim: Double) -> some View {
+        Section("Openings") {
+            ForEach(Array(g.openingWidths.enumerated()), id: \.offset) { i, w in
+                ResultRow(g.openingWidths.count == 1 ? "Opening width" : "Opening width, column \(i + 1)", store.length(w), highlight: true)
+            }
+            ForEach(Array(g.openingHeights.enumerated()), id: \.offset) { i, h in
+                ResultRow(g.openingHeights.count == 1 ? "Opening height" : "Opening height, row \(i + 1)", store.length(h), highlight: true)
+            }
+        }
+        MarksSection(title: "Left edge of each vertical trim, from the left", marks: g.trimStarts)
+        if g.railStarts.count > 2 {
+            MarksSection(title: "Top of each rail, from the top", marks: g.railStarts)
+        }
+        Section("Cut list") {
+            ResultRow("Rails", "\(g.rails) × \(store.length(width))")
+            ForEach(Array(g.verticalLengths.enumerated()), id: \.offset) { i, h in
+                ResultRow(g.verticalLengths.count == 1 ? "Verticals" : "Verticals, row \(i + 1)",
+                          "\(g.verticalsPerRow) × \(store.length(h))")
+            }
+            ResultRow("Total trim", store.length(g.total), highlight: true)
+        }
     }
 }
 
@@ -491,6 +732,9 @@ struct RakeWallTool: View {
 
     var body: some View {
         let values = store.toolValues
+        let order = [ToolField(key: "rake.low", title: "Low side"), ToolField(key: "rake.high", title: "High side"),
+                     ToolField(key: "rake.length", title: "Length"), ToolField(key: "rake.spacing", title: "On center"),
+                     ToolField(key: "rake.plates", title: "Plates (total)")]
         let r: Tools.RakeWall? = {
             guard let low = values["rake.low"]?.value, let high = values["rake.high"]?.value,
                   let length = values["rake.length"]?.value, let spacing = values["rake.spacing"]?.value else { return nil }
@@ -536,6 +780,8 @@ struct RakeWallTool: View {
             }
         }
         .navigationTitle("Rake wall")
+        .toolKeypad(order)
+        .onDisappear { store.toolEdit = nil }
     }
 }
 
@@ -551,6 +797,11 @@ struct ConcreteTool: View {
 
     var body: some View {
         let values = store.toolValues
+        let order: [ToolField] = (shape == .slab
+            ? [ToolField(key: "concrete.length", title: "Length"), ToolField(key: "concrete.width", title: "Width"),
+               ToolField(key: "concrete.depth", title: "Thickness")]
+            : [ToolField(key: "concrete.diameter", title: "Diameter"), ToolField(key: "concrete.holeDepth", title: "Depth")])
+            + [ToolField(key: "concrete.waste", title: "Extra for waste", kind: .number)]
         let waste = values["concrete.waste"]?.value ?? 10
         let c: Tools.Concrete? = {
             switch shape {
@@ -636,5 +887,7 @@ struct ConcreteTool: View {
             }
         }
         .navigationTitle("Concrete")
+        .toolKeypad(order)
+        .onDisappear { store.toolEdit = nil }
     }
 }
