@@ -194,6 +194,10 @@ struct TrimEditor: View {
                 .background(Color.charcoal)
             }
         }
+        .onChange(of: current.profile.segments.count) { old, new in
+            // Sections were joined or removed: the old selection may point somewhere else now.
+            if new < old { selection = nil }
+        }
         .sheet(isPresented: $showSettings) { TrimSettingsSheet(orderID: orderID, itemID: itemID) }
         .sheet(isPresented: $showIssues) {
             TrimIssuesSheet(issues: issues) { target in
