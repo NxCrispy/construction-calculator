@@ -346,23 +346,28 @@ struct TrimLayout {
                 if occupied.contains(where: { Self.segment(p, q, hits: $0) }) { return true }
                 return dimLines.contains { Self.linesCross(p, q, $0.0, $0.1) }
             }
+            // Try spots beside each section (straight out and angled), and keep the one with the fewest conflicts.
             var chosen: (CGPoint, CGPoint)?
-            search: for i in order {
+            var best = CGFloat.greatestFiniteMagnitude
+            for (rank, i) in order.enumerated() {
                 let p0 = main[i], p1 = main[i + 1]
                 let n = Self.worldLeft(p0, p1) * (face == .a ? 1 : -1)
                 for t in [0.5, 0.32, 0.68, 0.2, 0.8] as [CGFloat] {
                     let at = CGPoint(x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t)
                     let end = CGPoint(x: at.x + n.x * 4, y: at.y + n.y * 4)
-                    for dist in [fontSize * 2.6, fontSize * 4, fontSize * 5.5, fontSize * 7] {
-                        let c = CGPoint(x: at.x + n.x * dist, y: at.y + n.y * dist)
-                        let rect = CGRect(x: c.x - finishLabelSize.width / 2 - 3, y: c.y - finishLabelSize.height / 2 - 2,
-                                          width: finishLabelSize.width + 6, height: finishLabelSize.height + 4)
-                        if chosen == nil { chosen = (c, end) }
-                        let edge = CGPoint(x: min(max(end.x, rect.minX), rect.maxX), y: min(max(end.y, rect.minY), rect.maxY))
-                        if !blocked(rect) && !dimLines.contains(where: { Self.segment($0.0, $0.1, hits: rect) })
-                            && !crosses(edge, end) {
-                            chosen = (c, end)
-                            break search
+                    for turn in [0, 0.6, -0.6] as [CGFloat] {
+                        let dir = CGPoint(x: n.x * cos(turn) - n.y * sin(turn), y: n.x * sin(turn) + n.y * cos(turn))
+                        for dist in [fontSize * 2.6, fontSize * 4, fontSize * 5.5, fontSize * 7] {
+                            let c = CGPoint(x: at.x + dir.x * dist, y: at.y + dir.y * dist)
+                            let rect = CGRect(x: c.x - finishLabelSize.width / 2 - 3, y: c.y - finishLabelSize.height / 2 - 2,
+                                              width: finishLabelSize.width + 6, height: finishLabelSize.height + 4)
+                            let edge = CGPoint(x: min(max(end.x, rect.minX), rect.maxX), y: min(max(end.y, rect.minY), rect.maxY))
+                            var score = dist / fontSize * 0.3 + CGFloat(rank) * 0.4 + abs(turn) + abs(t - 0.5)
+                            if blocked(rect) { score += 20 }
+                            if dimLines.contains(where: { Self.segment($0.0, $0.1, hits: rect) }) { score += 10 }
+                            if crosses(edge, end) { score += 15 }
+                            if drawnSegments.contains(where: { Self.linesCross(edge, end, $0.0, $0.1) }) { score += 12 }
+                            if score < best { best = score; chosen = (c, end) }
                         }
                     }
                 }
