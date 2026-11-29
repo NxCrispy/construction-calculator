@@ -101,6 +101,6 @@ struct TrimValueRow: View {
 extension View {
     /// The BuildKey keypad for whichever trim value is being typed.
     func trimKeypad(_ calc: CalculatorStore) -> some View {
-        toolKeypad(calc.toolEdit.map { [ToolField(key: $0.key, title: $0.title, kind: $0.kind)] } ?? [])
+        toolKeypad(calc.toolEdit.map { [ToolField(key: $0.key, title: $0.title, kind: $0.kind)] } ?? [], showUnits: false)
     }
 }

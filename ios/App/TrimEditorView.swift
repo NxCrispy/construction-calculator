@@ -154,6 +154,8 @@ struct TrimEditor: View {
     @State private var selection: TrimHit?
     @State private var drag: TrimDrag = .none
     @State private var rubber: (CGPoint, CGPoint)?
+    /// Freehand: the finger's path while drawing.
+    @State private var stroke: [CGPoint] = []
     @State private var startPlaced = false
     @State private var showSettings = false
     @State private var showIssues = false
@@ -241,6 +243,14 @@ struct TrimEditor: View {
                             cg.setFillColor(TrimStyle.screen.line)
                             cg.fillEllipse(in: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8))
                         }
+                        if stroke.count > 1 {
+                            cg.setStrokeColor(TrimStyle.screen.selection)
+                            cg.setLineWidth(3)
+                            cg.setLineJoin(.round)
+                            cg.setLineCap(.round)
+                            cg.addLines(between: stroke)
+                            cg.strokePath()
+                        }
                         if let line = rubber {
                             let (a, b) = line
                             cg.setStrokeColor(TrimStyle.screen.selection)
@@ -276,45 +286,53 @@ struct TrimEditor: View {
     }
 
     private var toolbar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                tool(tx("Draw"), "pencil.tip", active: mode == .draw) { mode = .draw; selection = nil }
-                tool(tx("Select"), "cursorarrow", active: mode == .select) { mode = .select }
-                Menu {
-                    Button(tx("Add at end")) { addSection(.end) }
-                    Button(tx("Add at start")) { addSection(.start) }
-                    if case .segment = selection { Button(tx("Insert after selected")) { addSection(nil) } }
-                } label: { toolLabel(tx("Add"), "plus.square") }
-                tool(tx("Length"), "ruler") { editLength() }
-                tool(tx("Angle"), "angle") { editAngle() }
-                Menu {
-                    Button(tx("At the start")) { addHem(.start) }
-                    Button(tx("At the end")) { addHem(.end) }
-                } label: { toolLabel(tx("Hem"), "arrow.uturn.left.square") }
-                tool(tx("Face"), "paintbrush.pointed", active: mode == .face) { mode = .face; selection = nil }
-                tool(tx("Mirror"), "arrow.left.and.right.righttriangle.left.righttriangle.right") {
-                    change { $0.profile.mirror(thickness: thickness, radius: radius) }
-                    fit()
+        HStack(spacing: 6) {
+            tool(tx("Draw"), "scribble", active: mode == .draw) { calc.endEdit(); mode = .draw; selection = nil }
+            tool(tx("Select"), "hand.tap", active: mode == .select) { mode = .select }
+            tool(tx("Undo"), "arrow.uturn.backward", enabled: trims.canUndo(itemID)) { calc.toolEdit = nil; trims.undo(orderID, itemID); selection = nil }
+            tool(tx("Redo"), "arrow.uturn.forward", enabled: trims.canRedo(itemID)) { calc.toolEdit = nil; trims.redo(orderID, itemID); selection = nil }
+            tool(tx("Delete"), "trash", enabled: selection != nil) { deleteSelection() }
+            // Everything else lives here, out of the way.
+            Menu {
+                Section {
+                    Button(tx("Add a section at the end"), systemImage: "plus") { addSection(.end) }
+                    Button(tx("Add a section at the start"), systemImage: "plus") { addSection(.start) }
+                    if case .segment = selection { Button(tx("Insert after selected"), systemImage: "plus.square") { addSection(nil) } }
                 }
-                Menu {
-                    Button(tx("90° clockwise")) { rotate(-90) }
-                    Button(tx("90° counter-clockwise")) { rotate(90) }
-                    Button(tx("180°")) { rotate(180) }
-                    Button(tx("45° clockwise")) { rotate(-45) }
-                    Button(tx("45° counter-clockwise")) { rotate(45) }
-                    Button(tx("15° clockwise")) { rotate(-15) }
-                    Button(tx("15° counter-clockwise")) { rotate(15) }
-                } label: { toolLabel(tx("Rotate"), "rotate.right") }
-                tool(tx("Reverse"), "arrow.left.arrow.right") { change { $0.profile.reverse(thickness: thickness, radius: radius) }; selection = nil }
-                tool(tx("Undo"), "arrow.uturn.backward", enabled: trims.canUndo(itemID)) { calc.toolEdit = nil; trims.undo(orderID, itemID); selection = nil }
-                tool(tx("Redo"), "arrow.uturn.forward", enabled: trims.canRedo(itemID)) { calc.toolEdit = nil; trims.redo(orderID, itemID); selection = nil }
-                tool(tx("Delete"), "trash", enabled: selection != nil) { deleteSelection() }
-                tool(tx("Fit"), "arrow.up.left.and.arrow.down.right") { fit() }
-                tool(tx("Settings"), "slider.horizontal.3") { showSettings = true }
+                Section {
+                    Button(tx("Hem at the start"), systemImage: "arrow.uturn.left") { addHem(.start) }
+                    Button(tx("Hem at the end"), systemImage: "arrow.uturn.right") { addHem(.end) }
+                    Button(tx("Choose the finished side"), systemImage: "paintbrush.pointed") { mode = .face; selection = nil }
+                }
+                Section {
+                    Button(tx("Mirror"), systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right") {
+                        change { $0.profile.mirror(thickness: thickness, radius: radius) }
+                        fit()
+                    }
+                    Menu {
+                        Button(tx("90° clockwise")) { rotate(-90) }
+                        Button(tx("90° counter-clockwise")) { rotate(90) }
+                        Button(tx("180°")) { rotate(180) }
+                        Button(tx("45° clockwise")) { rotate(-45) }
+                        Button(tx("45° counter-clockwise")) { rotate(45) }
+                        Button(tx("15° clockwise")) { rotate(-15) }
+                        Button(tx("15° counter-clockwise")) { rotate(15) }
+                    } label: { Label(tx("Rotate"), systemImage: "rotate.right") }
+                    Button(tx("Reverse"), systemImage: "arrow.left.arrow.right") {
+                        change { $0.profile.reverse(thickness: thickness, radius: radius) }
+                        selection = nil
+                    }
+                    Button(tx("Fit to screen"), systemImage: "arrow.up.left.and.arrow.down.right") { fit() }
+                }
+                Button(tx("Settings"), systemImage: "slider.horizontal.3") { showSettings = true }
+            } label: {
+                toolLabel(tx("More"), "ellipsis.circle")
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .accessibilityLabel(tx("More"))
         }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
         .background(Color.charcoal)
     }
 
@@ -323,7 +341,7 @@ struct TrimEditor: View {
             Image(systemName: icon).font(.system(size: 18, weight: .medium))
             Text(title).font(.system(size: 10, weight: .medium)).lineLimit(1)
         }
-        .frame(minWidth: 50, minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: 44)
         .foregroundStyle(active ? Color.charcoal : Color.brand)
         .background(active ? Color.brand : Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
     }
@@ -367,12 +385,12 @@ struct TrimEditor: View {
         return VStack(alignment: .leading, spacing: 8) {
             switch mode {
             case .draw:
-                Text(p.segments.isEmpty && !startPlaced ? tx("Tap where the profile starts.") : tx("Tap or drag to add a section, then type its exact length. Drag from the first point to add at the start."))
+                Text(tx("Draw the shape with your finger in one stroke. It's straightened for you; then tap each section to type its exact length. Start at an end of the drawing to add to it."))
                     .font(.footnote).foregroundStyle(.secondary)
             case .face:
                 Text(tx("Tap the side of the drawing that is finished (painted).")).font(.footnote).foregroundStyle(.secondary)
             case .select:
-                Text(tx("Tap a section, bend, fold or dimension to change it. Drag a dimension to move it.")).font(.footnote).foregroundStyle(.secondary)
+                Text(tx("Tap a section to type its length, or a corner for its angle. Drag a measurement to move it.")).font(.footnote).foregroundStyle(.secondary)
             }
             if !p.segments.isEmpty {
                 HStack {
@@ -696,13 +714,7 @@ struct TrimEditor: View {
     private func tap(_ p: CGPoint) {
         switch mode {
         case .draw:
-            if item.profile.segments.isEmpty && !startPlaced {
-                let w = snapPoint(view.world(p))
-                trims.updateItem(orderID, itemID) { $0.profile.start = w }
-                startPlaced = true
-            } else {
-                addDrawn(to: p, fromStart: false)
-            }
+            break  // drawing is one stroke
         case .face:
             chooseFace(at: p)
         case .select:
@@ -714,9 +726,15 @@ struct TrimEditor: View {
             case .hemDimension(let e)?:
                 selection = .hem(e)
                 if let h = item.profile.hem(e) { begin(TrimKeys.hem(e, "len"), title: tx("Folded length"), current: h.length) }
+            case .segment(let i)?:
+                selection = .segment(i)
+                begin(TrimKeys.seg(i), title: tx("Section {0}", "\(i + 1)"), current: item.profile.segments[i].length)
+            case .bend(let i)?:
+                selection = .bend(i)
+                editAngle()
             case let other?:
                 selection = other
-                if case .bend = other {} else { calc.endEdit() }
+                calc.endEdit()
             case nil:
                 selection = nil
                 calc.endEdit()
@@ -730,15 +748,8 @@ struct TrimEditor: View {
             let start = CGPoint(x: p.x - t.x, y: p.y - t.y)
             switch mode {
             case .draw:
-                let g = TrimGeometry(item.profile, thickness: item.material.thickness)
-                let first = view.point(g.points[0])
-                let fromStart = !item.profile.segments.isEmpty && hypot(first.x - start.x, first.y - start.y) < 28
-                drag = .draw(fromStart: fromStart)
-                if item.profile.segments.isEmpty && !startPlaced {
-                    let w = snapPoint(view.world(start))
-                    trims.updateItem(orderID, itemID) { $0.profile.start = w }
-                    startPlaced = true
-                }
+                drag = .draw(fromStart: false)
+                stroke = [start]
             case .select:
                 switch currentLayout().hitTest(start) {
                 case .dimension(let i)?:
@@ -772,21 +783,21 @@ struct TrimEditor: View {
                 trims.updateItem(orderID, itemID, undoable: false) {
                     $0.profile.finishLabelOffset = Vec2(x: origin.x + Double(t.x), y: origin.y + Double(t.y))
                 }
-            case .draw(let fromStart):
-                let g = TrimGeometry(item.profile, thickness: item.material.thickness)
-                let from = view.point(fromStart ? g.points[0] : g.points[g.points.count - 1])
-                rubber = (from, p)
+            case .draw:
+                if let last = stroke.last, hypot(p.x - last.x, p.y - last.y) >= 2 { stroke.append(p) }
             case .none:
                 break
             }
         case .ended:
-            if case .draw(let fromStart) = drag {
-                rubber = nil
-                addDrawn(to: p, fromStart: fromStart)
+            if case .draw = drag {
+                stroke.append(p)
+                addFreehand(stroke)
+                stroke = []
             }
             drag = .none
         default:
             rubber = nil
+            stroke = []
             drag = .none
         }
     }
@@ -840,6 +851,124 @@ struct TrimEditor: View {
         }
         selection = .segment(index)
         begin(TrimKeys.seg(index), title: tx("Section {0}", "\(index + 1)"), current: length)
+    }
+
+    /// Turns a finger stroke into sections: straightens it, squares the angles (90° and 45° first), rounds the
+    /// lengths to 1/4" (5 mm). Starting near an end of the existing drawing adds to it; elsewhere starts a new shape.
+    private func addFreehand(_ screen: [CGPoint]) {
+        guard screen.count >= 2 else { return }
+        var pts = Self.simplify(screen, tolerance: 12)
+        var cleaned = [pts[0]]
+        for q in pts.dropFirst() where hypot(q.x - cleaned[cleaned.count - 1].x, q.y - cleaned[cleaned.count - 1].y) >= 18 {
+            cleaned.append(q)
+        }
+        if let last = pts.last, cleaned.count >= 2, hypot(last.x - cleaned[cleaned.count - 1].x, last.y - cleaned[cleaned.count - 1].y) > 0.5 {
+            cleaned[cleaned.count - 1] = last
+        }
+        pts = cleaned
+        guard pts.count >= 2 else { return }
+        let step = format.metric ? 5 / 25.4 : 0.25
+        var parts: [(angle: Double, length: Double)] = []
+        for k in 1..<pts.count {
+            let v = view.world(pts[k]) - view.world(pts[k - 1])
+            let angle = snapFreehand(v.degrees)
+            let length = max(step, (v.length / step).rounded() * step)
+            if let last = parts.last, abs(Self.turn(from: last.angle, to: angle)) < 0.5 {
+                parts[parts.count - 1].length += length
+            } else {
+                parts.append((angle, length))
+            }
+        }
+        guard !parts.isEmpty else { return }
+        let t = thickness, r = radius
+        let g = TrimGeometry(item.profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius)
+        let startS = view.point(g.points[0]), endS = view.point(g.points[g.points.count - 1])
+        let begin = screen[0]
+        let nearEnd = !item.profile.segments.isEmpty && hypot(begin.x - endS.x, begin.y - endS.y) < 34
+        let nearStart = !item.profile.segments.isEmpty && !nearEnd && hypot(begin.x - startS.x, begin.y - startS.y) < 34
+        let origin = snapPoint(view.world(screen[0]))
+        change { item in
+            if nearEnd {
+                var dir = g.directions[g.directions.count - 1]
+                for part in parts {
+                    item.profile.append(length: part.length, bend: Self.bend(from: dir, to: part.angle))
+                    dir = part.angle
+                }
+            } else if nearStart {
+                // Walking toward the old start, each new section points back the other way.
+                var first = g.directions[0]
+                for part in parts {
+                    let walking = part.angle + 180
+                    item.profile.prepend(length: part.length, bend: Self.bend(from: walking, to: first), thickness: t, radius: r)
+                    first = walking
+                }
+            } else {
+                // A new shape (undo brings the old one back).
+                let face = item.profile.finishedFace
+                var p = TrimProfile()
+                p.reference = item.profile.reference
+                p.showAngles = item.profile.showAngles
+                p.showOverall = item.profile.showOverall
+                p.finishedFace = face
+                p.start = origin
+                p.heading = parts[0].angle
+                var dir = parts[0].angle
+                for part in parts {
+                    p.append(length: part.length, bend: Self.bend(from: dir, to: part.angle))
+                    dir = part.angle
+                }
+                item.profile = p
+            }
+        }
+        startPlaced = true
+        mode = .select
+        selection = nil
+        userMoved = false
+        fit()
+    }
+
+    /// Freehand angles: square to 90° when close, then 45°, then the angle step.
+    private func snapFreehand(_ degrees: Double) -> Double {
+        let near90 = (degrees / 90).rounded() * 90
+        if abs(degrees - near90) <= 14 { return near90 }
+        let near45 = (degrees / 45).rounded() * 45
+        if abs(degrees - near45) <= 10 { return near45 }
+        let stepSize = settings.angleSnap ? max(settings.angleStep, 5) : 5
+        return (degrees / stepSize).rounded() * stepSize
+    }
+
+    static func turn(from a: Double, to b: Double) -> Double {
+        var t = b - a
+        while t > 180 { t -= 360 }
+        while t <= -180 { t += 360 }
+        return t
+    }
+
+    static func bend(from a: Double, to b: Double) -> TrimBend {
+        let t = max(-179, min(179, turn(from: a, to: b)))
+        return abs(t) < 0.01 ? TrimBend(included: 180, turn: .left) : TrimBend(included: 180 - abs(t), turn: t > 0 ? .left : .right)
+    }
+
+    /// Ramer–Douglas–Peucker: keeps the corners of a wobbly line.
+    static func simplify(_ pts: [CGPoint], tolerance: CGFloat) -> [CGPoint] {
+        guard pts.count > 2 else { return pts }
+        var keep = [Bool](repeating: false, count: pts.count)
+        keep[0] = true
+        keep[pts.count - 1] = true
+        var stack = [(0, pts.count - 1)]
+        while let (a, b) = stack.popLast() {
+            var worst = 0, dist: CGFloat = 0
+            for i in (a + 1)..<b {
+                let d = TrimLayout.distance(pts[i], pts[a], pts[b])
+                if d > dist { dist = d; worst = i }
+            }
+            if dist > tolerance && worst > a {
+                keep[worst] = true
+                stack.append((a, worst))
+                stack.append((worst, b))
+            }
+        }
+        return pts.indices.filter { keep[$0] }.map { pts[$0] }
     }
 
     private func chooseFace(at p: CGPoint) {
@@ -947,6 +1076,7 @@ struct TrimIssuesSheet: View {
 
 struct TrimSettingsSheet: View {
     @Environment(TrimStore.self) private var trims
+    @Environment(CalculatorStore.self) private var calc
     @Environment(\.dismiss) private var dismiss
     let orderID: UUID
     let itemID: UUID
@@ -956,6 +1086,17 @@ struct TrimSettingsSheet: View {
         let item = trims.item(orderID, itemID) ?? TrimItem()
         NavigationStack {
             Form {
+                Section {
+                    Picker(tx("Units"), selection: Binding(get: { calc.isMetric }, set: { calc.isMetric = $0 })) {
+                        Text(tx("Inches")).tag(false)
+                        Text(tx("Millimetres")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text(tx("Units"))
+                } footer: {
+                    Text(tx("Numbers you type are in this unit."))
+                }
                 Section(tx("Drawing")) {
                     Toggle(tx("Snap to grid"), isOn: $store.library.settings.gridSnap)
                     Toggle(tx("Snap angles"), isOn: $store.library.settings.angleSnap)

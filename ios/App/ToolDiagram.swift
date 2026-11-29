@@ -205,6 +205,8 @@ struct ToolField: Equatable {
 struct ToolKeypad: View {
     @Environment(CalculatorStore.self) private var store
     let order: [ToolField]
+    /// The ft / in / mm / cm row. The Trim Designer hides it: numbers are in your default unit.
+    var showUnits = true
 
     private static let sixteenths: [(Int, Int)] = (1...15).map { n in
         var (a, b) = (n, 16)
@@ -226,10 +228,12 @@ struct ToolKeypad: View {
                     }
                 }
                 if edit.kind == .length {
-                    HStack(spacing: 6) {
-                        ForEach([LengthUnit.foot, .inch, .millimeter, .centimeter]) { unit in
-                            Button(unit.rawValue) { store.pressTool(.unit(unit)) }
-                                .buttonStyle(KeyStyle(kind: .unit, height: 38))
+                    if showUnits {
+                        HStack(spacing: 6) {
+                            ForEach([LengthUnit.foot, .inch, .millimeter, .centimeter]) { unit in
+                                Button(unit.rawValue) { store.pressTool(.unit(unit)) }
+                                    .buttonStyle(KeyStyle(kind: .unit, height: 38))
+                            }
                         }
                     }
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -303,8 +307,8 @@ struct ToolKeypad: View {
 
 extension View {
     /// Adds the tool keypad at the bottom of a tool screen. `order` is the boxes Next goes through.
-    func toolKeypad(_ order: [ToolField]) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { ToolKeypad(order: order) }
+    func toolKeypad(_ order: [ToolField], showUnits: Bool = true) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { ToolKeypad(order: order, showUnits: showUnits) }
     }
 }
 
