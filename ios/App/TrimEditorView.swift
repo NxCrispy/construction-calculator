@@ -165,6 +165,8 @@ struct TrimEditor: View {
     /// Freehand: the finger's path while drawing.
     @State private var stroke: [CGPoint] = []
     @State private var startPlaced = false
+    /// Drawing style: one freehand stroke, or tap each corner (point to point).
+    @AppStorage("trimFreehand") private var freehand = true
     @State private var showSettings = false
     @State private var showIssues = false
 
@@ -401,7 +403,15 @@ struct TrimEditor: View {
         return VStack(alignment: .leading, spacing: 8) {
             switch mode {
             case .draw:
-                Text(tx("Draw the shape with your finger in one stroke. It's straightened for you; then tap each section to type its exact length. Start at an end of the drawing to add to it."))
+                Picker(tx("Drawing style"), selection: $freehand) {
+                    Text(tx("Freehand")).tag(true)
+                    Text(tx("Point to point")).tag(false)
+                }
+                .pickerStyle(.segmented)
+                Text(freehand
+                     ? tx("Draw the shape with your finger in one stroke. It's straightened for you; then tap each section to type its exact length. Start at an end of the drawing to add to it.")
+                     : (p.segments.isEmpty && !startPlaced ? tx("Tap where the profile starts.")
+                        : tx("Tap or drag to add a section, then type its exact length. Drag from the first point to add at the start.")))
                     .font(.footnote).foregroundStyle(.secondary)
             case .face:
                 Text(tx("Tap the side of the drawing that is finished (painted). Delete removes it.")).font(.footnote).foregroundStyle(.secondary)
@@ -739,7 +749,15 @@ struct TrimEditor: View {
     private func tap(_ p: CGPoint) {
         switch mode {
         case .draw:
-            break  // drawing is one stroke
+            // Point to point: the first tap places the start, each tap after adds a section to there.
+            guard !freehand else { break }
+            if item.profile.segments.isEmpty && !startPlaced {
+                let w = snapPoint(view.world(p))
+                trims.updateItem(orderID, itemID) { $0.profile.start = w }
+                startPlaced = true
+            } else {
+                addDrawn(to: p, fromStart: false)
+            }
         case .face:
             chooseFace(at: p)
         case .select:
@@ -772,9 +790,19 @@ struct TrimEditor: View {
         case .began:
             let start = CGPoint(x: p.x - t.x, y: p.y - t.y)
             switch mode {
-            case .draw:
+            case .draw where freehand:
                 drag = .draw(fromStart: false)
                 stroke = [start]
+            case .draw:
+                // Point to point: drag from the last point (or the first one) to where the next corner goes.
+                let g = TrimGeometry(item.profile, thickness: item.material.thickness)
+                let first = view.point(g.points[0])
+                let fromStart = !item.profile.segments.isEmpty && hypot(first.x - start.x, first.y - start.y) < 28
+                drag = .draw(fromStart: fromStart)
+                if item.profile.segments.isEmpty && !startPlaced {
+                    trims.updateItem(orderID, itemID) { $0.profile.start = snapPoint(view.world(start)) }
+                    startPlaced = true
+                }
             case .select:
                 switch currentLayout().hitTest(start) {
                 case .dimension(let i)?:
@@ -808,16 +836,26 @@ struct TrimEditor: View {
                 trims.updateItem(orderID, itemID, undoable: false) {
                     $0.profile.finishLabelOffset = Vec2(x: origin.x + Double(t.x), y: origin.y + Double(t.y))
                 }
-            case .draw:
-                if let last = stroke.last, hypot(p.x - last.x, p.y - last.y) >= 2 { stroke.append(p) }
+            case .draw(let fromStart):
+                if freehand {
+                    if let last = stroke.last, hypot(p.x - last.x, p.y - last.y) >= 2 { stroke.append(p) }
+                } else {
+                    let g = TrimGeometry(item.profile, thickness: item.material.thickness)
+                    rubber = (view.point(fromStart ? g.points[0] : g.points[g.points.count - 1]), p)
+                }
             case .none:
                 break
             }
         case .ended:
-            if case .draw = drag {
-                stroke.append(p)
-                addFreehand(stroke)
-                stroke = []
+            if case .draw(let fromStart) = drag {
+                if freehand {
+                    stroke.append(p)
+                    addFreehand(stroke)
+                    stroke = []
+                } else {
+                    rubber = nil
+                    addDrawn(to: p, fromStart: fromStart)
+                }
             }
             drag = .none
         default:
@@ -890,7 +928,7 @@ struct TrimEditor: View {
         if let last = pts.last, cleaned.count >= 2, hypot(last.x - cleaned[cleaned.count - 1].x, last.y - cleaned[cleaned.count - 1].y) > 0.5 {
             cleaned[cleaned.count - 1] = last
         }
-        pts = cleaned
+        pts = Self.sharpenCorners(cleaned)
         guard pts.count >= 2 else { return }
         let step = format.metric ? 5 / 25.4 : 0.25
         var parts: [(angle: Double, length: Double)] = []
@@ -950,6 +988,32 @@ struct TrimEditor: View {
         selection = nil
         userMoved = false
         fit()
+    }
+
+    /// A rounded-off corner leaves a short in-between piece: drop it and meet the two legs at one sharp corner.
+    static func sharpenCorners(_ input: [CGPoint]) -> [CGPoint] {
+        var pts = input
+        var changed = true
+        while changed && pts.count >= 4 {
+            changed = false
+            for k in 1..<(pts.count - 2) {
+                let a = pts[k - 1], b = pts[k], c = pts[k + 1], d = pts[k + 2]
+                let mid = hypot(c.x - b.x, c.y - b.y)
+                let before = hypot(b.x - a.x, b.y - a.y), after = hypot(d.x - c.x, d.y - c.y)
+                guard mid < 46, mid < 0.4 * min(before, after) else { continue }
+                // Where the leg before and the leg after meet.
+                let r = CGPoint(x: b.x - a.x, y: b.y - a.y), s = CGPoint(x: d.x - c.x, y: d.y - c.y)
+                let den = r.x * s.y - r.y * s.x
+                guard abs(den) > 1e-6 else { continue }
+                let t = ((c.x - a.x) * s.y - (c.y - a.y) * s.x) / den
+                let corner = CGPoint(x: a.x + r.x * t, y: a.y + r.y * t)
+                guard hypot(corner.x - b.x, corner.y - b.y) < 80 else { continue }
+                pts.replaceSubrange(k...(k + 1), with: [corner])
+                changed = true
+                break
+            }
+        }
+        return pts
     }
 
     /// Freehand angles: square to 90° when close, then 45°, then the angle step.

@@ -402,6 +402,9 @@ enum TrimL10n {
         // PDF
         "TRIM ORDER": "COMMANDE DE MOULURES",
         "TRIM INSTALLATION": "POSE DES MOULURES",
+        "Drawing style": "Façon de dessiner",
+        "Freehand": "Main levée",
+        "Point to point": "Point par point",
         "0° (straight)": "0° (droit)",
         "Tap the side of the drawing that is finished (painted). Delete removes it.": "Touchez le côté du dessin qui est fini (peint). Supprimer l'enlève.",
         "Numbers you type are in this unit.": "Les nombres que vous tapez sont dans cette unité.",
