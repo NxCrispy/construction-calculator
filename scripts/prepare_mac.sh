@@ -11,5 +11,5 @@ fi
 xcodegen generate --spec project.yml
 mkdir -p build/logs build/artifacts
 # Calculator engine tests: fractions, units, conversions, history.
-swiftc ios/Engine/*.swift tests/main.swift -o build/engine-tests
+swiftc ios/Engine/*.swift tests/main.swift tests/TrimTests.swift -o build/engine-tests
 build/engine-tests | tee build/logs/engine-tests.log

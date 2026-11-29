@@ -1,0 +1,304 @@
+import Foundation
+
+// Trim Designer data model. Everything here is plain data (Codable), with no drawing or UI code.
+// World space is in inches, x to the right and y up. Stored lengths are never rounded.
+
+/// A point or direction in world space (inches, y up).
+struct Vec2: Codable, Equatable {
+    var x: Double
+    var y: Double
+
+    static let zero = Vec2(x: 0, y: 0)
+    static func + (a: Vec2, b: Vec2) -> Vec2 { Vec2(x: a.x + b.x, y: a.y + b.y) }
+    static func - (a: Vec2, b: Vec2) -> Vec2 { Vec2(x: a.x - b.x, y: a.y - b.y) }
+    static func * (a: Vec2, s: Double) -> Vec2 { Vec2(x: a.x * s, y: a.y * s) }
+    static prefix func - (a: Vec2) -> Vec2 { Vec2(x: -a.x, y: -a.y) }
+
+    var length: Double { hypot(x, y) }
+    var normalized: Vec2 { let l = length; return l > 0 ? Vec2(x: x / l, y: y / l) : self }
+    /// 90° counter-clockwise.
+    var leftNormal: Vec2 { Vec2(x: -y, y: x) }
+    func dot(_ o: Vec2) -> Double { x * o.x + y * o.y }
+    func cross(_ o: Vec2) -> Double { x * o.y - y * o.x }
+    func rotated(degrees: Double) -> Vec2 {
+        let r = degrees * .pi / 180
+        return Vec2(x: x * cos(r) - y * sin(r), y: x * sin(r) + y * cos(r))
+    }
+    static func unit(degrees: Double) -> Vec2 {
+        let r = degrees * .pi / 180
+        return Vec2(x: cos(r), y: sin(r))
+    }
+    /// Direction of this vector in degrees.
+    var degrees: Double { atan2(y, x) * 180 / .pi }
+}
+
+/// Which way a bend turns when you walk the profile from its start to its end.
+enum TrimTurn: String, Codable, CaseIterable {
+    case left   // counter-clockwise
+    case right  // clockwise
+    var flipped: TrimTurn { self == .left ? .right : .left }
+    var sign: Double { self == .left ? 1 : -1 }
+}
+
+/// The two physical faces of the sheet. Face A is on the left when you walk from the start of the
+/// profile to its end; face B is on the right. A face follows the sheet around every bend and hem.
+enum TrimFace: String, Codable, CaseIterable {
+    case a, b
+    var other: TrimFace { self == .a ? .b : .a }
+}
+
+struct TrimBend: Codable, Equatable {
+    /// Finished included angle between the two sections, in degrees. 180 means no bend (a split point).
+    var included: Double
+    /// Stored separately from the size of the bend.
+    var turn: TrimTurn
+    /// Bend from flat, as a brake operator sees it: 180° − included.
+    var fromFlat: Double { 180 - included }
+}
+
+struct TrimSegment: Codable, Equatable, Identifiable {
+    var id = UUID()
+    /// Length as entered, in inches, measured the way the profile's `reference` says.
+    var length: Double
+    /// The bend where this section starts. Nil for the first section.
+    var bend: TrimBend?
+    /// Manual dimension placement: distance from the profile in points, + on the left of travel. Nil = automatic.
+    var dimensionOffset: Double?
+}
+
+enum HemType: String, Codable, CaseIterable, Identifiable {
+    case closed, open, teardrop, angledReturn, partialFold, doubleFold, custom, dripKick
+    var id: String { rawValue }
+    /// Open and teardrop hems have an opening between the layers.
+    var usesGap: Bool { self == .open || self == .teardrop }
+    /// These fold to an included angle instead of lying flat.
+    var usesAngle: Bool { self == .angledReturn || self == .partialFold || self == .custom || self == .dripKick }
+    var defaultIncluded: Double {
+        switch self {
+        case .angledReturn: return 45
+        case .dripKick: return 135
+        case .partialFold, .custom: return 90
+        default: return 0
+        }
+    }
+}
+
+enum TrimEnd: String, Codable, CaseIterable { case start, end }
+
+/// A folded edge. Its `length` is the overall length of the folded section: the one dimension shown for it.
+struct TrimHem: Codable, Equatable {
+    var type: HemType
+    var length: Double
+    /// Opening between the layers (open hem, teardrop). Zero for a closed hem.
+    var gap: Double = 0
+    /// Included angle between the flange and the folded part (angled return, partial fold, drip kick, custom).
+    var included: Double = 90
+    /// The face of the sheet the fold turns toward.
+    var toward: TrimFace
+    var dimensionOffset: Double?
+}
+
+/// What a section length is measured to.
+enum MeasurementReference: String, Codable, CaseIterable, Identifiable {
+    case outside     // finished outside dimensions (to the outside corners) — the jobsite default
+    case inside      // finished inside dimensions
+    case centerline  // theoretical centreline, virtual sharp
+    case tangent     // straight flat part only, between bend radii
+    var id: String { rawValue }
+}
+
+struct TrimProfile: Codable, Equatable {
+    var start: Vec2 = .zero
+    /// Direction of the first section, in degrees (0 = right, 90 = up).
+    var heading: Double = 0
+    var segments: [TrimSegment] = []
+    var startHem: TrimHem?
+    var endHem: TrimHem?
+    var finishedFace: TrimFace?
+    var reference: MeasurementReference = .outside
+    var showOverall = true
+    var showAngles = true
+    /// Manual position of the finished-face label, in points from its automatic spot.
+    var finishLabelOffset: Vec2?
+
+    func hem(_ end: TrimEnd) -> TrimHem? { end == .start ? startHem : endHem }
+    mutating func setHem(_ end: TrimEnd, _ hem: TrimHem?) {
+        if end == .start { startHem = hem } else { endHem = hem }
+    }
+}
+
+// MARK: - Material and finish
+
+enum TrimMaterial: String, Codable, CaseIterable, Identifiable {
+    case aluminum, galvanized, paintedSteel, stainless, copper, custom
+    var id: String { rawValue }
+}
+
+enum TrimColour: String, Codable, CaseIterable, Identifiable {
+    case black, white, grey, brown, natural, custom
+    var id: String { rawValue }
+}
+
+enum TrimGloss: String, Codable, CaseIterable, Identifiable {
+    case unspecified, matte, satin, gloss
+    var id: String { rawValue }
+}
+
+enum CoatingSides: String, Codable, CaseIterable, Identifiable {
+    case unspecified, single, double
+    var id: String { rawValue }
+}
+
+struct MaterialSpec: Codable, Equatable {
+    var material: TrimMaterial = .aluminum
+    var customMaterial = ""
+    /// Actual thickness in inches. Nil until it's entered — never assumed from a gauge.
+    var thickness: Double?
+    /// Gauge as the supplier lists it (free text: gauges differ between materials).
+    var gauge = ""
+    var grade = ""
+    var colour: TrimColour = .black
+    var customColour = ""
+    var colourCode = ""
+    var gloss: TrimGloss = .unspecified
+    var texture = ""
+    /// Nil = not specified.
+    var protectiveFilm: Bool?
+    var coating: CoatingSides = .unspecified
+    var notes = ""
+}
+
+/// Shop data for flat-pattern estimates. Everything is optional: unknown values stay unknown.
+struct FabricationProfile: Codable, Equatable {
+    var insideRadius: Double?
+    var kFactor: Double?
+    /// Calibrated allowance per closed hem, from the shop.
+    var hemAllowance: Double?
+    var maxStockWidth: Double?
+    var minFlange: Double?
+    var maxPieceLength: Double?
+}
+
+// MARK: - Quantities
+
+enum OrderMethod: String, Codable, CaseIterable, Identifiable {
+    case linear    // total linear footage, cut by the supplier
+    case pieces    // pieces × lengths (one or more runs, mixed lengths)
+    case coverage  // installed length needed, worked out into stock pieces
+    var id: String { rawValue }
+}
+
+struct PieceGroup: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var count: Int
+    /// Inches.
+    var length: Double
+}
+
+/// One continuous installation run: overlaps are only taken off between pieces of the same run.
+struct TrimRun: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var name = ""
+    var groups: [PieceGroup] = []
+    /// Coverage method: installed length this run needs, in inches.
+    var required: Double?
+}
+
+struct TrimQuantity: Codable, Equatable {
+    var method: OrderMethod = .pieces
+    var linearTotal: Double?
+    var runs: [TrimRun] = [TrimRun()]
+    /// Overlap at each joint, in inches.
+    var overlap: Double = 0
+    var wastePercent: Double = 0
+    /// Coverage method: stock piece length, in inches.
+    var stockLength: Double?
+}
+
+// MARK: - Orders
+
+struct TrimItem: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var description = ""
+    var template: TrimTemplate?
+    var profile = TrimProfile()
+    var material = MaterialSpec()
+    var fabrication = FabricationProfile()
+    var quantity = TrimQuantity()
+    var location = ""
+    var notes = ""
+    var revision = 0
+    var includeInExport = true
+    var ordered = false
+    /// Fingerprint at the last export, to know when it changed (revision tracking).
+    var exportedFingerprint: String?
+}
+
+struct OrderRevision: Codable, Equatable {
+    var number: Int
+    var date: Date
+    var note: String
+}
+
+struct TrimOrder: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var projectName = ""
+    var jobsite = ""
+    var company = ""
+    var supplier = ""
+    var orderNumber = ""
+    var contact = ""
+    var notes = ""
+    var date = Date()
+    var modified = Date()
+    var items: [TrimItem] = []
+    var revision = 0
+    var revisions: [OrderRevision] = []
+    var ordered = false
+    var exportedFingerprint: String?
+}
+
+struct SavedProfile: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var name: String
+    var item: TrimItem
+    var date = Date()
+}
+
+struct TrimSettings: Codable, Equatable {
+    var gridSnap = false
+    var angleSnap = true
+    /// Degrees.
+    var angleStep: Double = 15
+    /// Fraction rounding for display (2…64). 0 = decimal inches.
+    var precision = 16
+    var decimalPlaces = 3
+}
+
+/// Everything the Trim Designer saves. `version` lets future releases migrate old files.
+struct TrimLibrary: Codable, Equatable {
+    static let currentVersion = 1
+    var version = TrimLibrary.currentVersion
+    var orders: [TrimOrder] = []
+    var saved: [SavedProfile] = []
+    var recent: [SavedProfile] = []
+    /// Thickness presets in inches, by material (editable).
+    var thicknessPresets: [String: [Double]] = [TrimMaterial.aluminum.rawValue: [0.019, 0.024, 0.027, 0.032, 0.040]]
+    /// Stock piece lengths in inches (editable — no supplier length is assumed).
+    var stockPresets: [Double] = [96, 120, 144]
+    var settings = TrimSettings()
+}
+
+extension Encodable {
+    /// A stable fingerprint of the content, for "changed since export" checks.
+    var trimFingerprint: String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        encoder.dateEncodingStrategy = .secondsSince1970
+        guard let data = try? encoder.encode(self) else { return "" }
+        // FNV-1a, enough to notice a change.
+        var hash: UInt64 = 0xcbf29ce484222325
+        for byte in data { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
+        return String(hash, radix: 16)
+    }
+}
