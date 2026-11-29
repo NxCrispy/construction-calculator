@@ -130,6 +130,18 @@ struct TrimLayout {
     /// Fits a profile with its dimensions inside `rect` (two passes so labels near the edge still fit).
     static func fitted(_ item: TrimItem, in rect: CGRect, format: TrimFormat, language: TrimLanguage, fontSize: CGFloat,
                        options: TrimDrawOptions) -> TrimLayout {
+        // If the labels can't fit at this size (many short sections in a small box), step the text down a little.
+        var best: TrimLayout?
+        for k in [1.0, 0.9, 0.8, 0.72] as [CGFloat] {
+            let l = fittedOnce(item, in: rect, format: format, language: language, fontSize: fontSize * k, options: options)
+            if rect.insetBy(dx: -1, dy: -1).contains(l.drawnBounds) { return l }
+            if best == nil { best = l }
+        }
+        return best!
+    }
+
+    private static func fittedOnce(_ item: TrimItem, in rect: CGRect, format: TrimFormat, language: TrimLanguage, fontSize: CGFloat,
+                                   options: TrimDrawOptions) -> TrimLayout {
         let base = TrimGeometry(item.profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius)
         let b = base.bounds
         let pad: CGFloat = options.dimensions ? fontSize * 4.5 : 6
