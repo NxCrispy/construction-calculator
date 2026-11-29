@@ -89,12 +89,22 @@ order.items = [base, head, corner, cap, fascia]
 
 func extract(_ data: Data) -> String { PDFDocument(data: data)?.string ?? "" }
 
+order.phone = "418-555-0199"
+order.preparedBy = "Marc Tremblay"
+order.projectManager = "Julie Roy"
+order.deliveryDate = Date(timeIntervalSince1970: 1_798_000_000)
+
 let setups: [(String, TrimPDFOptions)] = [
-    ("order-en-letter.pdf", TrimPDFOptions(paper: .letter, landscape: false, language: .en)),
-    ("order-fr-letter.pdf", TrimPDFOptions(paper: .letter, landscape: false, language: .fr)),
-    ("order-en-a4-landscape-colour.pdf", TrimPDFOptions(paper: .a4, landscape: true, language: .en, colour: true)),
-    ("order-fr-legal.pdf", TrimPDFOptions(paper: .legal, landscape: false, language: .fr)),
-    ("order-en-metric.pdf", TrimPDFOptions(paper: .letter, language: .en, metric: true)),
+    // Order form for the shop (TRIM / PLIAGE), nine per page.
+    ("form-en-letter.pdf", TrimPDFOptions(paper: .letter, language: .en, colour: true, layout: .form)),
+    ("form-fr-letter.pdf", TrimPDFOptions(paper: .letter, language: .fr, colour: true, layout: .form)),
+    ("form-en-a4-bw.pdf", TrimPDFOptions(paper: .a4, language: .en, colour: false, layout: .form)),
+    ("form-fr-legal.pdf", TrimPDFOptions(paper: .legal, language: .fr, colour: true, layout: .form)),
+    // Install sheet for the crew, six per page.
+    ("install-en-letter.pdf", TrimPDFOptions(paper: .letter, landscape: false, language: .en, layout: .detailed)),
+    ("install-fr-letter.pdf", TrimPDFOptions(paper: .letter, landscape: false, language: .fr, layout: .detailed)),
+    ("install-en-a4-landscape-colour.pdf", TrimPDFOptions(paper: .a4, landscape: true, language: .en, colour: true, layout: .detailed)),
+    ("install-en-metric.pdf", TrimPDFOptions(paper: .letter, language: .en, metric: true, layout: .detailed)),
 ]
 for (name, options) in setups {
     let data = TrimPDF.make(order, options: options)
@@ -104,24 +114,49 @@ for (name, options) in setups {
     let size = doc?.page(at: 0)?.bounds(for: .mediaBox).size ?? .zero
     check(abs(size.width - options.pageSize.width) < 1 && abs(size.height - options.pageSize.height) < 1, "pdf: \(name) page size")
 }
-let en = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .en)))
-let fr = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .fr)))
-for needle in ["TRIM ORDER", "A-1024", "Trim #1", "Base flashing", "12 pcs × 10'", "120 lin. ft", "BLACK", "Outside dimensions",
-               "Installed coverage", "118' 2\"", "North wall", "Charcoal", "QC-8832", "Drip kick", "Schematic drawing"] {
-    check(en.contains(needle), "pdf en: contains \(needle)")
+let en = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .en, layout: .detailed)))
+let fr = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .fr, layout: .detailed)))
+for needle in ["TRIM INSTALLATION", "A-1024", "Trim #1", "Base flashing", "Bottom of all walls", "12 pcs × 10'", "120 lin. ft", "BLACK",
+               "Installed coverage", "118' 2\"", "North wall", "Charcoal", "QC-8832", "0.032\"", "Drip kick", "Schematic drawing"] {
+    check(en.contains(needle), "install en: contains \(needle)")
 }
-for needle in ["COMMANDE DE MOULURES", "Moulure #1", "12 morceaux de 10 pi", "120 pi lin.", "NOIR", "BLANC", "Épaisseur",
+for needle in ["POSE DES MOULURES", "Moulure #1", "12 morceaux de 10 pi", "120 pi lin.", "NOIR", "BLANC",
                "0,032 po", "Chantier", "Dessin schématique", "Larmier"] {
-    check(fr.contains(needle), "pdf fr: contains \(needle)")
+    check(fr.contains(needle), "install fr: contains \(needle)")
 }
+let formEN = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .en, layout: .form)))
+let formFR = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .fr, layout: .form)))
+for needle in ["TRIM", "Steel - Aluminum - Vinyl", "CONTACT :", "PHONE No. :", "PREPARED BY :", "CONTRACT NAME :", "DELIVERY DATE :",
+               "SUBMISSION DATE :", "CONTRACT No. :", "PROJECT MANAGER :", "QTY", "COLOR", "MATERIAL", "GAUGE", "FLAT", "OPERATOR",
+               "418-555-0199", "Marc Tremblay", "Julie Roy", "Siding project", "A-1024", "Example Construction",
+               "12 × 10'", "Black", "Aluminum", "0.032\"", "#1 Base flashing", "BLACK", "Charcoal · QC-8832", "4 pcs", "60 lin. ft",
+               "Bottom of all walls", "123 Main St", "Deliver Monday."] {
+    check(formEN.contains(needle), "form en: contains \(needle)")
+}
+for needle in ["PLIAGE", "Acier - Aluminium - Vinyle", "N° DE TÉL. :", "PRÉPARÉ PAR :", "NOM DU CONTRAT :", "DATE DE LIVRAISON :",
+               "DATE DE TRANSMISSION :", "N° DU CONTRAT :", "NOM DU CHARGÉ DE PROJET :", "QTÉ", "COULEUR", "MAT.", "CAL.", "PLIEUR",
+               "12 × 10 pi", "Noir", "Aluminium", "0,032 po", "NOIR", "4 morceaux"] {
+    check(formFR.contains(needle), "form fr: contains \(needle)")
+}
+check(!formEN.contains("OPERATOR\nMarc"), "form en: operator box left for the shop")
+// Nine trims a page on the form, six on the install sheet.
+var big = order
+big.items = (0..<12).map { k in item(TrimTemplate.allCases[k % 13], "Trim \(k + 1)") }
+check(PDFDocument(data: TrimPDF.make(big, options: TrimPDFOptions(layout: .form)))?.pageCount == 2, "form: 12 trims on 2 pages")
+let installPages = PDFDocument(data: TrimPDF.make(big, options: TrimPDFOptions(layout: .detailed)))?.pageCount ?? 0
+check(installPages <= 3, "install sheet: 12 trims on 3 pages or fewer (\(installPages))")
+try? TrimPDF.make(big, options: TrimPDFOptions(language: .en, colour: true, layout: .form)).write(to: outDir.appendingPathComponent("form-en-12.pdf"))
+try? TrimPDF.make(big, options: TrimPDFOptions(language: .en, layout: .detailed)).write(to: outDir.appendingPathComponent("install-en-12.pdf"))
+
 // Dimensions printed match the stored geometry.
-let fmt = TrimPDFOptions(language: .en).format
+let fmt = TrimPDFOptions(language: .en, layout: .detailed).format
 for seg in base.profile.segments {
     check(en.contains(fmt.short(seg.length)), "pdf: base flashing dimension \(fmt.short(seg.length)) printed")
 }
 var excluded = order
 excluded.items[1].includeInExport = false
-check(!extract(TrimPDF.make(excluded, options: TrimPDFOptions(language: .en))).contains("Window head"), "pdf: excluded trims are left out")
+check(!extract(TrimPDF.make(excluded, options: TrimPDFOptions(language: .en, layout: .detailed))).contains("Window head"), "pdf: excluded trims are left out")
+check(!extract(TrimPDF.make(excluded, options: TrimPDFOptions(language: .en, layout: .form))).contains("Window head"), "form: excluded trims are left out")
 
 print(failures == 0 ? "All render checks passed." : "\(failures) render check(s) failed.")
 exit(failures == 0 ? 0 : 1)

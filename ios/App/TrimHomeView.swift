@@ -221,7 +221,19 @@ struct TrimOrderView: View {
                 TextField(tx("Supplier"), text: bind(\.supplier))
                 TextField(tx("Order number"), text: bind(\.orderNumber))
                 TextField(tx("Contact"), text: bind(\.contact))
-                DatePicker(tx("Date"), selection: bind(\.date), displayedComponents: .date)
+                TextField(tx("Phone"), text: bind(\.phone))
+                    .keyboardType(.phonePad)
+                TextField(tx("Prepared by"), text: bind(\.preparedBy))
+                TextField(tx("Project manager"), text: bind(\.projectManager))
+                DatePicker(tx("Submission date"), selection: bind(\.date), displayedComponents: .date)
+                Toggle(tx("Delivery date"), isOn: Binding(
+                    get: { trims.order(orderID)?.deliveryDate != nil },
+                    set: { on in trims.updateOrder(orderID) { $0.deliveryDate = on ? ($0.deliveryDate ?? Date()) : nil } }))
+                if let delivery = order.deliveryDate {
+                    DatePicker(tx("Deliver on"), selection: Binding(
+                        get: { delivery },
+                        set: { value in trims.updateOrder(orderID) { $0.deliveryDate = value } }), displayedComponents: .date)
+                }
                 TextField(tx("General notes"), text: bind(\.notes), axis: .vertical)
             }
         }
@@ -345,7 +357,8 @@ struct TrimExportSheet: View {
     @State private var language = TrimLanguage.device
     @State private var paper = TrimPDFOptions.Paper.letter
     @State private var landscape = false
-    @State private var colour = false
+    @State private var colour = true
+    @State private var layout = TrimPDFOptions.Layout.form
     @State private var file: URL?
     @State private var working = false
 
@@ -365,6 +378,11 @@ struct TrimExportSheet: View {
                     }
                 } else {
                     Form {
+                        Picker(tx("Layout"), selection: $layout) {
+                            Text(tx("Order form")).tag(TrimPDFOptions.Layout.form)
+                            Text(tx("Install sheet")).tag(TrimPDFOptions.Layout.detailed)
+                        }
+                        .pickerStyle(.segmented)
                         Picker(tx("PDF language"), selection: $language) {
                             Text("English").tag(TrimLanguage.en)
                             Text("Français").tag(TrimLanguage.fr)
@@ -374,11 +392,13 @@ struct TrimExportSheet: View {
                             Text("A4").tag(TrimPDFOptions.Paper.a4)
                             Text("Legal").tag(TrimPDFOptions.Paper.legal)
                         }
-                        Picker(tx("Orientation"), selection: $landscape) {
-                            Text(tx("Portrait")).tag(false)
-                            Text(tx("Landscape")).tag(true)
+                        if layout == .detailed {
+                            Picker(tx("Orientation"), selection: $landscape) {
+                                Text(tx("Portrait")).tag(false)
+                                Text(tx("Landscape")).tag(true)
+                            }
+                            .pickerStyle(.segmented)
                         }
-                        .pickerStyle(.segmented)
                         Picker(tx("Ink"), selection: $colour) {
                             Text(tx("Black and white")).tag(false)
                             Text(tx("Colour")).tag(true)
@@ -395,7 +415,9 @@ struct TrimExportSheet: View {
                             }
                             .disabled(working)
                         } footer: {
-                            Text(tx("Drawings are schematic. Written dimensions govern."))
+                            Text(layout == .form
+                                 ? tx("For the shop: nine trims per page on the order form, in portrait. Drawings are schematic. Written dimensions govern.")
+                                 : tx("For the crew: where each trim goes, six per page. Drawings are schematic. Written dimensions govern."))
                         }
                     }
                     .charcoalBackground()
@@ -412,12 +434,12 @@ struct TrimExportSheet: View {
     private func make() {
         guard let order = trims.prepareExport(orderID) else { return }
         working = true
-        let options = TrimPDFOptions(paper: paper, landscape: landscape, language: language, colour: colour,
+        let options = TrimPDFOptions(paper: paper, landscape: layout == .detailed && landscape, language: language, colour: colour,
                                      metric: calc.isMetric, precision: trims.library.settings.precision == 0 ? 16 : trims.library.settings.precision,
-                                     marks: calc.useMarks)
+                                     marks: calc.useMarks, layout: layout)
         let name = (order.orderNumber.isEmpty ? order.projectName : order.orderNumber)
             .components(separatedBy: CharacterSet.alphanumerics.union(.whitespaces).inverted).joined()
-        let prefix = language == .fr ? "Commande moulures " : "Trim order "
+        let prefix = layout == .form ? (language == .fr ? "Pliage " : "Trim order ") : (language == .fr ? "Pose moulures " : "Trim install ")
         Task.detached(priority: .userInitiated) {
             let data = TrimPDF.make(order, options: options)
             let url = FileManager.default.temporaryDirectory

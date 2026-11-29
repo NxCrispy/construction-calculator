@@ -256,6 +256,38 @@ struct TrimOrder: Codable, Equatable, Identifiable {
     var revisions: [OrderRevision] = []
     var ordered = false
     var exportedFingerprint: String?
+    // Order form fields.
+    var phone = ""
+    var preparedBy = ""
+    var projectManager = ""
+    var deliveryDate: Date?
+}
+
+extension TrimOrder {
+    /// Reads orders saved by any earlier version: fields that didn't exist yet get their defaults.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? id
+        projectName = try c.decodeIfPresent(String.self, forKey: .projectName) ?? ""
+        jobsite = try c.decodeIfPresent(String.self, forKey: .jobsite) ?? ""
+        company = try c.decodeIfPresent(String.self, forKey: .company) ?? ""
+        supplier = try c.decodeIfPresent(String.self, forKey: .supplier) ?? ""
+        orderNumber = try c.decodeIfPresent(String.self, forKey: .orderNumber) ?? ""
+        contact = try c.decodeIfPresent(String.self, forKey: .contact) ?? ""
+        notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        date = try c.decodeIfPresent(Date.self, forKey: .date) ?? date
+        modified = try c.decodeIfPresent(Date.self, forKey: .modified) ?? modified
+        items = try c.decodeIfPresent([TrimItem].self, forKey: .items) ?? []
+        revision = try c.decodeIfPresent(Int.self, forKey: .revision) ?? 0
+        revisions = try c.decodeIfPresent([OrderRevision].self, forKey: .revisions) ?? []
+        ordered = try c.decodeIfPresent(Bool.self, forKey: .ordered) ?? false
+        exportedFingerprint = try c.decodeIfPresent(String.self, forKey: .exportedFingerprint)
+        phone = try c.decodeIfPresent(String.self, forKey: .phone) ?? ""
+        preparedBy = try c.decodeIfPresent(String.self, forKey: .preparedBy) ?? ""
+        projectManager = try c.decodeIfPresent(String.self, forKey: .projectManager) ?? ""
+        deliveryDate = try c.decodeIfPresent(Date.self, forKey: .deliveryDate)
+    }
 }
 
 struct SavedProfile: Codable, Equatable, Identifiable {

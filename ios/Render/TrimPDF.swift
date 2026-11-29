@@ -17,6 +17,14 @@ struct TrimPDFOptions: Equatable {
         }
     }
 
+    enum Layout: String, CaseIterable, Identifiable {
+        /// The TRIM / PLIAGE order form: nine trims per page in a 3 × 3 grid (always portrait).
+        case form
+        /// One block per trim with full specifications.
+        case detailed
+        var id: String { rawValue }
+    }
+
     var paper: Paper = .letter
     var landscape = false
     var language: TrimLanguage = .en
@@ -24,6 +32,7 @@ struct TrimPDFOptions: Equatable {
     var metric = false
     var precision = 16
     var marks = true
+    var layout: Layout = .form
 
     var pageSize: CGSize { landscape ? CGSize(width: paper.size.height, height: paper.size.width) : paper.size }
 
@@ -37,6 +46,7 @@ enum TrimPDF {
 
     /// Builds the order sheet for the order's trims marked "include in export".
     static func make(_ order: TrimOrder, options: TrimPDFOptions, date: Date = Date()) -> Data {
+        if options.layout == .form { return TrimOrderForm.make(order, options: options, date: date) }
         let l = options.language
         let size = options.pageSize
         let style = TrimStyle.paper(colour: options.colour)
@@ -47,23 +57,25 @@ enum TrimPDF {
         struct Block { var height: CGFloat; var width: CGFloat; var draw: (CGContext, CGRect) -> Void }
         var blocks: [Block] = []
         let fullWidth = content.width
-        let columns = options.landscape ? 2 : 1
+        // Install sheet: six trims a page (2 across × 3 down, or 3 across × 2 down in landscape).
+        let columns = options.landscape ? 3 : 2
+        let rows: CGFloat = options.landscape ? 2 : 3
         let trimWidth = (fullWidth - CGFloat(columns - 1) * 14) / CGFloat(columns)
 
         let info = projectLines(order, l)
+        var infoHeight: CGFloat = 0
         if !info.isEmpty {
-            let h = labelValueHeight(info, width: fullWidth, columns: 2) + 10
-            blocks.append(Block(height: h, width: fullWidth) { ctx, r in
+            infoHeight = labelValueHeight(info, width: fullWidth, columns: 2) + 10
+            blocks.append(Block(height: infoHeight, width: fullWidth) { ctx, r in
                 drawLabelValues(info, in: r, columns: 2, style: style, ctx: ctx, language: l)
             })
         }
+        let blockHeight = floor((content.height - infoHeight) / rows)
         for (index, item) in items {
-            let lines = specLines(item, number: index + 1, options: options)
-            let landscape = options.landscape
-            let drawingHeight: CGFloat = landscape ? 170 : 250
-            let specWidth = landscape ? trimWidth : trimWidth * 0.42
-            let specHeight = labelValueHeight(lines, width: specWidth, columns: 1)
-            let h = 22 + (landscape ? drawingHeight + 8 + specHeight : max(drawingHeight, specHeight)) + 12
+            let lines = installLines(item, options: options)
+            let specHeight = labelValueHeight(lines, width: trimWidth, columns: 1, dense: true)
+            let drawingHeight = max(80, blockHeight - 20 - 5 - specHeight - 9)
+            let h = max(blockHeight, 20 + drawingHeight + 5 + specHeight + 9)
             blocks.append(Block(height: h, width: trimWidth) { ctx, r in
                 drawTrim(item, number: index + 1, lines: lines, in: r, drawingHeight: drawingHeight, options: options, style: style, ctx: ctx)
             })
@@ -104,7 +116,7 @@ enum TrimPDF {
 
         let data = NSMutableData()
         var box = CGRect(origin: .zero, size: size)
-        let title = tr("TRIM ORDER", l) + (order.orderNumber.isEmpty ? "" : " " + order.orderNumber)
+        let title = tr("TRIM INSTALLATION", l) + (order.orderNumber.isEmpty ? "" : " " + order.orderNumber)
         let meta: [CFString: Any] = [kCGPDFContextTitle: title, kCGPDFContextCreator: "BuildKey"]
         guard let consumer = CGDataConsumer(data: data as CFMutableData),
               let ctx = CGContext(consumer: consumer, mediaBox: &box, meta as CFDictionary) else { return Data() }
@@ -216,6 +228,26 @@ enum TrimPDF {
         return out
     }
 
+    /// The install sheet's short list: where it goes, how much, which side shows, folds and notes.
+    static func installLines(_ item: TrimItem, options: TrimPDFOptions) -> [(String, String)] {
+        let l = options.language, f = options.format
+        let m = item.material
+        var out: [(String, String)] = []
+        if !item.location.isEmpty { out.append((tr("Location", l), item.location)) }
+        out += quantityLines(item.quantity, format: f, l)
+        if item.profile.finishedFace != nil {
+            out.append((tr("Finished side", l), tr("{0} — dotted line on the drawing", l, TrimNames.finishLabel(m, l))))
+        }
+        for end in TrimEnd.allCases {
+            if let hem = item.profile.hem(end) {
+                out.append((tr("Folded edge ({0})", l, TrimNames.end(end, l).lowercased()), hemText(hem, end: end, item: item, format: f, l)))
+            }
+        }
+        if item.profile.reference != .outside { out.append((tr("Measured to", l), TrimNames.reference(item.profile.reference, l))) }
+        if !item.notes.isEmpty { out.append((tr("Notes", l), item.notes)) }
+        return out
+    }
+
     static func summaryRow(_ item: TrimItem, number: Int, options: TrimPDFOptions) -> [String] {
         let l = options.language, f = options.format
         let s = TrimOrderMath.summarize(item.quantity)
@@ -249,7 +281,7 @@ enum TrimPDF {
     private static let valueSize: CGFloat = 8.4
     private static let lineGap: CGFloat = 11
 
-    static func labelValueHeight(_ lines: [(String, String)], width: CGFloat, columns: Int) -> CGFloat {
+    static func labelValueHeight(_ lines: [(String, String)], width: CGFloat, columns: Int, dense: Bool = false) -> CGFloat {
         let colWidth = (width - CGFloat(columns - 1) * 12) / CGFloat(columns)
         let valueWidth = colWidth * 0.64
         let perColumn = Int(ceil(Double(lines.count) / Double(columns)))
@@ -257,20 +289,33 @@ enum TrimPDF {
         let labelWidth = colWidth * 0.34
         for (i, line) in lines.enumerated() {
             let col = min(i / max(perColumn, 1), columns - 1)
-            heights[col] += rowHeight(line, labelWidth: labelWidth, valueWidth: valueWidth)
+            heights[col] += rowHeight(line, labelWidth: labelWidth, valueWidth: valueWidth, dense: dense)
         }
         return heights.max() ?? 0
     }
 
     /// A row is as tall as its wrapped value or its wrapped label, whichever is taller.
-    static func rowHeight(_ line: (String, String), labelWidth: CGFloat, valueWidth: CGFloat) -> CGFloat {
-        let valueLines = wrap(line.1, width: valueWidth, font: font(valueSize, bold: true)).count
-        let labelLines = min(2, wrap(line.0 + " :", width: labelWidth, font: font(labelSize)).count)
-        return max(CGFloat(valueLines) * lineGap, CGFloat(labelLines) * 9 + 2) + 2
+    static func rowHeight(_ line: (String, String), labelWidth: CGFloat, valueWidth: CGFloat, dense: Bool = false) -> CGFloat {
+        let t = TextSizes(dense)
+        let valueLines = wrap(line.1, width: valueWidth, font: font(t.value, bold: true)).count
+        let labelLines = min(2, wrap(line.0 + " :", width: labelWidth, font: font(t.label)).count)
+        return max(CGFloat(valueLines) * t.gap, CGFloat(labelLines) * t.labelGap + 2) + (dense ? 1 : 2)
+    }
+
+    /// Text sizes for label / value lists (smaller on the install sheet so six trims fit a page).
+    struct TextSizes {
+        let label, value, gap, labelGap: CGFloat
+        init(_ dense: Bool) {
+            label = dense ? 6.6 : labelSize
+            value = dense ? 7.3 : valueSize
+            gap = dense ? 9.2 : lineGap
+            labelGap = dense ? 7.8 : 9
+        }
     }
 
     static func drawLabelValues(_ lines: [(String, String)], in r: CGRect, columns: Int, style: TrimStyle, ctx: CGContext,
-                                language: TrimLanguage) {
+                                language: TrimLanguage, dense: Bool = false) {
+        let t = TextSizes(dense)
         let colWidth = (r.width - CGFloat(columns - 1) * 12) / CGFloat(columns)
         let labelWidth = colWidth * 0.34, valueWidth = colWidth * 0.64
         let perColumn = Int(ceil(Double(lines.count) / Double(columns)))
@@ -279,15 +324,16 @@ enum TrimPDF {
             let col = min(i / max(perColumn, 1), columns - 1)
             let x = r.minX + CGFloat(col) * (colWidth + 12)
             let label = line.0 + (language == .fr ? " :" : ":")
-            let height = rowHeight(line, labelWidth: labelWidth, valueWidth: valueWidth)
-            for (k, part) in wrap(label, width: labelWidth, font: font(labelSize)).prefix(2).enumerated() {
-                TrimText.draw(part, topLeft: CGPoint(x: x, y: y[col] + 1 + CGFloat(k) * 9), font: font(labelSize), color: style.subtle, in: ctx)
+            let height = rowHeight(line, labelWidth: labelWidth, valueWidth: valueWidth, dense: dense)
+            for (k, part) in wrap(label, width: labelWidth, font: font(t.label)).prefix(2).enumerated() {
+                TrimText.draw(part, topLeft: CGPoint(x: x, y: y[col] + 1 + CGFloat(k) * t.labelGap), font: font(t.label),
+                              color: style.subtle, in: ctx)
             }
-            let bold = line.0 == tr("Total", language)
-            let value = wrap(line.1, width: valueWidth, font: font(valueSize, bold: bold))
+            let bold = line.0 == tr("Total", language) || line.0 == tr("Location", language)
+            let value = wrap(line.1, width: valueWidth, font: font(t.value, bold: bold))
             for (k, part) in value.enumerated() {
-                TrimText.draw(part, topLeft: CGPoint(x: x + labelWidth + 4, y: y[col] + CGFloat(k) * lineGap),
-                              font: font(valueSize, bold: bold), color: style.text, in: ctx)
+                TrimText.draw(part, topLeft: CGPoint(x: x + labelWidth + 4, y: y[col] + CGFloat(k) * t.gap),
+                              font: font(t.value, bold: bold), color: style.text, in: ctx)
             }
             y[col] += height
         }
@@ -300,35 +346,30 @@ enum TrimPDF {
         var title = tr("Trim #{0}", l, "\(number)") + (name.isEmpty ? "" : " — " + name)
         if item.revision > 0 { title += "   " + tr("Rev. {0}", l, "\(item.revision)") }
         ctx.setFillColor(options.colour ? TrimStyle.rgb(1, 0.667, 0, 0.18) : TrimStyle.rgb(0.92, 0.92, 0.92))
-        ctx.fill(CGRect(x: r.minX, y: r.minY, width: r.width, height: 17))
-        TrimText.draw(title, topLeft: CGPoint(x: r.minX + 5, y: r.minY + 3.5), font: font(9.5, bold: true), color: style.text, in: ctx)
-        let sub = materialLine(item.material, l)
-        let subSize = TrimText.size(sub, font(8))
-        TrimText.draw(sub, topLeft: CGPoint(x: r.maxX - subSize.width - 5, y: r.minY + 4.5), font: font(8), color: style.subtle, in: ctx)
+        ctx.fill(CGRect(x: r.minX, y: r.minY, width: r.width, height: 25))
+        TrimText.draw(title, topLeft: CGPoint(x: r.minX + 5, y: r.minY + 3), font: font(9, bold: true), color: style.text, in: ctx)
+        // Material, colour (code) and thickness under the title.
+        var sub = materialLine(item.material, l)
+        if !item.material.colourCode.isEmpty { sub += " · " + item.material.colourCode }
+        if let t = item.material.thickness { sub += " · " + options.format.thickness(t) }
+        TrimText.draw(sub, topLeft: CGPoint(x: r.minX + 5, y: r.minY + 15.5), font: font(7), color: style.subtle, in: ctx)
 
-        let drawRect: CGRect
-        let specRect: CGRect
-        if options.landscape {
-            drawRect = CGRect(x: r.minX, y: r.minY + 22, width: r.width, height: drawingHeight)
-            specRect = CGRect(x: r.minX, y: drawRect.maxY + 8, width: r.width, height: r.maxY - drawRect.maxY - 8)
-        } else {
-            drawRect = CGRect(x: r.minX, y: r.minY + 22, width: r.width * 0.56, height: drawingHeight)
-            specRect = CGRect(x: r.minX + r.width * 0.58, y: r.minY + 22, width: r.width * 0.42, height: r.height - 22)
-        }
+        let drawRect = CGRect(x: r.minX, y: r.minY + 26, width: r.width, height: drawingHeight - 6)
+        let specRect = CGRect(x: r.minX + 2, y: drawRect.maxY + 5, width: r.width - 4, height: r.maxY - drawRect.maxY - 5)
         ctx.setStrokeColor(TrimStyle.rgb(0.75, 0.75, 0.75))
         ctx.setLineWidth(0.5)
         ctx.stroke(drawRect)
         if !item.profile.segments.isEmpty {
             var opts = TrimDrawOptions()
             opts.dimensions = true
-            let layout = TrimLayout.fitted(item, in: drawRect.insetBy(dx: 8, dy: 8), format: options.format, language: l,
-                                           fontSize: 8, options: opts)
+            let layout = TrimLayout.fitted(item, in: drawRect.insetBy(dx: 6, dy: 6), format: options.format, language: l,
+                                           fontSize: 7, options: opts)
             ctx.saveGState()
             ctx.clip(to: drawRect)
             TrimRenderer.draw(layout, style: style, options: opts, in: ctx)
             ctx.restoreGState()
         }
-        drawLabelValues(lines, in: specRect, columns: 1, style: style, ctx: ctx, language: l)
+        drawLabelValues(lines, in: specRect, columns: 1, style: style, ctx: ctx, language: l, dense: true)
     }
 
     static func drawSummary(_ rows: [[String]], in r: CGRect, style: TrimStyle, ctx: CGContext, language l: TrimLanguage) {
@@ -357,7 +398,7 @@ enum TrimPDF {
         let l = options.language
         let brand = options.colour ? TrimStyle.rgb(0.85, 0.55, 0) : style.text
         TrimText.draw("BuildKey", topLeft: CGPoint(x: margin, y: margin), font: font(16, bold: true), color: brand, in: ctx)
-        TrimText.draw(tr("TRIM ORDER", l), topLeft: CGPoint(x: margin, y: margin + 21), font: font(11.5, bold: true), color: style.text, in: ctx)
+        TrimText.draw(tr("TRIM INSTALLATION", l), topLeft: CGPoint(x: margin, y: margin + 21), font: font(11.5, bold: true), color: style.text, in: ctx)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: l == .fr ? "fr_CA" : "en_CA")
         formatter.dateStyle = .long
