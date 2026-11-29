@@ -596,6 +596,7 @@ struct TrimEditor: View {
     // MARK: Actions
 
     private func change(_ edit: (inout TrimItem) -> Void) {
+        ghost = []
         trims.updateItem(orderID, itemID, edit)
     }
 
@@ -897,6 +898,7 @@ struct TrimEditor: View {
                 trims.checkpoint(orderID, itemID)
                 calc.endEdit()
                 drag = .swing(nearestPoint(start)!)
+                ghost = []
             case .select:
                 switch currentLayout().hitTest(start) {
                 case .dimension(let i)?:
