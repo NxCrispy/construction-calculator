@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Takes simulator screenshots of the Trim Designer screens (demo launch arguments) for review.
+set -uo pipefail
+APP="build/DerivedData/Build/Products/Debug-iphonesimulator/BuildCalc.app"
+OUT="build/artifacts/trim"
+mkdir -p "$OUT"
+[ -d "$APP" ] || { echo "No simulator app"; exit 0; }
+DEV=$(xcrun simctl list devices available -j | python3 -c '
+import json,sys
+d=json.load(sys.stdin)["devices"]
+names=[(rt,x) for rt,v in d.items() if "iOS" in rt for x in v if x["name"].startswith("iPhone")]
+pick=[x for rt,x in names if "Pro" not in x["name"] and "Plus" not in x["name"] and "Max" not in x["name"]] or [x for rt,x in names]
+print(pick[-1]["udid"] if pick else "")')
+[ -n "$DEV" ] || { echo "No iPhone simulator"; exit 0; }
+xcrun simctl boot "$DEV" 2>/dev/null || true
+xcrun simctl bootstatus "$DEV" -b >/dev/null
+xcrun simctl ui "$DEV" appearance dark || true
+xcrun simctl status_bar "$DEV" override --time "9:41" --batteryLevel 100 --batteryState charged 2>/dev/null || true
+xcrun simctl install "$DEV" "$APP"
+BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+shot() {
+  local name="$1"; shift
+  xcrun simctl launch --terminate-running-process "$DEV" "$BID" "$@" >/dev/null
+  sleep 7
+  xcrun simctl io "$DEV" screenshot "$OUT/sim-$name.png" >/dev/null 2>&1 && echo "shot $name"
+}
+shot home -trimDemo home
+shot order -trimDemo order
+shot editor -trimDemo editor
+shot cap -trimDemo cap
+shot keypad -trimDemo keypad
+shot export -trimDemo export
+shot editor-fr -trimDemo cap -AppleLanguages "(fr)" -AppleLocale fr_CA
+shot export-fr -trimDemo export -AppleLanguages "(fr)" -AppleLocale fr_CA
+xcrun simctl shutdown "$DEV" || true

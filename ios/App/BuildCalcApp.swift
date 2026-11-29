@@ -8,7 +8,13 @@ struct BuildCalcApp: App {
 
     var body: some Scene {
         WindowGroup {
-            CalculatorView()
+            Group {
+                if let demo = TrimDemo.screen {
+                    TrimDemoRoot(screen: demo)
+                } else {
+                    CalculatorView()
+                }
+            }
                 .environment(store)
                 .environment(trims)
                 .tint(.brand)
