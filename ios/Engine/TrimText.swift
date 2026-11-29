@@ -428,6 +428,7 @@ enum TrimL10n {
         "Colour": "Couleur",
         "Finished side": "Côté fini",
         "{0} — dotted line on the drawing": "{0} — trait pointillé sur le dessin",
+        "{0} — arrow on the drawing": "{0} — flèche sur le dessin",
         "Coating": "Revêtement",
         "Protective film": "Pellicule protectrice",
         "Yes": "Oui",

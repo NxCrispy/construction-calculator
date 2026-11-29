@@ -210,7 +210,7 @@ enum TrimPDF {
         if !m.texture.isEmpty { colour += ", " + m.texture }
         out.append((tr("Colour", l), colour))
         if item.profile.finishedFace != nil {
-            out.append((tr("Finished side", l), tr("{0} — dotted line on the drawing", l, TrimNames.finishLabel(m, l))))
+            out.append((tr("Finished side", l), tr("{0} — arrow on the drawing", l, TrimNames.finishLabel(m, l))))
         } else {
             out.append((tr("Finished side", l), tr("Not specified", l)))
         }
@@ -246,7 +246,7 @@ enum TrimPDF {
         }
         out += lines
         if item.profile.finishedFace != nil {
-            out.append((tr("Finished side", l), tr("{0} — dotted line on the drawing", l, TrimNames.finishLabel(m, l))))
+            out.append((tr("Finished side", l), tr("{0} — arrow on the drawing", l, TrimNames.finishLabel(m, l))))
         }
         for end in TrimEnd.allCases {
             if let hem = item.profile.hem(end) {

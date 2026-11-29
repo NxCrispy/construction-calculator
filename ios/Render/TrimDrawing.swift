@@ -243,8 +243,8 @@ struct TrimLayout {
                     }
                 } else if options.clean {
                     // Paper: one level callout by the fold, e.g. 1/2" hem.
-                    let name = hem.type == .closed ? tr("hem", language) : sub
-                    let label = text + " " + name
+                    // Just the measurement: the fold shape shows what kind it is.
+                    let label = text
                     let lsize = TrimText.size(label, font)
                     let away = CGPoint(x: e.x - centroid.x, y: e.y - centroid.y)
                     let al = max(hypot(away.x, away.y), 0.001)
@@ -578,7 +578,7 @@ enum TrimRenderer {
         let crossing = options.issues.contains { $0.severity == .error && $0.target == .profile && $0.message.contains("crosses") }
 
         // Finished side.
-        if layout.finishLine.count >= 2 {
+        if layout.finishLine.count >= 2 && !options.clean {
             ctx.setStrokeColor(style.finish)
             ctx.setLineWidth(max(1.2, style.lineWidth * 0.9))
             ctx.setLineDash(phase: 0, lengths: options.thumbnail ? [] : [1.5, 2.5])
@@ -679,8 +679,13 @@ enum TrimRenderer {
             ctx.move(to: start)
             ctx.addLine(to: layout.finishLeaderEnd)
             ctx.strokePath()
-            ctx.setFillColor(color)
-            ctx.fillEllipse(in: CGRect(x: layout.finishLeaderEnd.x - 1.8, y: layout.finishLeaderEnd.y - 1.8, width: 3.6, height: 3.6))
+            if options.clean {
+                // Paper: an arrow pointing at the finished side.
+                arrow(at: layout.finishLeaderEnd, from: start, color: color, in: ctx)
+            } else {
+                ctx.setFillColor(color)
+                ctx.fillEllipse(in: CGRect(x: layout.finishLeaderEnd.x - 1.8, y: layout.finishLeaderEnd.y - 1.8, width: 3.6, height: 3.6))
+            }
             ctx.setLineWidth(0.8)
             ctx.stroke(r)
             TrimText.draw(text, center: c, font: TrimText.font(layout.fontSize * 0.9, bold: true), color: color, in: ctx)

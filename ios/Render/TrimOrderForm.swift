@@ -264,9 +264,8 @@ enum TrimOrderForm {
         if item.revision > 0 { tag += " · " + tr("Rev. {0}", l, "\(item.revision)") }
         let tagFont = font(6.5, bold: true)
         TrimText.draw(tag, topLeft: CGPoint(x: drawing.minX + 4, y: drawing.minY + 3), font: tagFont, color: black, in: ctx)
+        // Only what the shop needs: no location or notes in the box.
         var foot: [String] = []
-        if !item.location.isEmpty { foot.append(item.location) }
-        if !item.notes.isEmpty { foot.append(item.notes) }
         if item.profile.reference != .outside { foot.append(TrimNames.reference(item.profile.reference, l)) }
         let footH: CGFloat = foot.isEmpty ? 0 : 10
         if !foot.isEmpty {
