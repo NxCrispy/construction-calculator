@@ -16,6 +16,8 @@ struct DiagramLabel: Identifiable {
     var kind: ValueInput.Kind = .length
     /// For a worked-out answer you can type over: its value, so typing starts from it.
     var prefill: Quantity?
+    /// Answers only: show just the number, no name (when the list below already says what it is).
+    var bare = false
 }
 
 extension CalculatorStore {
@@ -29,9 +31,9 @@ extension CalculatorStore {
 
     /// An answer box. Give `editKey` to let the person type over it.
     func resultLabel(_ id: String, _ title: String, _ x: Double, _ y: Double, _ value: String?,
-                     editKey: String? = nil, prefill: Quantity? = nil) -> DiagramLabel {
+                     editKey: String? = nil, prefill: Quantity? = nil, bare: Bool = false) -> DiagramLabel {
         DiagramLabel(id: "result." + id, title: title, point: CGPoint(x: x, y: y), role: .result,
-                     value: value, editKey: editKey, prefill: prefill)
+                     value: value, editKey: editKey, prefill: prefill, bare: bare)
     }
 }
 
@@ -62,7 +64,7 @@ struct ToolDiagram: View {
                         DiagramChip(label: label, editing: editing, liveText: editing ? store.toolEditText : "")
                     }
                     .buttonStyle(.plain)
-                    .disabled(label.editKey == nil)
+                    .allowsHitTesting(label.editKey != nil)
                     .position(x: points[index].x * geo.size.width, y: points[index].y * geo.size.height)
                     .zIndex(editing ? 1 : 0)
                     .accessibilityLabel("\(label.title): \(label.value ?? "not set")")
@@ -70,7 +72,8 @@ struct ToolDiagram: View {
             }
         }
         .aspectRatio(aspect, contentMode: .fit)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.drawing, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.08), lineWidth: 1))
     }
 
     /// Keeps answer tags off each other and off the input tags: each one moves to the nearest clear spot.
@@ -80,8 +83,8 @@ struct ToolDiagram: View {
         let boxes: [CGSize] = labels.map { label in
             let value = (label.value ?? label.title)
                 .replacingOccurrences(of: #"(\d+)/(\d+)"#, with: "$1", options: .regularExpression)
-            let title = label.role == .result ? Double(label.title.count) * 5.6 + 4 : 0
-            return CGSize(width: (18 + title + 7.4 * Double(value.count)) / size.width, height: 31 / size.height)
+            let title = label.role == .result && !label.bare ? Double(label.title.count) * 6.6 + 4 : 0
+            return CGSize(width: (10 + title + 6.4 * Double(value.count)) / size.width, height: 24 / size.height)
         }
         func inside(_ p: CGPoint, _ b: CGSize) -> Bool {
             p.x >= b.width / 2 && p.x <= 1 - b.width / 2 && p.y >= b.height / 2 && p.y <= 1 - b.height / 2
@@ -116,8 +119,8 @@ struct ToolDiagram: View {
     }
 }
 
-/// A slim tag: inputs show just their value (or their name, dashed, when empty);
-/// answers are orange with a small label.
+/// A measurement written on the drawing, plain text like a plan: inputs in light grey
+/// (an empty one shows its name, underlined with dashes), answers in amber with a small name.
 struct DiagramChip: View {
     let label: DiagramLabel
     var editing = false
@@ -126,32 +129,47 @@ struct DiagramChip: View {
     var body: some View {
         let isResult = label.role == .result && !editing
         let isEmpty = label.value == nil && !editing
-        HStack(spacing: 4) {
-            if isResult || editing {
-                Text(label.title)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(editing ? Color.brand : Color.white.opacity(0.7))
-            }
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             if editing {
-                MeasureLine(text: liveText.isEmpty ? " " : liveText, size: 13)
+                Text(label.title.uppercased())
+                    .font(.system(size: 10, weight: .semibold)).tracking(0.4)
+                    .foregroundStyle(Color.brand)
+                MeasureLine(text: liveText.isEmpty ? " " : liveText, size: 13.5)
                 Rectangle().fill(Color.brand).frame(width: 2, height: 14)
-            } else if let value = label.value {
-                MeasureLine(text: value, size: 13)
             } else {
-                Text(isResult ? "?" : label.title).font(.system(size: 13, weight: .semibold))
+                if let value = label.value {
+                    MeasureLine(text: value, size: 13.5)
+                } else {
+                    Text(isResult ? "?" : label.title).font(.system(size: 13.5, weight: .medium))
+                }
+                if isResult && !label.bare {
+                    Text(label.title.uppercased())
+                        .font(.system(size: 10, weight: .semibold)).tracking(0.4)
+                }
             }
         }
-        .foregroundStyle(isResult ? Color.white : (isEmpty ? Color.secondary : (editing ? Color.white : Color.brand)))
-        .padding(.horizontal, 7)
-        .frame(minHeight: 24)
-        .background(isResult ? Color.brand : Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 7))
-        .overlay(
-            RoundedRectangle(cornerRadius: 7)
-                .stroke(isResult ? Color.clear : (isEmpty ? Color.secondary : Color.brand),
-                        style: StrokeStyle(lineWidth: editing ? 2 : 1.5, dash: isEmpty ? [4, 3] : []))
-        )
-        .shadow(color: editing ? Color.brand.opacity(0.5) : .clear, radius: 5)
+        .foregroundStyle(isResult ? Color.brand : (isEmpty ? Color.secondary : Color(white: 0.9)))
+        .padding(.horizontal, 4)
+        .padding(.vertical, 3)
+        .background(Color.drawing, in: RoundedRectangle(cornerRadius: 3))
+        .overlay(alignment: .bottom) {
+            if editing {
+                Rectangle().fill(Color.brand).frame(height: 2)
+            } else if isEmpty {
+                UnderLine().stroke(Color.secondary.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+                    .frame(height: 1.5)
+            }
+        }
         .fixedSize()
+    }
+}
+
+private struct UnderLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
     }
 }
 
@@ -275,9 +293,9 @@ struct Sketch {
     let context: GraphicsContext
     let size: CGSize
 
-    var line: Color { Color.primary.opacity(0.85) }
-    var light: Color { Color.brand.opacity(0.12) }
-    var mid: Color { Color.brand.opacity(0.28) }
+    var line: Color { Color.brand }
+    var light: Color { Color.brand.opacity(0.03) }
+    var mid: Color { Color.brand.opacity(0.08) }
 
     func p(_ point: P) -> CGPoint { CGPoint(x: point.0 * size.width, y: point.1 * size.height) }
 
@@ -290,7 +308,7 @@ struct Sketch {
         return path
     }
 
-    func stroke(_ points: [P], closed: Bool = false, width: CGFloat = 2.5, color: Color? = nil, dashed: Bool = false) {
+    func stroke(_ points: [P], closed: Bool = false, width: CGFloat = 2, color: Color? = nil, dashed: Bool = false) {
         context.stroke(path(points, closed: closed), with: .color(color ?? line),
                        style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: dashed ? [6, 5] : []))
     }

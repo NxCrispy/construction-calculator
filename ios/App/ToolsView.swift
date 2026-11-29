@@ -168,7 +168,7 @@ struct StairsTool: View {
             Section {
                 SystemPicker()
                 ToolDiagram(aspect: StairShape.aspect, labels: labels) { s in
-                    s.fill(shape.profile + [(shape.end, shape.y0)], color: over ? Color.red.opacity(0.22) : nil)
+                    s.fill(shape.profile + [(shape.end, shape.y0)], color: over ? Color.red.opacity(0.12) : nil)
                     s.stroke(shape.profile, color: over ? Color.red : nil)
                     s.stroke([(0.04, shape.y0), (max(shape.end, shape.xe) + 0.02, shape.y0)], width: 1.5)
                     if let l = shape.landing {
@@ -567,12 +567,12 @@ struct WallPanelsTool: View {
         if shared, let grid, grid.openingWidths.count <= 5 {
             for (i, w) in grid.openingWidths.enumerated() {
                 labels.append(store.resultLabel("open\(i)", "Opening", mapX(grid.openingStarts[i] + w / 2),
-                                                mapY(grid.rowStarts[0] + grid.openingHeights[0] / 2), store.length(w)))
+                                                mapY(grid.rowStarts[0] + grid.openingHeights[0] / 2), store.length(w), bare: true))
             }
         } else if !shared, let boxes, boxes.columnWidths.count <= 5 {
             for (i, w) in boxes.columnWidths.enumerated() {
                 labels.append(store.resultLabel("col\(i)", "Box", mapX(boxes.columnStarts[i] + w / 2),
-                                                mapY(boxes.rowStarts[0] + boxes.rowHeights[0] / 2), store.length(w)))
+                                                mapY(boxes.rowStarts[0] + boxes.rowHeights[0] / 2), store.length(w), bare: true))
             }
         }
         var order = [ToolField(key: "panels.width", title: "Wall width"), ToolField(key: "panels.height", title: "Height")]
