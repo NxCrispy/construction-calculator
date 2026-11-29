@@ -265,6 +265,7 @@ enum TrimL10n {
         "Drag the label to move it. The finish itself doesn't move.": "Glissez l'étiquette pour la déplacer. Le fini lui-même ne bouge pas.",
         "Draw": "Dessiner",
         "Rotate 90°": "Pivoter 90°",
+        "Tap a section to type its length, or a corner for its angle. Drag a corner or an end to swing that section to a new angle (it snaps to 90° and 45°).": "Touchez une section pour entrer sa longueur, ou un coin pour son angle. Glissez un coin ou un bout pour changer l'angle de la section (s'aligne à 90° et 45°).",
         "Tap a corner": "Touchez un coin",
         "Tap a corner to type its angle.": "Touchez un coin pour entrer son angle.",
         "Tap a section to type its length, or a corner for its angle. Draw: tap each corner. Freehand: draw with your finger.": "Touchez une section pour entrer sa longueur, ou un coin pour son angle. Dessiner : touchez chaque coin. Main levée : dessinez avec le doigt.",

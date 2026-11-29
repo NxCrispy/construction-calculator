@@ -144,7 +144,7 @@ struct TrimItemScreen: View {
 enum TrimEditorMode { case draw, select, face, angle }
 
 private enum TrimDrag {
-    case none, pan(CGPoint), dimension(Int), finish(Vec2), draw(fromStart: Bool)
+    case none, pan(CGPoint), dimension(Int), finish(Vec2), draw(fromStart: Bool), swing(Int)
 }
 
 struct TrimEditor: View {
@@ -229,7 +229,7 @@ struct TrimEditor: View {
     private var modeTitle: String {
         switch mode {
         case .draw: return freehand ? tx("Freehand") : tx("Draw")
-        case .select: return ""
+        case .select: return tx("Select")
         case .face: return tx("Tap the finished side")
         case .angle: return tx("Tap a corner")
         }
@@ -354,6 +354,7 @@ struct TrimEditor: View {
             .accessibilityLabel(tx("More"))
         }
         HStack(spacing: 4) {
+            tool(tx("Select"), "cursorarrow", active: mode == .select) { calc.endEdit(); mode = .select }
             Menu {
                 Button(tx("At the start")) { addHem(.start) }
                 Button(tx("At the end")) { addHem(.end) }
@@ -430,7 +431,7 @@ struct TrimEditor: View {
             case .face:
                 Text(tx("Tap the side of the drawing that is finished (painted). Delete removes it.")).font(.footnote).foregroundStyle(.secondary)
             case .select:
-                Text(tx("Tap a section to type its length, or a corner for its angle. Draw: tap each corner. Freehand: draw with your finger.")).font(.footnote).foregroundStyle(.secondary)
+                Text(tx("Tap a section to type its length, or a corner for its angle. Drag a corner or an end to swing that section to a new angle (it snaps to 90° and 45°).")).font(.footnote).foregroundStyle(.secondary)
             }
             if !p.segments.isEmpty {
                 HStack {
@@ -684,6 +685,48 @@ struct TrimEditor: View {
         mode = .select
     }
 
+    /// The corner or end of the drawing under the finger, if any.
+    private func nearestPoint(_ p: CGPoint) -> Int? {
+        guard !item.profile.segments.isEmpty else { return nil }
+        let g = TrimGeometry(item.profile, thickness: item.material.thickness)
+        var best: (Int, CGFloat)?
+        for (i, w) in g.points.enumerated() {
+            let q = view.point(w), d = hypot(q.x - p.x, q.y - p.y)
+            if d < 24, d < (best?.1 ?? .infinity) { best = (i, d) }
+        }
+        return best?.0
+    }
+
+    /// Drag a corner or end: the section into it (or out of it, for the first point) takes the new angle (snapped)
+    /// and length (rounded). The other sections keep their direction, so only the corners at its ends change.
+    private func swing(_ k: Int, to w: Vec2) {
+        let g = TrimGeometry(item.profile, thickness: item.material.thickness)
+        let step = format.metric ? 5 / 25.4 : 0.25
+        let dirs = g.directions
+        trims.updateItem(orderID, itemID, undoable: false) { item in
+            var segs = item.profile.segments
+            func setBend(_ i: Int, _ b: TrimBend) { segs[i].bend?.included = b.included; segs[i].bend?.turn = b.turn; if segs[i].bend == nil { segs[i].bend = b } }
+            if k == 0 {
+                let v = g.points[1] - w
+                let a = snapFreehand(v.degrees)
+                let len = max(step, (v.length / step).rounded() * step)
+                if segs.count > 1 { setBend(1, Self.bend(from: a, to: dirs[1])) }
+                segs[0].length = len
+                item.profile.heading = a
+                let rad = a * .pi / 180
+                item.profile.start = Vec2(x: g.points[1].x - cos(rad) * len, y: g.points[1].y - sin(rad) * len)
+            } else {
+                let i = k - 1
+                let v = w - g.points[i]
+                let a = snapFreehand(v.degrees)
+                segs[i].length = max(step, (v.length / step).rounded() * step)
+                if i == 0 { item.profile.heading = a } else { setBend(i, Self.bend(from: dirs[i - 1], to: a)) }
+                if i + 1 < segs.count { setBend(i + 1, Self.bend(from: a, to: dirs[i + 1])) }
+            }
+            item.profile.segments = segs
+        }
+    }
+
     /// Draw / Freehand buttons: tap to start drawing that way, tap again to stop.
     private func pen(freehand f: Bool) {
         calc.endEdit()
@@ -850,6 +893,10 @@ struct TrimEditor: View {
                     trims.updateItem(orderID, itemID) { $0.profile.start = snapPoint(view.world(start)) }
                     startPlaced = true
                 }
+            case .select where nearestPoint(start) != nil:
+                trims.checkpoint(orderID, itemID)
+                calc.endEdit()
+                drag = .swing(nearestPoint(start)!)
             case .select:
                 switch currentLayout().hitTest(start) {
                 case .dimension(let i)?:
@@ -883,6 +930,9 @@ struct TrimEditor: View {
                 trims.updateItem(orderID, itemID, undoable: false) {
                     $0.profile.finishLabelOffset = Vec2(x: origin.x + Double(t.x), y: origin.y + Double(t.y))
                 }
+            case .swing(let k):
+                swing(k, to: view.world(p))
+                selection = .segment(max(0, k - 1))
             case .draw(let fromStart):
                 if freehand {
                     if let last = stroke.last, hypot(p.x - last.x, p.y - last.y) >= 2 { stroke.append(p) }
@@ -989,6 +1039,7 @@ struct TrimEditor: View {
                 parts.append((angle, length))
             }
         }
+        Self.dropBacktracks(&parts)
         guard !parts.isEmpty else { return }
         let t = thickness, r = radius
         let g = TrimGeometry(item.profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius)
@@ -997,6 +1048,10 @@ struct TrimEditor: View {
         let nearEnd = !item.profile.segments.isEmpty && hypot(begin.x - endS.x, begin.y - endS.y) < 34
         let nearStart = !item.profile.segments.isEmpty && !nearEnd && hypot(begin.x - startS.x, begin.y - startS.y) < 34
         let origin = snapPoint(view.world(screen[0]))
+        // Don't start by going straight back over the end you're adding to.
+        if nearEnd, let f = parts.first, abs(Self.turn(from: g.directions[g.directions.count - 1], to: f.angle)) > 150 { parts.removeFirst() }
+        if nearStart, let f = parts.first, abs(Self.turn(from: g.directions[0], to: f.angle + 180)) > 150 { parts.removeFirst() }
+        guard !parts.isEmpty else { return }
         change { item in
             if nearEnd {
                 var dir = g.directions[g.directions.count - 1]
@@ -1072,6 +1127,25 @@ struct TrimEditor: View {
         if abs(degrees - near45) <= 10 { return near45 }
         let stepSize = settings.angleSnap ? max(settings.angleStep, 5) : 5
         return (degrees / stepSize).rounded() * stepSize
+    }
+
+    /// Where the finger turned around and went back over the line, keep the longer pass instead of stacking a section
+    /// on top of it.
+    static func dropBacktracks(_ parts: inout [(angle: Double, length: Double)]) {
+        var i = 1
+        while i < parts.count {
+            let t = abs(turn(from: parts[i - 1].angle, to: parts[i].angle))
+            if t > 150 {
+                parts.remove(at: parts[i].length <= parts[i - 1].length ? i : i - 1)
+                i = 1
+            } else if t < 0.5 {
+                parts[i - 1].length += parts[i].length
+                parts.remove(at: i)
+                i = 1
+            } else {
+                i += 1
+            }
+        }
     }
 
     static func turn(from a: Double, to b: Double) -> Double {
