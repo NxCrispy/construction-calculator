@@ -60,7 +60,7 @@ enum TrimPDF {
         for (index, item) in items {
             let lines = specLines(item, number: index + 1, options: options)
             let landscape = options.landscape
-            let drawingHeight: CGFloat = landscape ? 210 : 250
+            let drawingHeight: CGFloat = landscape ? 170 : 250
             let specWidth = landscape ? trimWidth : trimWidth * 0.42
             let specHeight = labelValueHeight(lines, width: specWidth, columns: 1)
             let h = 22 + (landscape ? drawingHeight + 8 + specHeight : max(drawingHeight, specHeight)) + 12
@@ -254,11 +254,19 @@ enum TrimPDF {
         let valueWidth = colWidth * 0.64
         let perColumn = Int(ceil(Double(lines.count) / Double(columns)))
         var heights = Array(repeating: CGFloat(0), count: columns)
+        let labelWidth = colWidth * 0.34
         for (i, line) in lines.enumerated() {
             let col = min(i / max(perColumn, 1), columns - 1)
-            heights[col] += CGFloat(wrap(line.1, width: valueWidth, font: font(valueSize)).count) * lineGap + 2
+            heights[col] += rowHeight(line, labelWidth: labelWidth, valueWidth: valueWidth)
         }
         return heights.max() ?? 0
+    }
+
+    /// A row is as tall as its wrapped value or its wrapped label, whichever is taller.
+    static func rowHeight(_ line: (String, String), labelWidth: CGFloat, valueWidth: CGFloat) -> CGFloat {
+        let valueLines = wrap(line.1, width: valueWidth, font: font(valueSize, bold: true)).count
+        let labelLines = min(2, wrap(line.0 + " :", width: labelWidth, font: font(labelSize)).count)
+        return max(CGFloat(valueLines) * lineGap, CGFloat(labelLines) * 9 + 2) + 2
     }
 
     static func drawLabelValues(_ lines: [(String, String)], in r: CGRect, columns: Int, style: TrimStyle, ctx: CGContext,
@@ -271,6 +279,7 @@ enum TrimPDF {
             let col = min(i / max(perColumn, 1), columns - 1)
             let x = r.minX + CGFloat(col) * (colWidth + 12)
             let label = line.0 + (language == .fr ? " :" : ":")
+            let height = rowHeight(line, labelWidth: labelWidth, valueWidth: valueWidth)
             for (k, part) in wrap(label, width: labelWidth, font: font(labelSize)).prefix(2).enumerated() {
                 TrimText.draw(part, topLeft: CGPoint(x: x, y: y[col] + 1 + CGFloat(k) * 9), font: font(labelSize), color: style.subtle, in: ctx)
             }
@@ -280,7 +289,7 @@ enum TrimPDF {
                 TrimText.draw(part, topLeft: CGPoint(x: x + labelWidth + 4, y: y[col] + CGFloat(k) * lineGap),
                               font: font(valueSize, bold: bold), color: style.text, in: ctx)
             }
-            y[col] += CGFloat(value.count) * lineGap + 2
+            y[col] += height
         }
     }
 

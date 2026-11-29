@@ -75,8 +75,12 @@ struct TrimDimensionMark {
     var textCenter: CGPoint
     var angle: CGFloat
     var textSize: CGSize
-    var textRect: CGRect { CGRect(x: textCenter.x - textSize.width / 2 - 2, y: textCenter.y - textSize.height / 2 - 2,
-                                  width: textSize.width + 4, height: textSize.height + 4) }
+    /// Box around the text as drawn (turned text takes its turned footprint).
+    var textRect: CGRect {
+        let c = abs(cos(angle)), s = abs(sin(angle))
+        let w = textSize.width * c + textSize.height * s, h = textSize.width * s + textSize.height * c
+        return CGRect(x: textCenter.x - w / 2 - 2, y: textCenter.y - h / 2 - 2, width: w + 4, height: h + 4)
+    }
 }
 
 struct TrimAngleMark {
@@ -258,9 +262,9 @@ struct TrimLayout {
                     if let a = Self.angleMark(at: main[i], toward: main[i - 1], and: main[i + 1], degrees: bend.included,
                                               format: format, font: font, fontSize: fontSize, bend: i) {
                         var mark = a
-                        if blocked(mark.textRect) {
-                            let dir = CGPoint(x: mark.textCenter.x - mark.center.x, y: mark.textCenter.y - mark.center.y)
-                            mark.textCenter = CGPoint(x: mark.center.x + dir.x * 1.6, y: mark.center.y + dir.y * 1.6)
+                        let dir = CGPoint(x: a.textCenter.x - a.center.x, y: a.textCenter.y - a.center.y)
+                        for k in [1.5, 2.0, 2.6, 3.2] as [CGFloat] where blocked(mark.textRect) {
+                            mark.textCenter = CGPoint(x: a.center.x + dir.x * k, y: a.center.y + dir.y * k)
                         }
                         occupied.append(mark.textRect)
                         angles.append(mark)
@@ -369,7 +373,7 @@ struct TrimLayout {
         if angle > .pi / 2 + 0.001 { angle -= .pi }
         if angle <= -.pi / 2 - 0.001 { angle += .pi }
         let length = hypot(b.x - a.x, b.y - a.y)
-        let out = size.height / 2 + 2.5
+        let out = size.height / 2 + 4
         var center = CGPoint(x: (a.x + b.x) / 2 + n.x * out, y: (a.y + b.y) / 2 + n.y * out)
         if length < size.width + 18 {
             // Too short for the text between the arrows: put it outside, past the end.
