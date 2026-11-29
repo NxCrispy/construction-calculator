@@ -104,3 +104,7 @@ extension View {
         toolKeypad(calc.toolEdit.map { [ToolField(key: $0.key, title: $0.title, kind: $0.kind)] } ?? [], showUnits: false)
     }
 }
+
+extension Array {
+    subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
+}

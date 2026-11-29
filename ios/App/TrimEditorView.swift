@@ -21,8 +21,9 @@ enum TrimKeys {
                 item.profile.setLength(i, to: v, anchor: anchor, thickness: t, radius: r)
             }
         case "bend":
-            if let i = int(2), let v, v > 0, v <= 180, item.profile.segments.indices.contains(i), var b = item.profile.segments[i].bend {
-                b.included = v
+            // 0 (or 180) means straight: the two sections join into one line when the keypad closes.
+            if let i = int(2), let v, v >= 0, v <= 180, item.profile.segments.indices.contains(i), var b = item.profile.segments[i].bend {
+                b.included = v == 0 ? 180 : v
                 item.profile.setBend(i, b, anchor: anchor, thickness: t, radius: r)
             }
         case "hem":
@@ -124,6 +125,13 @@ struct TrimItemScreen: View {
         }
         .background(Color.charcoal)
         .trimKeypad(calc)
+        .onChange(of: calc.toolEdit?.key) { old, _ in
+            // A corner typed as 0° (straight): join its two sections into one line.
+            guard let old, old.hasPrefix("trim.bend."), let i = Int(old.dropFirst("trim.bend.".count)) else { return }
+            if let b = trims.item(orderID, itemID)?.profile.segments[safe: i]?.bend, b.included >= 179.99 {
+                trims.updateItem(orderID, itemID, undoable: false) { $0.profile.merge(at: i) }
+            }
+        }
         .onChange(of: calc.toolValues) { _, values in
             guard let key = calc.toolEdit?.key, key.hasPrefix("trim.") else { return }
             trims.updateItem(orderID, itemID, undoable: false) { TrimKeys.apply(key, values[key], to: &$0, anchor: anchor) }
@@ -490,6 +498,13 @@ struct TrimEditor: View {
             Text(tx("Bend from flat: {0}", format.angle(bend.fromFlat))).font(.caption).foregroundStyle(.secondary)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
+                    Button(tx("0° (straight)")) {
+                        calc.toolEdit = nil
+                        change { $0.profile.merge(at: i) }
+                        selection = .segment(i - 1)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.gray)
                     ForEach([30.0, 45, 60, 88, 90, 92, 120, 135, 150], id: \.self) { a in
                         Button(format.angle(a)) { setBend(i) { $0.included = a } }
                             .buttonStyle(.bordered)
@@ -665,9 +680,7 @@ struct TrimEditor: View {
         calc.toolEdit = nil
         switch selection {
         case .segment(let i): change { $0.profile.delete(i, thickness: t, radius: r) }
-        case .bend(let i): change { item in
-            item.profile.setBend(i, TrimBend(included: 180, turn: .left), thickness: t, radius: r)
-        }
+        case .bend(let i): change { $0.profile.merge(at: i) }
         case .hem(let e): change { $0.profile.setHem(e, nil) }
         case .finishLabel: change {
             // Removes the finished side (undo brings it back).

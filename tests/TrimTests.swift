@@ -290,6 +290,10 @@ func runTrimTests() {
     check(back == library && back?.version == TrimLibrary.currentVersion, "trim save: library round-trips")
     check(ready.trimFingerprint == ready.trimFingerprint && ready.trimFingerprint != bad.trimFingerprint, "trim save: change fingerprint")
 
+    // A straight (0°) corner joins two sections into one line.
+    var zed = TrimTemplate.zFlashing.profile
+    zed.merge(at: 1)
+    check(zed.segments.count == 2 && zed.segments[0].length == 3.5 && zed.segments[1].bend?.included == 90, "trim: 0° corner merges two sections")
     // Gauges: each material has its own chart.
     check(TrimGauge.thickness(26, for: .paintedSteel) == 0.0217 && TrimGauge.thickness(24, for: .galvanized) == 0.0276,
           "gauge: steel 26 ga = 0.0217\", 24 ga = 0.0276\"")

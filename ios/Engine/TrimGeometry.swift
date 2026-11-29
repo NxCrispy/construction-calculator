@@ -249,6 +249,14 @@ extension TrimProfile {
         segments.insert(TrimSegment(length: length, bend: bend), at: i + 1)
     }
 
+    /// Straightens the corner at the start of section `i` (0°) and joins it with the section before into one line.
+    mutating func merge(at i: Int) {
+        guard i >= 1, segments.indices.contains(i) else { return }
+        segments[i - 1].length += segments[i].length
+        segments[i - 1].dimensionOffset = nil
+        segments.remove(at: i)
+    }
+
     /// Splits a section into two straight halves (the split point can then be bent).
     mutating func split(_ i: Int) {
         guard segments.indices.contains(i) else { return }
