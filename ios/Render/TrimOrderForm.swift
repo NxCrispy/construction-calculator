@@ -69,6 +69,12 @@ enum TrimOrderForm {
         guard !t.isEmpty, r.width > 4, r.height > 4 else { return }
         var s = size
         var lines: [String] = [t]
+        // Short text: shrink a little to stay on one line before wrapping.
+        if !t.contains("\n") {
+            var one = size
+            while one > max(minSize, size * 0.78) && TrimText.size(t, font(one, bold: bold)).width > r.width { one -= 0.5 }
+            if TrimText.size(t, font(one, bold: bold)).width <= r.width && one * 1.18 <= r.height { s = one }
+        }
         while true {
             let f = font(s, bold: bold)
             lines = t.components(separatedBy: "\n").flatMap { TrimPDF.wrap($0, width: r.width, font: f) }
