@@ -22,7 +22,7 @@ private func cat(_ heading: Double, _ parts: [(Double, Double, TrimTurn)], start
 private func closed(_ to: TrimFace = .b, _ len: Double = 0.5) -> TrimHem { TrimHem(type: .closed, length: len, toward: to) }
 private func open(_ to: TrimFace = .b) -> TrimHem { TrimHem(type: .open, length: 0.5, gap: 0.125, toward: to) }
 private func kick(_ to: TrimFace = .a) -> TrimHem { TrimHem(type: .dripKick, length: 0.5, included: 135, toward: to) }
-private func teardrop(_ to: TrimFace = .b) -> TrimHem { TrimHem(type: .teardrop, length: 0.5, toward: to) }
+private func teardrop(_ to: TrimFace = .b) -> TrimHem { TrimHem(type: .teardrop, length: 0.5, gap: 0.125, toward: to) }
 
 let trimCatalog: [(name: String, profile: TrimProfile)] = [
     // Roofing
@@ -54,7 +54,7 @@ let trimCatalog: [(name: String, profile: TrimProfile)] = [
     ("Inside corner", TrimTemplate.insideCorner.profile),
     ("Inside corner with lips", cat(0, [(0.5, 0, l), (3.5, 90, l), (3.5, 90, r), (0.5, 90, l)])),
     ("Base flashing", TrimTemplate.baseFlashing.profile),
-    ("Starter strip", cat(-90, [(2, 0, l), (0.5, 90, l), (0.75, 45, l)])),
+    ("Starter strip", cat(-90, [(2, 0, l), (0.5, 90, l), (0.5, 45, l)])),
     ("Z-flashing", TrimTemplate.zFlashing.profile),
     ("F-channel (soffit)", cat(-90, [(2.25, 0, l), (0.75, 0, l), (0.5, 90, r), (0.375, 90, l)])),
     ("Window head / drip cap", TrimTemplate.windowHead.profile),
