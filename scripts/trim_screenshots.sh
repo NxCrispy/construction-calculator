@@ -11,7 +11,9 @@ DEV=$(xcrun simctl list devices available -j | python3 -c '
 import json,sys
 d=json.load(sys.stdin)["devices"]
 names=[(rt,x) for rt,v in d.items() if "iOS" in rt for x in v if x["name"].startswith("iPhone")]
-pick=[x for rt,x in names if "Pro" not in x["name"] and "Plus" not in x["name"] and "Max" not in x["name"]] or [x for rt,x in names]
+import re
+plain=[x for rt,x in names if re.fullmatch(r"iPhone \d+[a-z]?", x["name"])]
+pick=plain or [x for rt,x in names if not any(w in x["name"] for w in ("Pro","Plus","Max","Duo","Fold"))] or [x for rt,x in names]
 print(pick[-1]["udid"] if pick else "")')
 [ -n "$DEV" ] || { echo "No iPhone simulator"; exit 0; }
 echo "Simulator: $DEV"
@@ -34,7 +36,8 @@ shot() {
   echo "== $name"
   tlimit 60 xcrun simctl launch --terminate-running-process "$DEV" "$BID" "$@" 2>&1 | tail -3 || echo "launch failed ($?)"
   sleep 8
-  if tlimit 60 xcrun simctl io "$DEV" screenshot "$OUT/sim-$name.png" 2>&1 | tail -3; then
+  if tlimit 60 xcrun simctl io "$DEV" screenshot "$OUT/sim-$name.png" >/dev/null 2>&1 \
+     || tlimit 60 xcrun simctl io "$DEV" screenshot --display=1 "$OUT/sim-$name.png" 2>&1 | tail -3; then
     ls -l "$OUT/sim-$name.png" 2>/dev/null || echo "no file for $name"
   else
     echo "screenshot failed for $name"
