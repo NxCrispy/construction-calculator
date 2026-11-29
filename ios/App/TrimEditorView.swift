@@ -286,23 +286,27 @@ struct TrimEditor: View {
     }
 
     private var toolbar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             tool(tx("Draw"), "scribble", active: mode == .draw) { calc.endEdit(); mode = .draw; selection = nil }
             tool(tx("Select"), "hand.tap", active: mode == .select) { mode = .select }
+            Menu {
+                Button(tx("At the start")) { addHem(.start) }
+                Button(tx("At the end")) { addHem(.end) }
+            } label: { toolLabel(tx("Hem"), "arrow.uturn.left.square") }
+            .accessibilityLabel(tx("Hem"))
+            tool(tx("Face"), "paintbrush.pointed", active: mode == .face) { calc.endEdit(); mode = .face; selection = nil }
             tool(tx("Undo"), "arrow.uturn.backward", enabled: trims.canUndo(itemID)) { calc.toolEdit = nil; trims.undo(orderID, itemID); selection = nil }
             tool(tx("Redo"), "arrow.uturn.forward", enabled: trims.canRedo(itemID)) { calc.toolEdit = nil; trims.redo(orderID, itemID); selection = nil }
-            tool(tx("Delete"), "trash", enabled: selection != nil) { deleteSelection() }
+            tool(tx("Delete"), "trash", enabled: selection != nil || (mode == .face && item.profile.finishedFace != nil)) {
+                if mode == .face && selection == nil { selection = .finishLabel }
+                deleteSelection()
+            }
             // Everything else lives here, out of the way.
             Menu {
                 Section {
                     Button(tx("Add a section at the end"), systemImage: "plus") { addSection(.end) }
                     Button(tx("Add a section at the start"), systemImage: "plus") { addSection(.start) }
                     if case .segment = selection { Button(tx("Insert after selected"), systemImage: "plus.square") { addSection(nil) } }
-                }
-                Section {
-                    Button(tx("Hem at the start"), systemImage: "arrow.uturn.left") { addHem(.start) }
-                    Button(tx("Hem at the end"), systemImage: "arrow.uturn.right") { addHem(.end) }
-                    Button(tx("Choose the finished side"), systemImage: "paintbrush.pointed") { mode = .face; selection = nil }
                 }
                 Section {
                     Button(tx("Mirror"), systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right") {
@@ -339,7 +343,7 @@ struct TrimEditor: View {
     private func toolLabel(_ title: String, _ icon: String, active: Bool = false) -> some View {
         VStack(spacing: 3) {
             Image(systemName: icon).font(.system(size: 18, weight: .medium))
-            Text(title).font(.system(size: 10, weight: .medium)).lineLimit(1)
+            Text(title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, minHeight: 44)
         .foregroundStyle(active ? Color.charcoal : Color.brand)
@@ -388,7 +392,7 @@ struct TrimEditor: View {
                 Text(tx("Draw the shape with your finger in one stroke. It's straightened for you; then tap each section to type its exact length. Start at an end of the drawing to add to it."))
                     .font(.footnote).foregroundStyle(.secondary)
             case .face:
-                Text(tx("Tap the side of the drawing that is finished (painted).")).font(.footnote).foregroundStyle(.secondary)
+                Text(tx("Tap the side of the drawing that is finished (painted). Delete removes it.")).font(.footnote).foregroundStyle(.secondary)
             case .select:
                 Text(tx("Tap a section to type its length, or a corner for its angle. Drag a measurement to move it.")).font(.footnote).foregroundStyle(.secondary)
             }
@@ -665,7 +669,11 @@ struct TrimEditor: View {
             item.profile.setBend(i, TrimBend(included: 180, turn: .left), thickness: t, radius: r)
         }
         case .hem(let e): change { $0.profile.setHem(e, nil) }
-        case .finishLabel: change { $0.profile.finishLabelOffset = nil }
+        case .finishLabel: change {
+            // Removes the finished side (undo brings it back).
+            $0.profile.finishedFace = nil
+            $0.profile.finishLabelOffset = nil
+        }
         case .dimension(let i): change { if $0.profile.segments.indices.contains(i) { $0.profile.segments[i].dimensionOffset = nil } }
         default: break
         }
