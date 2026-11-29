@@ -132,7 +132,7 @@ for needle in ["TRIM", "Steel - Aluminum - Vinyl", "CONTACT :", "PHONE No. :", "
                "SUBMISSION DATE :", "CONTRACT No. :", "PROJECT MANAGER :", "QTY", "COLOR", "MATERIAL", "GAUGE", "FLAT", "OPERATOR",
                "418-555-0199", "Marc Tremblay", "Julie Roy", "Siding project", "A-1024", "Example Construction",
                "120'", "Black", "Aluminum", "0.032\"", "#1 Base flashing", "BLACK", "Charcoal · QC-8832", "40'", "66'",
-               "Bottom of all walls", "123 Main St", "Deliver Monday.", "26 ga", "1/2\"", "All bends are 90° unless marked."] {
+               "123 Main St", "Deliver Monday.", "26 ga", "1/2\"", "All bends are 90° unless marked."] {
     check(formEN.contains(needle), "form en: contains \(needle)")
 }
 for needle in ["PLIAGE", "Acier - Aluminium - Vinyle", "N° DE TÉL. :", "PRÉPARÉ PAR :", "NOM DU CONTRAT :", "DATE DE LIVRAISON :",
@@ -141,7 +141,7 @@ for needle in ["PLIAGE", "Acier - Aluminium - Vinyle", "N° DE TÉL. :", "PRÉPA
     check(formFR.contains(needle), "form fr: contains \(needle)")
 }
 check(!formEN.contains("12 × 10'"), "form en: QTY is the total length, not pieces")
-check(!formEN.contains("closed hem") && !formEN.contains("Drip kick") && !formEN.contains("overall") && !formEN.contains("Hems toward the wall"),
+check(!formEN.contains("closed hem") && !formEN.contains("Drip kick") && !formEN.contains("overall") && !formEN.contains("Hems toward the wall") && !formEN.contains("Bottom of all walls"),
       "form en: just measurements — no fold names, notes or overall sizes")
 // Nine trims a page on the form, six on the install sheet.
 var big = order
