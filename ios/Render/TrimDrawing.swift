@@ -174,7 +174,8 @@ struct TrimLayout {
         let profile = item.profile
         self.fontSize = fontSize
         // Closed folds get a hairline of separation on screen (never more than a few points) so both layers show.
-        let visualGap = Double(1.8 / max(view.scale, 0.01))
+        // On paper the fold opens a little more so you can see which way it turns.
+        let visualGap = Double((options.clean ? 3.2 : 1.8) / max(view.scale, 0.01))
         let g = TrimGeometry(profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius, visualGap: visualGap)
         geometry = g
         self.view = view
@@ -253,24 +254,6 @@ struct TrimLayout {
                         occupied.append(a.textRect)
                         angles.append(a)
                     }
-                } else if options.clean {
-                    // Paper: one level callout by the fold, e.g. 1/2" hem.
-                    // Just the measurement: the fold shape shows what kind it is.
-                    let label = text
-                    let lsize = TrimText.size(label, font)
-                    let away = CGPoint(x: e.x - centroid.x, y: e.y - centroid.y)
-                    let al = max(hypot(away.x, away.y), 0.001)
-                    let u = CGPoint(x: away.x / al, y: away.y / al)
-                    let push = abs(u.x) * lsize.width / 2 + abs(u.y) * lsize.height / 2 + fontSize * 0.9
-                    var center = CGPoint(x: tip.x + u.x * push, y: tip.y + u.y * push)
-                    for _ in 0..<4 where blocked(CGRect(x: center.x - lsize.width / 2, y: center.y - lsize.height / 2,
-                                                         width: lsize.width, height: lsize.height)) {
-                        center = CGPoint(x: center.x + u.x * fontSize, y: center.y + u.y * fontSize)
-                    }
-                    let mark = TrimDimensionMark(target: .hemDimension(end), a: tip, b: tip, extensions: [], text: label, subtext: nil,
-                                                 textCenter: center, angle: 0, textSize: lsize)
-                    occupied.append(mark.textRect)
-                    dimensions.append(mark)
                 } else {
                     // Measured along the flange from the fold edge, set out past the folded layer.
                     let along = CGPoint(x: e.x - tip.x, y: e.y - tip.y)
@@ -285,8 +268,8 @@ struct TrimLayout {
                     let start = CGPoint(x: tip.x + u.x * len, y: tip.y + u.y * len)
                     let gapPoints = path.map { ($0.x - e.x) * normal.x + ($0.y - e.y) * normal.y }.max() ?? 0
                     var mark = Self.aligned(tip, start, normal: normal, distance: gapPoints + fontSize * 1.3, text: text, size: size,
-                                            target: .hemDimension(end), fontSize: fontSize)
-                    mark.subtext = sub
+                                            target: .hemDimension(end), fontSize: fontSize, level: options.clean)
+                    mark.subtext = options.clean ? nil : sub
                     occupied.append(mark.textRect)
                     dimensions.append(mark)
                 }
