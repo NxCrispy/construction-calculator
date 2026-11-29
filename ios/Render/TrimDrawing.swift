@@ -203,6 +203,8 @@ struct TrimLayout {
         if options.dimensions {
             // Sections: aligned dimensions on the outside of the shape.
             for (i, seg) in profile.segments.enumerated() {
+                // The folded-back layer of a fin is the same length as the one before it: one measurement is enough.
+                if i > 0, let b = seg.bend, b.included < 0.5, abs(seg.length - profile.segments[i - 1].length) < 1e-6 { continue }
                 let p0 = main[i], p1 = main[i + 1]
                 let text = format.short(seg.length)
                 let size = TrimText.size(text, font)

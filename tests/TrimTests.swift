@@ -186,8 +186,8 @@ func runTrimTests() {
     bad.profile.segments[1].length = -2
     check(TrimValidation.check(bad).contains { $0.target == .segment(1) }, "trim: negative length points at its section")
     bad = ready
-    bad.profile.segments[1].bend?.included = 0
-    check(TrimValidation.status(TrimValidation.check(bad)) == .invalid, "trim: 0° angle → invalid")
+    bad.profile.segments[1].bend?.included = -5
+    check(TrimValidation.status(TrimValidation.check(bad)) == .invalid, "trim: negative angle → invalid")
     bad = ready
     bad.quantity.overlap = 130
     check(TrimValidation.status(TrimValidation.check(bad)) == .invalid, "trim: overlap longer than pieces → invalid")
