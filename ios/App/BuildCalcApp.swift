@@ -3,13 +3,20 @@ import SwiftUI
 @main
 struct BuildCalcApp: App {
     @State private var store = CalculatorStore()
+    @State private var trims = TrimStore()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             CalculatorView()
                 .environment(store)
+                .environment(trims)
                 .tint(.brand)
                 .preferredColorScheme(.dark)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Never lose trim work: save as soon as the app leaves the screen.
+            if phase != .active { trims.saveNow() }
         }
     }
 }

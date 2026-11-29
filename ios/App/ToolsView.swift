@@ -9,8 +9,11 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
     case panels = "Wall panels"
     case rake = "Rake wall"
     case concrete = "Concrete"
+    case trim = "Trim Designer"
 
     var id: String { rawValue }
+
+    var title: String { self == .trim ? tx("Trim Designer") : rawValue }
 
     var icon: String {
         switch self {
@@ -22,6 +25,7 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
         case .panels: return "square.grid.3x2"
         case .rake: return "house"
         case .concrete: return "cube"
+        case .trim: return "pencil.and.ruler"
         }
     }
 
@@ -35,6 +39,7 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
         case .panels: return "Split a wall into panels"
         case .rake: return "Stud lengths on a sloped wall"
         case .concrete: return "Slabs, footings, post holes"
+        case .trim: return tx("Sheet metal flashing: draw, dimension, order")
         }
     }
 }
@@ -48,7 +53,7 @@ struct ToolsView: View {
                 NavigationLink(value: tool) {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(tool.rawValue)
+                            Text(tool.title)
                             Text(tool.subtitle).font(.caption).foregroundStyle(.secondary)
                         }
                     } icon: {
@@ -68,6 +73,7 @@ struct ToolsView: View {
                 case .panels: WallPanelsTool()
                 case .rake: RakeWallTool()
                 case .concrete: ConcreteTool()
+                case .trim: TrimHomeView()
                 }
             }
             .toolbar {

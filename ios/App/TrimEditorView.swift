@@ -1,0 +1,984 @@
+import SwiftUI
+import UIKit
+
+// MARK: - Keys for values typed with the keypad
+
+/// Every trim value typed with the keypad has a key ("trim.seg.2", "trim.qty.r.0.g.1.len"…), applied here.
+enum TrimKeys {
+    static func seg(_ i: Int) -> String { "trim.seg.\(i)" }
+    static func bend(_ i: Int) -> String { "trim.bend.\(i)" }
+    static func hem(_ e: TrimEnd, _ field: String) -> String { "trim.hem.\(e.rawValue).\(field)" }
+
+    static func apply(_ key: String, _ q: Quantity?, to item: inout TrimItem, anchor: TrimAnchor) {
+        let p = key.split(separator: ".").map(String.init)
+        guard p.count >= 2, p[0] == "trim" else { return }
+        let v = q?.value
+        let t = item.material.thickness ?? 0, r = item.fabrication.insideRadius ?? 0
+        func int(_ k: Int) -> Int? { k < p.count ? Int(p[k]) : nil }
+        switch p[1] {
+        case "seg":
+            if let i = int(2), let v, v > 0, item.profile.segments.indices.contains(i) {
+                item.profile.setLength(i, to: v, anchor: anchor, thickness: t, radius: r)
+            }
+        case "bend":
+            if let i = int(2), let v, v > 0, v <= 180, item.profile.segments.indices.contains(i), var b = item.profile.segments[i].bend {
+                b.included = v
+                item.profile.setBend(i, b, anchor: anchor, thickness: t, radius: r)
+            }
+        case "hem":
+            guard p.count >= 4, let end = TrimEnd(rawValue: p[2]), var hem = item.profile.hem(end) else { return }
+            switch p[3] {
+            case "len": if let v, v > 0 { hem.length = v }
+            case "gap": hem.gap = max(0, v ?? 0)
+            case "angle": if let v, v > 0, v < 180 { hem.included = v }
+            default: break
+            }
+            item.profile.setHem(end, hem)
+        case "thick": item.material.thickness = v.flatMap { $0 > 0 ? $0 : nil }
+        case "radius": item.fabrication.insideRadius = v.map { max(0, $0) }
+        case "k": item.fabrication.kFactor = v
+        case "hemallow": item.fabrication.hemAllowance = v
+        case "maxwidth": item.fabrication.maxStockWidth = v
+        case "minflange": item.fabrication.minFlange = v
+        case "maxpiece": item.fabrication.maxPieceLength = v
+        case "qty":
+            guard p.count >= 3 else { return }
+            switch p[2] {
+            case "linear": item.quantity.linearTotal = v
+            case "overlap": item.quantity.overlap = max(0, v ?? 0)
+            case "waste": item.quantity.wastePercent = max(0, v ?? 0)
+            case "stock": item.quantity.stockLength = v
+            case "r":
+                guard let run = int(3), item.quantity.runs.indices.contains(run), p.count >= 5 else { return }
+                if p[4] == "req" {
+                    item.quantity.runs[run].required = v
+                } else if p[4] == "g", let g = int(5), item.quantity.runs[run].groups.indices.contains(g), p.count >= 7 {
+                    if p[6] == "len", let v, v > 0 { item.quantity.runs[run].groups[g].length = v }
+                    if p[6] == "count" { item.quantity.runs[run].groups[g].count = max(0, Int((v ?? 0).rounded())) }
+                }
+            default: break
+            }
+        default: break
+        }
+    }
+}
+
+// MARK: - One trim: drawing, material, quantity
+
+struct TrimItemScreen: View {
+    @Environment(TrimStore.self) private var trims
+    @Environment(CalculatorStore.self) private var calc
+    let orderID: UUID
+    let itemID: UUID
+    @State private var tab = 0
+    @State private var anchor: TrimAnchor = .start
+    @State private var askName = false
+    @State private var name = ""
+
+    var body: some View {
+        Group {
+            if let item = trims.item(orderID, itemID), let index = trims.order(orderID)?.items.firstIndex(where: { $0.id == itemID }) {
+                VStack(spacing: 0) {
+                    Picker("", selection: $tab) {
+                        Text(tx("Drawing")).tag(0)
+                        Text(tx("Material")).tag(1)
+                        Text(tx("Quantity")).tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    switch tab {
+                    case 0: TrimEditor(orderID: orderID, itemID: itemID, anchor: $anchor)
+                    case 1: TrimMaterialForm(orderID: orderID, itemID: itemID)
+                    default: TrimQuantityForm(orderID: orderID, itemID: itemID)
+                    }
+                }
+                .navigationTitle(tx("Trim #{0}", "\(index + 1)") + (item.description.isEmpty ? "" : " — " + item.description))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button(tx("Save as template"), systemImage: "square.and.arrow.down") {
+                                name = item.description.isEmpty ? (item.template.map { TrimNames.template($0, .device) } ?? "") : item.description
+                                askName = true
+                            }
+                            Button(tx("Duplicate trim"), systemImage: "plus.square.on.square") { trims.duplicateItem(orderID, itemID) }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                        .accessibilityLabel(tx("More"))
+                    }
+                }
+                .alert(tx("Save as template"), isPresented: $askName) {
+                    TextField(tx("Name"), text: $name)
+                    Button(tx("Save")) { trims.saveProfile(item, name: name.isEmpty ? tx("My trim") : name) }
+                    Button(tx("Cancel"), role: .cancel) {}
+                }
+                .onDisappear {
+                    calc.toolEdit = nil
+                    if let latest = trims.item(orderID, itemID) { trims.noteRecent(latest) }
+                }
+            } else {
+                ContentUnavailableView(tx("This trim was deleted"), systemImage: "trash")
+            }
+        }
+        .background(Color.charcoal)
+        .trimKeypad(calc)
+        .onChange(of: calc.toolValues) { _, values in
+            guard let key = calc.toolEdit?.key, key.hasPrefix("trim.") else { return }
+            trims.updateItem(orderID, itemID, undoable: false) { TrimKeys.apply(key, values[key], to: &$0, anchor: anchor) }
+        }
+    }
+}
+
+// MARK: - The drawing editor
+
+enum TrimEditorMode { case draw, select, face }
+
+private enum TrimDrag {
+    case none, pan(CGPoint), dimension(Int), finish(Vec2), draw(fromStart: Bool)
+}
+
+struct TrimEditor: View {
+    @Environment(TrimStore.self) private var trims
+    @Environment(CalculatorStore.self) private var calc
+    let orderID: UUID
+    let itemID: UUID
+    @Binding var anchor: TrimAnchor
+
+    @State private var view = TrimViewTransform()
+    @State private var canvas = CGSize.zero
+    @State private var fitted = false
+    @State private var mode: TrimEditorMode = .select
+    @State private var selection: TrimHit?
+    @State private var drag: TrimDrag = .none
+    @State private var rubber: (CGPoint, CGPoint)?
+    @State private var startPlaced = false
+    @State private var showSettings = false
+    @State private var showIssues = false
+
+    private var item: TrimItem { trims.item(orderID, itemID) ?? TrimItem() }
+    private var settings: TrimSettings { trims.library.settings }
+    private var format: TrimFormat { calc.trimFormat(settings) }
+    private var thickness: Double { item.material.thickness ?? 0 }
+    private var radius: Double { item.fabrication.insideRadius ?? 0 }
+
+    var body: some View {
+        let current = item
+        let issues = TrimValidation.check(current)
+        VStack(spacing: 0) {
+            statusBar(issues)
+            canvasView(current, issues: issues)
+                .layoutPriority(1)
+            toolbar
+            Divider()
+            ScrollView {
+                inspector(current)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+            }
+            .frame(maxHeight: calc.toolEdit == nil ? 210 : 120)
+            .background(Color.charcoal)
+        }
+        .sheet(isPresented: $showSettings) { TrimSettingsSheet(orderID: orderID, itemID: itemID) }
+        .sheet(isPresented: $showIssues) {
+            TrimIssuesSheet(issues: issues) { target in
+                select(target)
+                showIssues = false
+            }
+            .presentationDetents([.medium])
+        }
+    }
+
+    // MARK: Pieces
+
+    private func statusBar(_ issues: [TrimIssue]) -> some View {
+        HStack {
+            Button { showIssues = true } label: { TrimStatusBadge(status: TrimValidation.status(issues)) }
+                .buttonStyle(.plain)
+                .accessibilityHint(tx("Shows what needs attention"))
+            Spacer()
+            Text(modeTitle).font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
+    }
+
+    private var modeTitle: String {
+        switch mode {
+        case .draw: return tx("Drawing")
+        case .select: return tx("Select")
+        case .face: return tx("Tap the finished side")
+        }
+    }
+
+    private func options(_ issues: [TrimIssue]) -> TrimDrawOptions {
+        var o = TrimDrawOptions()
+        o.selection = selection
+        o.issues = issues
+        return o
+    }
+
+    private func layout(_ item: TrimItem, _ issues: [TrimIssue]) -> TrimLayout {
+        TrimLayout(item, view: view, format: format, language: .device, fontSize: 12, options: options(issues))
+    }
+
+    private func canvasView(_ current: TrimItem, issues: [TrimIssue]) -> some View {
+        GeometryReader { geo in
+            ZStack {
+                Canvas { context, size in
+                    let rect = CGRect(origin: .zero, size: size)
+                    let l = layout(current, issues)
+                    context.withCGContext { cg in
+                        TrimRenderer.drawGrid(view, rect: rect, style: .screen, in: cg)
+                        TrimRenderer.draw(l, style: .screen, options: options(issues), in: cg)
+                        if current.profile.segments.isEmpty && startPlaced {
+                            let p = view.point(current.profile.start)
+                            cg.setFillColor(TrimStyle.screen.line)
+                            cg.fillEllipse(in: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8))
+                        }
+                        if let line = rubber {
+                            let (a, b) = line
+                            cg.setStrokeColor(TrimStyle.screen.selection)
+                            cg.setLineWidth(2)
+                            cg.setLineDash(phase: 0, lengths: [6, 4])
+                            cg.move(to: a); cg.addLine(to: b); cg.strokePath()
+                            cg.setLineDash(phase: 0, lengths: [])
+                            let len = view.world(b) - view.world(a)
+                            TrimText.draw("≈ " + format.short(len.length), center: CGPoint(x: b.x, y: b.y - 22),
+                                          font: TrimText.font(13, bold: true), color: TrimStyle.screen.selection, in: cg)
+                        }
+                    }
+                }
+                .background(Color.drawing)
+                TrimGestureLayer(
+                    onTap: { tap($0) },
+                    onDrag: { state, location, translation in dragged(state, location, translation) },
+                    onPinch: { scale, focal in zoom(scale, at: focal) },
+                    onPan: { delta in view.offset.x += delta.x; view.offset.y += delta.y }
+                )
+            }
+            .onAppear { canvas = geo.size; fitIfNeeded() }
+            .onChange(of: geo.size) { _, size in canvas = size; fitIfNeeded() }
+        }
+        .clipped()
+        .accessibilityElement()
+        .accessibilityLabel(tx("Trim drawing, {0} sections", "\(current.profile.segments.count)"))
+    }
+
+    private var toolbar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                tool(tx("Draw"), "pencil.tip", active: mode == .draw) { mode = .draw; selection = nil }
+                tool(tx("Select"), "cursorarrow", active: mode == .select) { mode = .select }
+                Menu {
+                    Button(tx("Add at end")) { addSection(.end) }
+                    Button(tx("Add at start")) { addSection(.start) }
+                    if case .segment = selection { Button(tx("Insert after selected")) { addSection(nil) } }
+                } label: { toolLabel(tx("Add"), "plus.square") }
+                tool(tx("Length"), "ruler") { editLength() }
+                tool(tx("Angle"), "angle") { editAngle() }
+                Menu {
+                    Button(tx("At the start")) { addHem(.start) }
+                    Button(tx("At the end")) { addHem(.end) }
+                } label: { toolLabel(tx("Hem"), "arrow.uturn.left.square") }
+                tool(tx("Face"), "paintbrush.pointed", active: mode == .face) { mode = .face; selection = nil }
+                tool(tx("Mirror"), "arrow.left.and.right.righttriangle.left.righttriangle.right") {
+                    change { $0.profile.mirror(thickness: thickness, radius: radius) }
+                    fit()
+                }
+                Menu {
+                    Button(tx("90° clockwise")) { rotate(-90) }
+                    Button(tx("90° counter-clockwise")) { rotate(90) }
+                    Button(tx("180°")) { rotate(180) }
+                    Button(tx("45° clockwise")) { rotate(-45) }
+                    Button(tx("45° counter-clockwise")) { rotate(45) }
+                    Button(tx("15° clockwise")) { rotate(-15) }
+                    Button(tx("15° counter-clockwise")) { rotate(15) }
+                } label: { toolLabel(tx("Rotate"), "rotate.right") }
+                tool(tx("Reverse"), "arrow.left.arrow.right") { change { $0.profile.reverse(thickness: thickness, radius: radius) }; selection = nil }
+                tool(tx("Undo"), "arrow.uturn.backward", enabled: trims.canUndo(itemID)) { calc.toolEdit = nil; trims.undo(orderID, itemID); selection = nil }
+                tool(tx("Redo"), "arrow.uturn.forward", enabled: trims.canRedo(itemID)) { calc.toolEdit = nil; trims.redo(orderID, itemID); selection = nil }
+                tool(tx("Delete"), "trash", enabled: selection != nil) { deleteSelection() }
+                tool(tx("Fit"), "arrow.up.left.and.arrow.down.right") { fit() }
+                tool(tx("Settings"), "slider.horizontal.3") { showSettings = true }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+        }
+        .background(Color.charcoal)
+    }
+
+    private func toolLabel(_ title: String, _ icon: String, active: Bool = false) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: icon).font(.system(size: 18, weight: .medium))
+            Text(title).font(.system(size: 10, weight: .medium)).lineLimit(1)
+        }
+        .frame(minWidth: 50, minHeight: 44)
+        .foregroundStyle(active ? Color.charcoal : Color.brand)
+        .background(active ? Color.brand : Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
+    }
+
+    private func tool(_ title: String, _ icon: String, active: Bool = false, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+        Button(action: action) { toolLabel(title, icon, active: active) }
+            .buttonStyle(.plain)
+            .disabled(!enabled)
+            .opacity(enabled ? 1 : 0.35)
+            .accessibilityLabel(title)
+    }
+
+    // MARK: Inspector
+
+    @ViewBuilder
+    private func inspector(_ current: TrimItem) -> some View {
+        let p = current.profile
+        switch selection {
+        case .segment(let i) where p.segments.indices.contains(i):
+            segmentInspector(current, i)
+        case .bend(let i) where p.segments.indices.contains(i) && p.segments[i].bend != nil:
+            bendInspector(current, i)
+        case .hem(let end) where p.hem(end) != nil:
+            hemInspector(current, end)
+        case .finishLabel:
+            VStack(alignment: .leading, spacing: 8) {
+                Text(tx("Finish label")).font(.headline)
+                Text(tx("Drag the label to move it. The finish itself doesn't move.")).font(.footnote).foregroundStyle(.secondary)
+                Button(tx("Put it back")) { change { $0.profile.finishLabelOffset = nil } }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        default:
+            summary(current)
+        }
+    }
+
+    private func summary(_ current: TrimItem) -> some View {
+        let p = current.profile
+        let g = TrimGeometry(p, thickness: current.material.thickness)
+        let o = g.overall
+        return VStack(alignment: .leading, spacing: 8) {
+            switch mode {
+            case .draw:
+                Text(p.segments.isEmpty && !startPlaced ? tx("Tap where the profile starts.") : tx("Tap or drag to add a section, then type its exact length. Drag from the first point to add at the start."))
+                    .font(.footnote).foregroundStyle(.secondary)
+            case .face:
+                Text(tx("Tap the side of the drawing that is finished (painted).")).font(.footnote).foregroundStyle(.secondary)
+            case .select:
+                Text(tx("Tap a section, bend, fold or dimension to change it. Drag a dimension to move it.")).font(.footnote).foregroundStyle(.secondary)
+            }
+            if !p.segments.isEmpty {
+                HStack {
+                    Text(tx("{0} sections", "\(p.segments.count)"))
+                    Spacer()
+                    Text(format.short(o.max.x - o.min.x) + " × " + format.short(o.max.y - o.min.y)).foregroundStyle(.brand)
+                }
+                .font(.subheadline)
+            }
+            HStack {
+                Text(tx("Finished side")).font(.subheadline)
+                Spacer()
+                if p.finishedFace != nil {
+                    Text(TrimNames.finishLabel(current.material, .device)).font(.subheadline.weight(.semibold)).foregroundStyle(.brand)
+                    Button(tx("Switch")) { change { $0.profile.switchFace() } }.buttonStyle(.bordered)
+                } else {
+                    Button(tx("Choose")) { mode = .face }.buttonStyle(.bordered)
+                }
+            }
+            Text(TrimNames.reference(p.reference, .device)).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func row(_ title: String, _ value: String, key: String, kind: ValueInput.Kind = .length, current: Double?) -> some View {
+        let editing = calc.toolEdit?.key == key
+        return Button {
+            begin(key, title: title, kind: kind, current: current)
+        } label: {
+            HStack {
+                Text(title).foregroundStyle(.primary)
+                Spacer()
+                if editing {
+                    MeasureLine(text: calc.toolEditText.isEmpty ? " " : calc.toolEditText, size: 17)
+                    Rectangle().fill(Color.brand).frame(width: 2, height: 18)
+                } else {
+                    Text(value).foregroundStyle(.brand)
+                }
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .background(editing ? Color.brand.opacity(0.15) : Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var anchorPicker: some View {
+        Picker(tx("When it changes"), selection: $anchor) {
+            Text(tx("Keep start fixed")).tag(TrimAnchor.start)
+            Text(tx("Keep end fixed")).tag(TrimAnchor.end)
+        }
+        .pickerStyle(.segmented)
+    }
+
+    private func segmentInspector(_ current: TrimItem, _ i: Int) -> some View {
+        let g = TrimGeometry(current.profile, thickness: current.material.thickness, radius: current.fabrication.insideRadius)
+        let seg = current.profile.segments[i]
+        let proj = g.projection(of: i)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(tx("Section {0}", "\(i + 1)")).font(.headline)
+                Spacer()
+                Text(TrimNames.reference(current.profile.reference, .device)).font(.caption).foregroundStyle(.secondary)
+            }
+            row(tx("Length"), format.short(seg.length), key: TrimKeys.seg(i), current: seg.length)
+            HStack {
+                Text(tx("Horizontal {0}", format.short(proj.horizontal)))
+                Spacer()
+                Text(tx("Vertical {0}", format.short(proj.vertical)))
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            if current.material.thickness != nil && current.profile.segments.count > 1 {
+                Text([MeasurementReference.outside, .inside, .centerline]
+                    .map { TrimNames.reference($0, .device) + " " + format.short(g.length(of: i, as: $0)) }.joined(separator: " · "))
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            anchorPicker
+            HStack {
+                Button(tx("Split")) { change { $0.profile.split(i) }; selection = .segment(i) }
+                Button(tx("Insert after")) { addSection(nil) }
+                Spacer()
+                Button(tx("Delete"), role: .destructive) { deleteSelection() }
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    private func bendInspector(_ current: TrimItem, _ i: Int) -> some View {
+        let bend = current.profile.segments[i].bend!
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(tx("Bend between sections {0} and {1}", "\(i)", "\(i + 1)")).font(.headline)
+            row(tx("Included angle"), format.angle(bend.included), key: TrimKeys.bend(i), kind: .number, current: bend.included)
+            Text(tx("Bend from flat: {0}", format.angle(bend.fromFlat))).font(.caption).foregroundStyle(.secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach([30.0, 45, 60, 88, 90, 92, 120, 135, 150], id: \.self) { a in
+                        Button(format.angle(a)) { setBend(i) { $0.included = a } }
+                            .buttonStyle(.bordered)
+                            .tint(abs(bend.included - a) < 1e-9 ? .brand : .gray)
+                    }
+                }
+            }
+            Picker(tx("Direction"), selection: Binding(get: { bend.turn }, set: { t in setBend(i) { $0.turn = t } })) {
+                Text(tx("Counter-clockwise")).tag(TrimTurn.left)
+                Text(tx("Clockwise")).tag(TrimTurn.right)
+            }
+            .pickerStyle(.segmented)
+            anchorPicker
+        }
+    }
+
+    private func hemInspector(_ current: TrimItem, _ end: TrimEnd) -> some View {
+        let hem = current.profile.hem(end)!
+        let face = current.profile.finishedFace
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(tx("Folded edge — {0}", TrimNames.end(end, .device).lowercased())).font(.headline)
+                Spacer()
+                Menu {
+                    ForEach(HemType.allCases) { type in
+                        Button(TrimNames.hem(type, .device)) {
+                            setHem(end) { h in
+                                h.type = type
+                                if type.usesAngle { h.included = type.defaultIncluded }
+                                if type.usesGap && h.gap <= 0 { h.gap = format.metric ? 3 / 25.4 : 0.125 }
+                            }
+                        }
+                    }
+                } label: {
+                    Label(TrimNames.hem(hem.type, .device), systemImage: "chevron.up.chevron.down").font(.subheadline)
+                }
+            }
+            row(tx("Folded length"), format.short(hem.length), key: TrimKeys.hem(end, "len"), current: hem.length)
+            if hem.type.usesGap {
+                row(tx("Opening"), format.short(hem.gap), key: TrimKeys.hem(end, "gap"), current: hem.gap)
+            }
+            if hem.type.usesAngle {
+                row(tx("Included angle"), format.angle(hem.included), key: TrimKeys.hem(end, "angle"), kind: .number, current: hem.included)
+            }
+            Picker(tx("Folds toward"), selection: Binding(get: { hem.toward }, set: { f in setHem(end) { $0.toward = f } })) {
+                if let face {
+                    Text(tx("Finished side")).tag(face)
+                    Text(tx("Back side")).tag(face.other)
+                } else {
+                    Text(tx("Face A")).tag(TrimFace.a)
+                    Text(tx("Face B")).tag(TrimFace.b)
+                }
+            }
+            .pickerStyle(.segmented)
+            Button(tx("Remove folded edge"), role: .destructive) { change { $0.profile.setHem(end, nil) }; selection = nil }
+                .buttonStyle(.bordered)
+        }
+    }
+
+    // MARK: Actions
+
+    private func change(_ edit: (inout TrimItem) -> Void) {
+        trims.updateItem(orderID, itemID, edit)
+    }
+
+    private func begin(_ key: String, title: String, kind: ValueInput.Kind = .length, current: Double?) {
+        calc.toolValues[key] = current.map { Quantity(value: $0, dimension: kind == .length ? 1 : 0) }
+        trims.checkpoint(orderID, itemID)
+        calc.beginEdit(key, title: title, kind: kind)
+    }
+
+    private func setBend(_ i: Int, _ edit: (inout TrimBend) -> Void) {
+        let t = thickness, r = radius, a = anchor
+        change { item in
+            guard var b = item.profile.segments[i].bend else { return }
+            edit(&b)
+            item.profile.setBend(i, b, anchor: a, thickness: t, radius: r)
+        }
+    }
+
+    private func setHem(_ end: TrimEnd, _ edit: (inout TrimHem) -> Void) {
+        change { item in
+            guard var h = item.profile.hem(end) else { return }
+            edit(&h)
+            item.profile.setHem(end, h)
+        }
+    }
+
+    private func select(_ target: TrimIssueTarget) {
+        switch target {
+        case .segment(let i): selection = .segment(i)
+        case .bend(let i): selection = .bend(i)
+        case .hem(let e): selection = .hem(e)
+        default: selection = nil
+        }
+    }
+
+    private var defaultLength: Double { format.metric ? 25 / 25.4 : 1 }
+
+    /// Adds a section: at the end, at the start, or after the selected one (nil). Then asks for its length.
+    private func addSection(_ end: TrimEnd?) {
+        let bend = TrimBend(included: 90, turn: item.profile.segments.last?.bend?.turn ?? .left)
+        let t = thickness, r = radius, length = defaultLength
+        var index = 0
+        change { item in
+            if let end {
+                if end == .end || item.profile.segments.isEmpty {
+                    item.profile.append(length: length, bend: bend)
+                    index = item.profile.segments.count - 1
+                } else {
+                    item.profile.prepend(length: length, bend: bend, thickness: t, radius: r)
+                    index = 0
+                }
+            } else if case .segment(let i) = selection {
+                item.profile.insert(after: i, length: length, bend: bend)
+                index = i + 1
+            }
+        }
+        selection = .segment(index)
+        begin(TrimKeys.seg(index), title: tx("Section {0}", "\(index + 1)"), current: length)
+        fitIfOffscreen()
+    }
+
+    private func addHem(_ end: TrimEnd) {
+        guard !item.profile.segments.isEmpty else { return }
+        let back = item.profile.finishedFace?.other ?? .b
+        change { item in
+            if item.profile.hem(end) == nil {
+                item.profile.setHem(end, TrimHem(type: .closed, length: format.metric ? 12 / 25.4 : 0.5, toward: back))
+            }
+        }
+        selection = .hem(end)
+        mode = .select
+    }
+
+    private func editLength() {
+        switch selection {
+        case .segment(let i) where item.profile.segments.indices.contains(i):
+            begin(TrimKeys.seg(i), title: tx("Section {0}", "\(i + 1)"), current: item.profile.segments[i].length)
+        case .hem(let e):
+            if let h = item.profile.hem(e) { begin(TrimKeys.hem(e, "len"), title: tx("Folded length"), current: h.length) }
+        default:
+            if !item.profile.segments.isEmpty {
+                let i = item.profile.segments.count - 1
+                selection = .segment(i)
+                begin(TrimKeys.seg(i), title: tx("Section {0}", "\(i + 1)"), current: item.profile.segments[i].length)
+            }
+        }
+        mode = .select
+    }
+
+    private func editAngle() {
+        var i: Int?
+        switch selection {
+        case .bend(let b): i = b
+        case .segment(let s) where s > 0: i = s
+        case .segment(let s) where s == 0 && item.profile.segments.count > 1: i = 1
+        default: i = item.profile.segments.count > 1 ? item.profile.segments.count - 1 : nil
+        }
+        guard let i, let bend = item.profile.segments[i].bend else { return }
+        selection = .bend(i)
+        mode = .select
+        begin(TrimKeys.bend(i), title: tx("Included angle"), kind: .number, current: bend.included)
+    }
+
+    private func rotate(_ degrees: Double) {
+        change { $0.profile.rotate(by: degrees, thickness: thickness, radius: radius) }
+        fit()
+    }
+
+    private func deleteSelection() {
+        let t = thickness, r = radius
+        calc.toolEdit = nil
+        switch selection {
+        case .segment(let i): change { $0.profile.delete(i, thickness: t, radius: r) }
+        case .bend(let i): change { item in
+            item.profile.setBend(i, TrimBend(included: 180, turn: .left), thickness: t, radius: r)
+        }
+        case .hem(let e): change { $0.profile.setHem(e, nil) }
+        case .finishLabel: change { $0.profile.finishLabelOffset = nil }
+        case .dimension(let i): change { if $0.profile.segments.indices.contains(i) { $0.profile.segments[i].dimensionOffset = nil } }
+        default: break
+        }
+        selection = nil
+    }
+
+    // MARK: Gestures
+
+    private func fitIfNeeded() {
+        guard !fitted, canvas.width > 10 else { return }
+        fit()
+        fitted = true
+    }
+
+    private func fit() {
+        guard canvas.width > 10 else { return }
+        let rect = CGRect(origin: .zero, size: canvas)
+        let g = TrimGeometry(item.profile, thickness: item.material.thickness)
+        if item.profile.segments.isEmpty {
+            view = TrimViewTransform(scale: 36, offset: CGPoint(x: rect.midX - CGFloat(item.profile.start.x) * 36,
+                                                                 y: rect.midY + CGFloat(item.profile.start.y) * 36))
+        } else {
+            view = TrimViewTransform.fit(g.bounds, in: rect, padding: 64)
+        }
+    }
+
+    private func fitIfOffscreen() {
+        let rect = CGRect(origin: .zero, size: canvas).insetBy(dx: 20, dy: 20)
+        let g = TrimGeometry(item.profile, thickness: item.material.thickness)
+        if g.allPoints.map(view.point).contains(where: { !rect.contains($0) }) { fit() }
+    }
+
+    private func zoom(_ scale: CGFloat, at focal: CGPoint) {
+        let w = view.world(focal)
+        let s = min(max(view.scale * scale, 2), 6000)
+        view = TrimViewTransform(scale: s, offset: CGPoint(x: focal.x - CGFloat(w.x) * s, y: focal.y + CGFloat(w.y) * s))
+    }
+
+    private func currentLayout() -> TrimLayout { layout(item, TrimValidation.check(item)) }
+
+    private func tap(_ p: CGPoint) {
+        switch mode {
+        case .draw:
+            if item.profile.segments.isEmpty && !startPlaced {
+                let w = snapPoint(view.world(p))
+                trims.updateItem(orderID, itemID) { $0.profile.start = w }
+                startPlaced = true
+            } else {
+                addDrawn(to: p, fromStart: false)
+            }
+        case .face:
+            chooseFace(at: p)
+        case .select:
+            let hit = currentLayout().hitTest(p)
+            switch hit {
+            case .dimension(let i)?:
+                selection = .segment(i)
+                begin(TrimKeys.seg(i), title: tx("Section {0}", "\(i + 1)"), current: item.profile.segments[i].length)
+            case .hemDimension(let e)?:
+                selection = .hem(e)
+                if let h = item.profile.hem(e) { begin(TrimKeys.hem(e, "len"), title: tx("Folded length"), current: h.length) }
+            case let other?:
+                selection = other
+                if case .bend = other {} else { calc.endEdit() }
+            case nil:
+                selection = nil
+                calc.endEdit()
+            }
+        }
+    }
+
+    private func dragged(_ state: UIGestureRecognizer.State, _ p: CGPoint, _ t: CGPoint) {
+        switch state {
+        case .began:
+            let start = CGPoint(x: p.x - t.x, y: p.y - t.y)
+            switch mode {
+            case .draw:
+                let g = TrimGeometry(item.profile, thickness: item.material.thickness)
+                let first = view.point(g.points[0])
+                let fromStart = !item.profile.segments.isEmpty && hypot(first.x - start.x, first.y - start.y) < 28
+                drag = .draw(fromStart: fromStart)
+                if item.profile.segments.isEmpty && !startPlaced {
+                    let w = snapPoint(view.world(start))
+                    trims.updateItem(orderID, itemID) { $0.profile.start = w }
+                    startPlaced = true
+                }
+            case .select:
+                switch currentLayout().hitTest(start) {
+                case .dimension(let i)?:
+                    trims.checkpoint(orderID, itemID)
+                    drag = .dimension(i)
+                    selection = .segment(i)
+                case .finishLabel?:
+                    trims.checkpoint(orderID, itemID)
+                    drag = .finish(item.profile.finishLabelOffset ?? .zero)
+                    selection = .finishLabel
+                default:
+                    drag = .pan(view.offset)
+                }
+            case .face:
+                drag = .pan(view.offset)
+            }
+            dragged(.changed, p, t)
+        case .changed:
+            switch drag {
+            case .pan(let origin):
+                view.offset = CGPoint(x: origin.x + t.x, y: origin.y + t.y)
+            case .dimension(let i):
+                let l = currentLayout()
+                guard i + 1 < l.main.count else { return }
+                let a = l.main[i], b = l.main[i + 1]
+                let n = TrimLayout.worldLeft(a, b)
+                let d = (p.x - a.x) * n.x + (p.y - a.y) * n.y
+                let offset = Double(d >= 0 ? max(d, 8) : min(d, -8))
+                trims.updateItem(orderID, itemID, undoable: false) { $0.profile.segments[i].dimensionOffset = offset }
+            case .finish(let origin):
+                trims.updateItem(orderID, itemID, undoable: false) {
+                    $0.profile.finishLabelOffset = Vec2(x: origin.x + Double(t.x), y: origin.y + Double(t.y))
+                }
+            case .draw(let fromStart):
+                let g = TrimGeometry(item.profile, thickness: item.material.thickness)
+                let from = view.point(fromStart ? g.points[0] : g.points[g.points.count - 1])
+                rubber = (from, p)
+            case .none:
+                break
+            }
+        case .ended:
+            if case .draw(let fromStart) = drag {
+                rubber = nil
+                addDrawn(to: p, fromStart: fromStart)
+            }
+            drag = .none
+        default:
+            rubber = nil
+            drag = .none
+        }
+    }
+
+    private func snapPoint(_ w: Vec2) -> Vec2 {
+        guard settings.gridSnap else { return w }
+        let step = format.metric ? 10 / 25.4 : 0.5
+        return Vec2(x: (w.x / step).rounded() * step, y: (w.y / step).rounded() * step)
+    }
+
+    /// Adds a drawn section toward `p`. The finger only gives a rough direction and length:
+    /// the keypad opens right away for the exact length.
+    private func addDrawn(to p: CGPoint, fromStart: Bool) {
+        let current = item
+        let g = TrimGeometry(current.profile, thickness: current.material.thickness, radius: current.fabrication.insideRadius)
+        let origin = fromStart ? g.points[0] : g.points[g.points.count - 1]
+        let target = snapPoint(view.world(p))
+        let v = target - origin
+        guard v.length * Double(view.scale) > 12 else { return }
+        var angle = v.degrees
+        if settings.angleSnap {
+            angle = (angle / settings.angleStep).rounded() * settings.angleStep
+        } else {
+            for axis in [-180.0, -90, 0, 90, 180] where abs(angle - axis) < 4 { angle = axis }
+        }
+        let step = format.metric ? 1 / 25.4 : 1.0 / 16
+        let length = max(step, (v.length / step).rounded() * step)
+        let t = thickness, r = radius
+        func bend(from a: Double, to b: Double) -> TrimBend {
+            var turn = b - a
+            while turn > 180 { turn -= 360 }
+            while turn <= -180 { turn += 360 }
+            turn = max(-179, min(179, turn))
+            return abs(turn) < 0.01 ? TrimBend(included: 180, turn: .left)
+                                    : TrimBend(included: 180 - abs(turn), turn: turn > 0 ? .left : .right)
+        }
+        var index = 0
+        change { item in
+            if item.profile.segments.isEmpty {
+                item.profile.heading = angle
+                item.profile.append(length: length, bend: TrimBend(included: 180, turn: .left))
+                index = 0
+            } else if fromStart {
+                // Walking toward the old start, the new section points the other way.
+                item.profile.prepend(length: length, bend: bend(from: angle + 180, to: g.directions[0]), thickness: t, radius: r)
+                index = 0
+            } else {
+                item.profile.append(length: length, bend: bend(from: g.directions[g.directions.count - 1], to: angle))
+                index = item.profile.segments.count - 1
+            }
+        }
+        selection = .segment(index)
+        begin(TrimKeys.seg(index), title: tx("Section {0}", "\(index + 1)"), current: length)
+    }
+
+    private func chooseFace(at p: CGPoint) {
+        let l = currentLayout()
+        var best: (Int, CGFloat)?
+        for (i, (a, b)) in TrimLayout.pairs(l.main).enumerated() {
+            let d = TrimLayout.distance(p, a, b)
+            if d < 60, d < (best?.1 ?? .infinity) { best = (i, d) }
+        }
+        guard let i = best?.0 else { return }
+        let a = l.main[i], b = l.main[i + 1]
+        let n = TrimLayout.worldLeft(a, b)
+        let side = (p.x - a.x) * n.x + (p.y - a.y) * n.y
+        change { $0.profile.finishedFace = side >= 0 ? .a : .b }
+        mode = .select
+    }
+}
+
+// MARK: - Touch handling (pinch, two-finger pan, taps, drags)
+
+struct TrimGestureLayer: UIViewRepresentable {
+    var onTap: (CGPoint) -> Void
+    var onDrag: (UIGestureRecognizer.State, CGPoint, CGPoint) -> Void
+    var onPinch: (CGFloat, CGPoint) -> Void
+    var onPan: (CGPoint) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView()
+        v.backgroundColor = .clear
+        let c = context.coordinator
+        let tap = UITapGestureRecognizer(target: c, action: #selector(Coordinator.tap(_:)))
+        let drag = UIPanGestureRecognizer(target: c, action: #selector(Coordinator.drag(_:)))
+        drag.maximumNumberOfTouches = 1
+        let pinch = UIPinchGestureRecognizer(target: c, action: #selector(Coordinator.pinch(_:)))
+        let pan = UIPanGestureRecognizer(target: c, action: #selector(Coordinator.pan(_:)))
+        pan.minimumNumberOfTouches = 2
+        for g in [tap, drag, pinch, pan] as [UIGestureRecognizer] {
+            g.delegate = c
+            v.addGestureRecognizer(g)
+        }
+        return v
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) { context.coordinator.parent = self }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var parent: TrimGestureLayer
+        init(_ parent: TrimGestureLayer) { self.parent = parent }
+
+        @objc func tap(_ g: UITapGestureRecognizer) { parent.onTap(g.location(in: g.view)) }
+        @objc func drag(_ g: UIPanGestureRecognizer) { parent.onDrag(g.state, g.location(in: g.view), g.translation(in: g.view)) }
+        @objc func pinch(_ g: UIPinchGestureRecognizer) {
+            guard g.state == .changed || g.state == .began else { return }
+            parent.onPinch(g.scale, g.location(in: g.view))
+            g.scale = 1
+        }
+        @objc func pan(_ g: UIPanGestureRecognizer) {
+            let t = g.translation(in: g.view)
+            parent.onPan(t)
+            g.setTranslation(.zero, in: g.view)
+        }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            // Pinch and two-finger pan together; taps and one-finger drags on their own.
+            func twoFinger(_ r: UIGestureRecognizer) -> Bool {
+                r is UIPinchGestureRecognizer || ((r as? UIPanGestureRecognizer)?.minimumNumberOfTouches ?? 1) >= 2
+            }
+            return twoFinger(g) && twoFinger(other)
+        }
+    }
+}
+
+// MARK: - Sheets
+
+struct TrimIssuesSheet: View {
+    let issues: [TrimIssue]
+    var onSelect: (TrimIssueTarget) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if issues.isEmpty {
+                    Label(tx("Ready for quotation"), systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+                }
+                ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
+                    Button { onSelect(issue.target) } label: {
+                        Label(issue.text(.device), systemImage: issue.severity == .error ? "xmark.octagon.fill" : "exclamationmark.circle.fill")
+                            .foregroundStyle(issue.severity == .error ? Color.red : Color.brand)
+                    }
+                }
+                Section {
+                } footer: {
+                    Text(tx("A complete drawing isn't a fabrication approval. Confirm with your shop."))
+                }
+            }
+            .navigationTitle(TrimNames.status(TrimValidation.status(issues), .device))
+            .navigationBarTitleDisplayMode(.inline)
+            .charcoalBackground()
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+struct TrimSettingsSheet: View {
+    @Environment(TrimStore.self) private var trims
+    @Environment(\.dismiss) private var dismiss
+    let orderID: UUID
+    let itemID: UUID
+
+    var body: some View {
+        @Bindable var store = trims
+        let item = trims.item(orderID, itemID) ?? TrimItem()
+        NavigationStack {
+            Form {
+                Section(tx("Drawing")) {
+                    Toggle(tx("Snap to grid"), isOn: $store.library.settings.gridSnap)
+                    Toggle(tx("Snap angles"), isOn: $store.library.settings.angleSnap)
+                    if trims.library.settings.angleSnap {
+                        Picker(tx("Angle step"), selection: $store.library.settings.angleStep) {
+                            ForEach([5.0, 15, 30, 45], id: \.self) { Text("\(Int($0))°").tag($0) }
+                        }
+                    }
+                    Toggle(tx("Show angles"), isOn: binding(item.profile.showAngles) { $0.profile.showAngles = $1 })
+                    Toggle(tx("Show overall width and height"), isOn: binding(item.profile.showOverall) { $0.profile.showOverall = $1 })
+                }
+                Section {
+                    Picker(tx("Lengths are measured to"), selection: binding(item.profile.reference) { $0.profile.reference = $1 }) {
+                        ForEach(MeasurementReference.allCases) { Text(TrimNames.reference($0, .device)).tag($0) }
+                    }
+                } footer: {
+                    Text(tx("Changing this keeps the numbers you typed and redraws the part from them. Outside dimensions are the usual way to order."))
+                }
+                Section(tx("Rounding")) {
+                    Picker(tx("Show fractions to"), selection: $store.library.settings.precision) {
+                        ForEach([2, 4, 8, 16, 32, 64], id: \.self) { Text("1/\($0)\"").tag($0) }
+                        Text(tx("Decimal inches")).tag(0)
+                    }
+                } footer: {
+                    Text(tx("Only what's shown is rounded. Your exact numbers are kept."))
+                }
+            }
+            .navigationTitle(tx("Settings"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tx("Done")) { dismiss() }.fontWeight(.semibold) } }
+            .charcoalBackground()
+        }
+        .tint(.brand)
+        .preferredColorScheme(.dark)
+    }
+
+    private func binding<T>(_ value: T, _ set: @escaping (inout TrimItem, T) -> Void) -> Binding<T> {
+        Binding(get: { value }, set: { v in trims.updateItem(orderID, itemID) { set(&$0, v) } })
+    }
+}
