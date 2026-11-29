@@ -182,14 +182,19 @@ enum Tools {
         var angle: Double       // degrees
     }
 
-    /// Stud lengths along a sloped wall: height at each stud mark, minus the plates.
+    /// Stud lengths along a sloped wall. Marks are measured from the left end and land on the stud's edge
+    /// (15 1/4, 31 1/4… for 16 in on center with 1 1/2 in studs). Each length is the stud's long point
+    /// (the tall side of its angled top cut), minus the plates.
     static func rakeWall(lowHeight: Double, highHeight: Double, wallLength: Double,
-                         spacing: Double, plates: Double = 0) -> RakeWall? {
+                         spacing: Double, plates: Double = 0, studWidth: Double = 0, highOnLeft: Bool = false) -> RakeWall? {
         guard lowHeight > 0, highHeight >= lowHeight, wallLength > 0, spacing > 0 else { return nil }
         let rise = highHeight - lowHeight
-        let positions = layoutMarks(length: wallLength, spacing: spacing)
+        let w = max(0, studWidth)
+        let positions = layoutMarks(length: wallLength, spacing: spacing, pieceWidth: w)
         let studs = positions.enumerated().map { index, x in
-            RakeStud(number: index + 1, position: x, length: lowHeight + rise * x / wallLength - plates)
+            // Height measured from the low end; the long point is the stud edge nearer the high end.
+            let fromLow = highOnLeft ? wallLength - x : x + w
+            return RakeStud(number: index + 1, position: x, length: lowHeight + rise * fromLow / wallLength - plates)
         }
         guard studs.allSatisfy({ $0.length > 0 }) else { return nil }
         return RakeWall(studs: studs, topPlate: (wallLength * wallLength + rise * rise).squareRoot(),

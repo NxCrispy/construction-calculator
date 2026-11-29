@@ -234,6 +234,11 @@ check(even?.pieces == 18 && near(even.map { $0.gap * 25.4 }, 93.6842, 0.01), "ev
 
 let rake = Tools.rakeWall(lowHeight: 96, highHeight: 120, wallLength: 120, spacing: 16, plates: 4.5)
 check(rake?.studs.count == 9 && near(rake?.studs.first?.length, 91.5) && near(rake?.studs.last?.length, 115.5) && near(rake?.topPlate, 122.3765), "rake wall")
+let rakeR = Tools.rakeWall(lowHeight: 96, highHeight: 120, wallLength: 120, spacing: 16, plates: 4.5, studWidth: 1.5)
+check(rakeR?.studs.map(\.position) == [0, 15.25, 31.25, 47.25, 63.25, 79.25, 95.25, 111.25, 118.5], "rake marks land on stud edges")
+check(near(rakeR?.studs[0].length, 91.8) && near(rakeR?.studs[1].length, 94.85) && near(rakeR?.studs.last?.length, 115.5), "rake long points, high side right")
+let rakeL = Tools.rakeWall(lowHeight: 96, highHeight: 120, wallLength: 120, spacing: 16, plates: 4.5, studWidth: 1.5, highOnLeft: true)
+check(near(rakeL?.studs[0].length, 115.5) && near(rakeL?.studs.last?.length, 91.8), "rake long points, high side left")
 
 let slab = Tools.concrete(shape: .slab, length: 120, width: 120, diameter: nil, depth: 4, wastePercent: 10, bag: .lb80)
 check(near(slab.map { $0.volume / 46656 }, 1.358, 0.001) && slab?.bags == 62, "concrete slab: 1.36 yd³, 62 bags")

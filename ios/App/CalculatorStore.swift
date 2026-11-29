@@ -38,7 +38,7 @@ final class CalculatorStore {
     /// Spacings and small sizes show in inches unless you type feet.
     static let inchKeys: Set<String> = ["layout.spacing", "rake.spacing", "layout.width", "even.width", "even.gap",
                                         "stairs.tread", "stairs.max", "panels.gap", "panels.edge", "panels.moulding",
-                                        "panels.trim", "rake.plates"]
+                                        "panels.trim", "rake.plates", "rake.width"]
     var toolText: [String: String] = [:]
 
     /// False for the keypad used to fill in a tool field: it doesn't save history or units.
