@@ -213,9 +213,7 @@ struct DiagonalTool: View {
         let b = values["diag.b"]?.value
         let c = values["diag.c"]?.value
         let t = Tools.triangle(sideA: a, sideB: b, diagonal: c)
-        let presets: [(String, Double, Double)] = store.isMetric
-            ? [("0.6 · 0.8 · 1 m", 600 / 25.4, 800 / 25.4), ("1.2 · 1.6 · 2 m", 1200 / 25.4, 1600 / 25.4), ("3 · 4 · 5 m", 3000 / 25.4, 4000 / 25.4)]
-            : [("3 · 4 · 5 ft", 36, 48), ("6 · 8 · 10 ft", 72, 96), ("9 · 12 · 15 ft", 108, 144)]
+        let presets = store.isMetric ? Self.metricPresets : Self.imperialPresets
         Form {
             Section {
                 SystemPicker()
@@ -260,6 +258,19 @@ struct DiagonalTool: View {
         }
         .navigationTitle("Diagonal / square")
     }
+
+    /// Quick 3-4-5 triangles: (label, side A in inches, side B in inches).
+    private static let imperialPresets: [(String, Double, Double)] = [
+        ("3 · 4 · 5 ft", 36.0, 48.0),
+        ("6 · 8 · 10 ft", 72.0, 96.0),
+        ("9 · 12 · 15 ft", 108.0, 144.0),
+    ]
+    private static let mm: Double = 1.0 / 25.4
+    private static let metricPresets: [(String, Double, Double)] = [
+        ("0.6 · 0.8 · 1 m", 600.0 * mm, 800.0 * mm),
+        ("1.2 · 1.6 · 2 m", 1200.0 * mm, 1600.0 * mm),
+        ("3 · 4 · 5 m", 3000.0 * mm, 4000.0 * mm),
+    ]
 
     /// Shows what you typed, or the worked-out value as an answer you can still type over.
     private func label(_ key: String, _ title: String, _ x: Double, _ y: Double,
