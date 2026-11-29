@@ -338,7 +338,7 @@ struct TrimLayout {
         if options.finish, let face = profile.finishedFace, g.points.count >= 2 {
             let text = TrimNames.finishLabel(item.material, language)
             finishText = text
-            finishLabelSize = TrimText.size(text, TrimText.font(fontSize * 0.9, bold: true))
+            finishLabelSize = TrimText.size(text, TrimText.font(fontSize * (options.clean ? 1.1 : 0.9), bold: true))
             let order = profile.segments.indices.sorted { profile.segments[$0].length > profile.segments[$1].length }
             // Everything the label and its arrow must stay off: measurement text and measurement lines.
             let dimLines: [(CGPoint, CGPoint)] = dimensions.flatMap { d in d.a == d.b ? [] : [(d.a, d.b)] + d.extensions }
@@ -354,7 +354,8 @@ struct TrimLayout {
                 let n = Self.worldLeft(p0, p1) * (face == .a ? 1 : -1)
                 for t in [0.5, 0.32, 0.68, 0.2, 0.8] as [CGFloat] {
                     let at = CGPoint(x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t)
-                    let end = CGPoint(x: at.x + n.x * 4, y: at.y + n.y * 4)
+                    let touch: CGFloat = options.clean ? 1.6 : 4
+                    let end = CGPoint(x: at.x + n.x * touch, y: at.y + n.y * touch)
                     for turn in [0, 0.6, -0.6] as [CGFloat] {
                         let dir = CGPoint(x: n.x * cos(turn) - n.y * sin(turn), y: n.x * sin(turn) + n.y * cos(turn))
                         for dist in [fontSize * 2.6, fontSize * 4, fontSize * 5.5, fontSize * 7, fontSize * 9] {
@@ -707,8 +708,9 @@ enum TrimRenderer {
             ctx.addLine(to: layout.finishLeaderEnd)
             ctx.strokePath()
             if options.clean {
-                // Paper: an arrow pointing at the finished side.
-                arrow(at: layout.finishLeaderEnd, from: start, color: color, in: ctx)
+                // Paper: bold colour name, no box, a thin line touching the finished side.
+                TrimText.draw(text, center: c, font: TrimText.font(layout.fontSize * 1.1, bold: true), color: color, in: ctx)
+                return
             } else {
                 ctx.setFillColor(color)
                 ctx.fillEllipse(in: CGRect(x: layout.finishLeaderEnd.x - 1.8, y: layout.finishLeaderEnd.y - 1.8, width: 3.6, height: 3.6))
