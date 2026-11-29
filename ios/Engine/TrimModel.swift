@@ -211,8 +211,8 @@ struct TrimQuantity: Codable, Equatable {
     /// Overlap at each joint, in inches.
     var overlap: Double = 0
     var wastePercent: Double = 0
-    /// Coverage method: stock piece length, in inches.
-    var stockLength: Double?
+    /// Coverage method: stock piece length, in inches (10' sheets by default).
+    var stockLength: Double? = 120
 }
 
 // MARK: - Orders

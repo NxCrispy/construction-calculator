@@ -278,7 +278,9 @@ struct TrimQuantityForm: View {
                     .font(.footnote)
             }
             Button(tx("Add a piece length"), systemImage: "plus") {
-                let length = trims.library.stockPresets.first ?? 120
+                // Sheets are 10' long: start new pieces at 10' when that's one of the stock lengths.
+                let presets = trims.library.stockPresets
+                let length = presets.contains(120) ? 120 : (presets.first ?? 120)
                 b.change { $0.quantity.runs[r].groups.append(PieceGroup(count: 1, length: length)) }
             }
             if q.runs.count > 1 {
