@@ -49,7 +49,7 @@ struct TrimStyle {
 
     /// Paper: black ink on white, optional colour accents.
     static func paper(colour: Bool) -> TrimStyle {
-        TrimStyle(line: rgb(0, 0, 0), finish: colour ? rgb(0.85, 0.5, 0) : rgb(0, 0, 0), dimension: rgb(0.25, 0.25, 0.25),
+        TrimStyle(line: rgb(0, 0, 0), finish: colour ? rgb(0.85, 0.5, 0) : rgb(0, 0, 0), dimension: rgb(0.1, 0.1, 0.1),
                   text: rgb(0, 0, 0), subtle: rgb(0.35, 0.35, 0.35), selection: rgb(0, 0, 0), error: colour ? rgb(0.8, 0, 0) : rgb(0, 0, 0),
                   grid: nil, lineWidth: 1.4, fontSize: 8.5)
     }
@@ -138,12 +138,12 @@ struct TrimLayout {
         // Labels keep their size; only the drawing grows or shrinks until everything fits. In a small box the
         // labels take most of the room, so this can take several steps.
         let firstScale = view.scale
-        for _ in 0..<14 {
+        for _ in 0..<24 {
             let d = layout.drawnBounds
             guard !d.isNull, d.width > 1, d.height > 1 else { break }
             let factor = min(rect.width / d.width, rect.height / d.height) * 0.98
             if factor > 0.99 && factor < 1.05 { break }
-            let next = max(view.scale * min(max(factor, 0.5), 1.6), firstScale * 0.12)
+            let next = max(view.scale * min(max(factor, 0.5), 1.6), firstScale * 0.05)
             if abs(next - view.scale) < 1e-6 { break }
             view = view.withScale(next, in: rect, bounds: b)
             layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
@@ -668,14 +668,19 @@ enum TrimRenderer {
                 continue
             }
             ctx.setStrokeColor(color)
-            ctx.setLineWidth(0.7)
+            ctx.setLineWidth(options.clean ? 0.45 : 0.7)
             for (a, b) in d.extensions {
                 ctx.move(to: a); ctx.addLine(to: b)
             }
             ctx.move(to: d.a); ctx.addLine(to: d.b)
             ctx.strokePath()
-            arrow(at: d.a, from: d.b, color: color, in: ctx)
-            arrow(at: d.b, from: d.a, color: color, in: ctx)
+            if options.clean {
+                openArrow(at: d.a, from: d.b, color: color, in: ctx)
+                openArrow(at: d.b, from: d.a, color: color, in: ctx)
+            } else {
+                arrow(at: d.a, from: d.b, color: color, in: ctx)
+                arrow(at: d.b, from: d.a, color: color, in: ctx)
+            }
             TrimText.draw(d.text, center: d.textCenter, angle: d.angle, font: font, color: selected ? style.selection : style.text, in: ctx)
             if let sub = d.subtext {
                 let n = CGPoint(x: -sin(d.angle), y: cos(d.angle))
@@ -691,7 +696,7 @@ enum TrimRenderer {
             let selected = a.bend.map { options.selection == .bend($0) } ?? false
             let color = selected ? style.selection : style.dimension
             ctx.setStrokeColor(color)
-            ctx.setLineWidth(0.7)
+            ctx.setLineWidth(options.clean ? 0.45 : 0.7)
             ctx.addLines(between: a.arc)
             ctx.strokePath()
             TrimText.draw(a.text, center: a.textCenter, font: font, color: selected ? style.selection : style.text, in: ctx)
@@ -706,7 +711,7 @@ enum TrimRenderer {
             // Leader from the nearest point of the label box to the finished side.
             let start = CGPoint(x: min(max(layout.finishLeaderEnd.x, r.minX), r.maxX), y: min(max(layout.finishLeaderEnd.y, r.minY), r.maxY))
             ctx.setStrokeColor(color)
-            ctx.setLineWidth(0.8)
+            ctx.setLineWidth(options.clean ? 0.5 : 0.8)
             ctx.move(to: start)
             ctx.addLine(to: layout.finishLeaderEnd)
             ctx.strokePath()
@@ -722,6 +727,20 @@ enum TrimRenderer {
             ctx.stroke(r)
             TrimText.draw(text, center: c, font: TrimText.font(layout.fontSize * 0.9, bold: true), color: color, in: ctx)
         }
+    }
+
+    /// Open, thin arrowhead (paper): two short strokes, like a hand-drafted dimension.
+    static func openArrow(at tip: CGPoint, from: CGPoint, color: CGColor, in ctx: CGContext) {
+        let angle = atan2(tip.y - from.y, tip.x - from.x)
+        let len: CGFloat = 5, half: CGFloat = 2.4
+        let base = CGPoint(x: tip.x - len * cos(angle), y: tip.y - len * sin(angle))
+        let n = CGPoint(x: -sin(angle), y: cos(angle))
+        ctx.setStrokeColor(color)
+        ctx.setLineWidth(0.45)
+        ctx.move(to: CGPoint(x: base.x + n.x * half, y: base.y + n.y * half))
+        ctx.addLine(to: tip)
+        ctx.addLine(to: CGPoint(x: base.x - n.x * half, y: base.y - n.y * half))
+        ctx.strokePath()
     }
 
     static func arrow(at tip: CGPoint, from: CGPoint, color: CGColor, in ctx: CGContext) {
