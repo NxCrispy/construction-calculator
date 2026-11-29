@@ -24,7 +24,7 @@ extension CalculatorStore {
     /// An input box for `key`, showing its current value.
     func inputLabel(_ key: String, _ title: String, _ x: Double, _ y: Double,
                     kind: ValueInput.Kind = .length, suffix: String = "") -> DiagramLabel {
-        let text = toolValues[key].map { kind == .length ? length($0.value) : number($0.value) + suffix }
+        let text = kind == .length ? inputLength(key) : toolValues[key].map { number($0.value) + suffix }
         return DiagramLabel(id: key, title: title, point: CGPoint(x: x, y: y), role: .input,
                             value: text, editKey: key, kind: kind)
     }
@@ -169,7 +169,7 @@ struct DiagramChip: View {
                 }
             }
         }
-        .foregroundStyle(isResult ? Color.brand : (isEmpty ? Color.secondary : Color(white: 0.9)))
+        .foregroundStyle(isResult ? Color.brand : (isEmpty ? Color.secondary : Color.white))
         .padding(.horizontal, 4)
         .padding(.vertical, 3)
         .background(Color.drawing, in: RoundedRectangle(cornerRadius: 3))
@@ -380,10 +380,28 @@ struct Sketch {
 
     /// A thin measurement line with arrows at both ends.
     func dimension(_ a: P, _ b: P) {
-        let color = Color.secondary
+        let color = Color.measure
         stroke([a, b], width: 1, color: color, record: false)
         arrowHead(at: a, from: b, color: color)
         arrowHead(at: b, from: a, color: color)
+        let pa = p(a), pb = p(b)
+        let length = max(hypot(pb.x - pa.x, pb.y - pa.y), 1)
+        let nx = -(pb.y - pa.y) / length * 5, ny = (pb.x - pa.x) / length * 5
+        var caps = Path()
+        for end in [pa, pb] {
+            caps.move(to: CGPoint(x: end.x - nx, y: end.y - ny))
+            caps.addLine(to: CGPoint(x: end.x + nx, y: end.y + ny))
+        }
+        context?.stroke(caps, with: .color(color), lineWidth: 1)
+    }
+
+    /// The walking line on a stair plan: a dot where you start, an arrow where you finish.
+    func walk(_ points: [P]) {
+        stroke(points, width: 1.5)
+        guard points.count >= 2, let first = points.first else { return }
+        let start = p(first)
+        context?.fill(Path(ellipseIn: CGRect(x: start.x - 2.6, y: start.y - 2.6, width: 5.2, height: 5.2)), with: .color(Color.brand))
+        arrowHead(at: points[points.count - 1], from: points[points.count - 2], color: Color.brand)
     }
 
     func arrowHead(at tip: P, from: P, color: Color) {
@@ -419,14 +437,14 @@ struct Sketch {
 
     /// A thin extension line from the drawing out to a dimension.
     func ext(_ a: P, _ b: P) {
-        context?.stroke(path([a, b]), with: .color(Color.secondary.opacity(0.8)), lineWidth: 0.8)
+        context?.stroke(path([a, b]), with: .color(Color.measure), lineWidth: 1)
     }
 
     /// A short vertical dimension with flat ends (for thin things like a slab's thickness).
     func tick(x: Double, from y0: Double, to y1: Double) {
         let t = 0.018
         for (a, b) in [((x, y0), (x, y1)), ((x - t, y0), (x + t, y0)), ((x - t, y1), (x + t, y1))] {
-            context?.stroke(path([a, b]), with: .color(Color.secondary), lineWidth: 1)
+            context?.stroke(path([a, b]), with: .color(Color.measure), lineWidth: 1)
         }
     }
 

@@ -82,10 +82,19 @@ struct ToolsView: View {
 
 // MARK: - Stairs
 
-/// Where everything goes in the stairs drawing: your real number of steps, true proportions, and the landing.
+enum StairType: String, CaseIterable, Identifiable {
+    case straight = "Straight", landing = "Landing", lShaped = "L-shaped", uShaped = "U-shaped"
+    var id: String { rawValue }
+    var hasLanding: Bool { self != .straight }
+    var isPlan: Bool { self == .lShaped || self == .uShaped }
+}
+
+/// Side view: your real number of steps, true proportions, the landing, and the stringer board.
 struct StairShape {
     static let aspect = 1.35
+    static let board = 0.05
     var profile: [Sketch.P] = []
+    var bottom: [Sketch.P] = []
     var x0 = 0.12, y0 = 0.86, xe = 0.0, ye = 0.0, end = 0.0
     var landing: (x0: Double, x1: Double, y: Double)?
     var angle = 0.0
@@ -126,10 +135,19 @@ struct StairShape {
             x += step
         }
         end = x
+        let dx = Self.board
         if let at {
             var xx = x0
             for _ in 0..<(at - 1) { xx += td * sx }
-            landing = (xx, xx + depth * sx, y0 - Double(at) * rh * sy)
+            let l = (x0: xx, x1: xx + depth * sx, y: y0 - Double(at) * rh * sy)
+            landing = l
+            // Bottom edge of both stringers, and the underside of the landing.
+            let th = 0.03
+            let xl = x0 + dx + (y0 - l.y - th) / (y0 - l.y) * (l.x0 - x0)
+            let xu = l.x1 + dx - th / max(1e-6, l.y - ye) * (xe - l.x1)
+            bottom = [(xe + dx, ye), (xu, l.y + th), (xl, l.y + th), (x0 + dx, y0)]
+        } else {
+            bottom = [(xe + dx, ye), (x0 + dx, y0)]
         }
         angle = atan((rh * sy * h) / (td * sx * w)) * 180 / .pi
         tread = td * sx
@@ -137,10 +155,41 @@ struct StairShape {
     }
 }
 
+/// Top view of an L- or U-shaped stair: both flights, the square landing, and the walking line.
+struct StairPlan {
+    static let aspect = 1.6
+    let u: Bool
+    let n: Int, at: Int
+    let td: Double, dep: Double, run1: Double, run2: Double, fx: Double, fy: Double
+    let ox: Double, oy: Double, sx: Double, sy: Double
+
+    init(u: Bool, risers: Int, landingAt: Int, tread: Double, landing: Double) {
+        self.u = u
+        n = risers
+        at = landingAt
+        td = tread
+        dep = landing
+        run1 = Double(max(0, at - 1)) * tread
+        run2 = Double(max(0, n - at - 1)) * tread
+        fx = u ? dep + max(run1, run2) : run1 + dep
+        fy = u ? 2 * dep : run2 + dep
+        let w = 300.0, h = w / Self.aspect
+        let k = min(0.78 * w / max(fx, 1), 0.6 * h / max(fy, 1))
+        sx = k / w
+        sy = k / h
+        ox = 0.5 - fx * sx / 2
+        oy = (u ? 0.5 : 0.47) - fy * sy / 2
+    }
+
+    func X(_ v: Double) -> Double { ox + v * sx }
+    func Y(_ v: Double) -> Double { oy + v * sy }
+    var same: Bool { abs(run1 - run2) < 1e-6 }
+}
+
 struct StairsTool: View {
     @Environment(CalculatorStore.self) private var store
     @State private var risers: Int?
-    @State private var hasLanding = false
+    @State private var type: StairType = .straight
     @State private var landingAt: Int?
 
     var body: some View {
@@ -149,49 +198,45 @@ struct StairsTool: View {
         let defaultMax = metric ? 200 / 25.4 : 7.75
         let defaultLanding = metric ? 900 / 25.4 : 36.0
         let maxRiser = values["stairs.max"]?.value ?? defaultMax
-        let landingDepth: Double? = hasLanding ? (values["stairs.landing"]?.value ?? defaultLanding) : nil
+        let depth = values["stairs.landing"]?.value ?? defaultLanding
+        let landingDepth: Double? = type.hasLanding ? depth : nil
         let r = values["stairs.rise"].flatMap {
-            Tools.stairs(totalRise: $0.value, totalRun: values["stairs.run"]?.value,
+            Tools.stairs(totalRise: $0.value, totalRun: type.isPlan ? nil : values["stairs.run"]?.value,
                          treadDepth: values["stairs.tread"]?.value, maxRiser: maxRiser, risers: risers,
                          landingAt: landingAt, landingDepth: landingDepth)
         }
-        let shape = StairShape(result: r, showLanding: hasLanding, landingAt: landingAt,
-                               landingDepth: landingDepth ?? defaultLanding, metric: metric)
-        let labels = stairLabels(r, shape)
-        var order = [ToolField(key: "stairs.rise", title: "Height"), ToolField(key: "stairs.run", title: "Run"),
-                     ToolField(key: "stairs.tread", title: "Tread")]
-        if hasLanding { order.append(ToolField(key: "stairs.landing", title: "Landing depth")) }
+        var order = [ToolField(key: "stairs.rise", title: type.isPlan ? "Total rise" : "Height")]
+        if !type.isPlan { order.append(ToolField(key: "stairs.run", title: "Run")) }
+        order.append(ToolField(key: "stairs.tread", title: "Tread"))
+        if type.hasLanding { order.append(ToolField(key: "stairs.landing", title: "Landing depth")) }
         order.append(ToolField(key: "stairs.max", title: "Max riser"))
-        let over = r?.overMaxRiser == true
 
         return Form {
             Section {
-                SystemPicker()
-                ToolDiagram(aspect: StairShape.aspect, labels: labels) { s in
-                    s.fill(shape.profile + [(shape.end, shape.y0)], color: over ? Color.red.opacity(0.12) : nil)
-                    s.stroke(shape.profile, color: over ? Color.red : nil)
-                    s.stroke([(0.04, shape.y0), (max(shape.end, shape.xe) + 0.02, shape.y0)], width: 1.5)
-                    if let l = shape.landing {
-                        s.stroke([(shape.x0, shape.y0), (l.x0, l.y)], width: 1.5, color: Color.brand, dashed: true)
-                        s.stroke([(l.x1, l.y), (shape.xe, shape.ye)], width: 1.5, color: Color.brand, dashed: true)
-                        s.fill([(l.x0, l.y), (l.x1, l.y), (l.x1, l.y + 0.025), (l.x0, l.y + 0.025)], color: s.mid)
-                    } else {
-                        s.stroke([(shape.x0, shape.y0), (shape.xe, shape.ye)], width: 1.5, color: Color.brand, dashed: true)
-                    }
-                    s.angleArc(at: (shape.x0, shape.y0), radius: 0.08, from: 0, to: shape.angle)
-                    s.dimension((shape.end + 0.03, shape.ye), (shape.end + 0.03, shape.y0))
-                    s.dimension((shape.x0, 0.94), (shape.xe, 0.94))
-                }
-                .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-                Picker("Landing", selection: $hasLanding) {
-                    Text("No landing").tag(false)
-                    Text("Landing").tag(true)
+                Picker("Stair type", selection: $type) {
+                    ForEach(StairType.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                SystemPicker()
+                if type.isPlan {
+                    planDiagram(r, depth: depth, metric: metric)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                } else {
+                    sideDiagram(r, depth: depth, metric: metric)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                }
             } footer: {
-                Text("Tap a tag to enter it. Height is finished floor to finished floor. Add the run or a tread depth for the stringer and angle.")
+                Text(type.isPlan
+                     ? "Seen from above. The landing is square, the same as the stair width."
+                     : "Tap a measurement to enter it. Height is finished floor to finished floor. Add the run or a tread depth for the stringer and angle.")
             }
-            if hasLanding {
+            if type.isPlan {
+                Section {
+                    MeasureField(title: "Total rise", key: "stairs.rise")
+                    MeasureField(title: "Tread depth", key: "stairs.tread")
+                }
+            }
+            if type.hasLanding {
                 Section {
                     MeasureField(title: "Landing depth", key: "stairs.landing", placeholder: store.length(defaultLanding))
                     if let at = r?.landingAt {
@@ -200,19 +245,7 @@ struct StairsTool: View {
                 }
             }
             if let r {
-                Section("Steps") {
-                    CountStepper(title: "Risers", value: r.risers, range: 1...60) { risers = $0 }
-                    if r.overMaxRiser {
-                        Text("Risers are taller than your max. Add a riser.").font(.footnote).foregroundStyle(.red)
-                    }
-                    ResultRow("Treads", r.landingAt == nil ? "\(r.treads)" : "\(r.treads - 1) + landing")
-                    if let tread = r.treadDepth { ResultRow("Tread depth", store.length(tread)) }
-                    if let run = r.totalRun { ResultRow("Total run", store.length(run)) }
-                    if let angle = r.angle { ResultRow("Angle", store.number(angle, places: 1) + "°") }
-                    if let height = r.landingHeight { ResultRow("Landing height", store.length(height), highlight: true) }
-                    if let lower = r.lowerStringer { ResultRow("Lower stringer", store.length(lower)) }
-                    if let upper = r.upperStringer { ResultRow("Upper stringer", store.length(upper)) }
-                }
+                if type.isPlan { planResults(r) } else { sideResults(r) }
             }
             Section {
                 MeasureField(title: "Max riser", key: "stairs.max", placeholder: store.length(defaultMax))
@@ -226,30 +259,182 @@ struct StairsTool: View {
         .onDisappear { store.toolEdit = nil }
         .onChange(of: values["stairs.rise"]) { risers = nil }
         .onChange(of: values["stairs.max"]) { risers = nil }
+        .onChange(of: type) { risers = nil }
     }
 
-    private func stairLabels(_ r: Tools.Stairs?, _ shape: StairShape) -> [DiagramLabel] {
+    // MARK: Side view
+
+    private func sideDiagram(_ r: Tools.Stairs?, depth: Double, metric: Bool) -> some View {
+        let shape = StairShape(result: r, showLanding: type.hasLanding, landingAt: landingAt, landingDepth: depth, metric: metric)
+        let over = r?.overMaxRiser == true
+        let right = max(shape.end, shape.xe + StairShape.board)
+        let hx = right + 0.03
+        return ToolDiagram(aspect: StairShape.aspect, labels: sideLabels(r, shape, heightX: hx)) { s in
+            let outline = shape.profile + shape.bottom
+            s.fill(outline, color: over ? Color.red.opacity(0.12) : nil)
+            s.stroke(outline, closed: true, color: over ? Color.red : nil)
+            s.stroke([(0.04, shape.y0), (right + 0.02, shape.y0)], width: 1.5)
+            if shape.landing == nil {
+                s.angleArc(at: (shape.x0 + StairShape.board, shape.y0), radius: 0.08, from: 0, to: shape.angle)
+            }
+            s.ext((right + 0.005, shape.ye), (hx + 0.03, shape.ye))
+            s.dimension((hx, shape.ye), (hx, shape.y0))
+            s.ext((shape.x0, shape.y0 + 0.02), (shape.x0, 0.97))
+            s.ext((shape.xe, shape.ye + 0.02), (shape.xe, 0.97))
+            s.dimension((shape.x0, 0.94), (shape.xe, 0.94))
+        }
+    }
+
+    private func sideLabels(_ r: Tools.Stairs?, _ shape: StairShape, heightX: Double) -> [DiagramLabel] {
         func cl(_ v: Double, _ a: Double, _ b: Double) -> Double { max(a, min(b, v)) }
         var labels = [
-            store.inputLabel("stairs.rise", "Height", cl(shape.end + 0.07, 0.1, 0.9), cl((shape.y0 + shape.ye) / 2, 0.15, 0.8)),
+            store.inputLabel("stairs.rise", "Height", cl(heightX, 0.1, 0.9), cl((shape.y0 + shape.ye) / 2, 0.15, 0.8)),
             store.inputLabel("stairs.run", "Run", cl((shape.x0 + shape.xe) / 2, 0.15, 0.85), 0.94),
             store.inputLabel("stairs.tread", "Tread", cl(shape.xe - 0.5 * shape.tread - 0.02, 0.12, 0.8), cl(shape.ye - 0.06, 0.08, 0.8)),
             store.resultLabel("riser", "Riser", cl(shape.x0 + shape.tread - 0.07, 0.1, 0.9), cl(shape.y0 - 1.5 * shape.riser, 0.1, 0.85),
                               r.map { store.length($0.riserHeight) }),
         ]
         if let l = shape.landing {
-            labels.append(store.inputLabel("stairs.landing", "Landing", cl((l.x0 + l.x1) / 2, 0.15, 0.85), cl(l.y + 0.07, 0.1, 0.85)))
-            labels.append(store.resultLabel("lower", "Lower stringer", cl((shape.x0 + l.x0) / 2 - 0.1, 0.12, 0.8),
-                                            cl((shape.y0 + l.y) / 2 - 0.07, 0.1, 0.8), r?.lowerStringer.map { store.length($0) }))
-            labels.append(store.resultLabel("upper", "Upper stringer", cl((l.x1 + shape.xe) / 2 - 0.1, 0.12, 0.8),
-                                            cl((l.y + shape.ye) / 2 - 0.08, 0.08, 0.8), r?.upperStringer.map { store.length($0) }))
+            labels.append(store.inputLabel("stairs.landing", "Landing", cl((l.x0 + l.x1) / 2, 0.15, 0.85), cl(l.y - 0.06, 0.1, 0.85)))
+            labels.append(store.resultLabel("lower", "Lower stringer", cl((shape.x0 + l.x0) / 2 + 0.16, 0.12, 0.8),
+                                            cl((shape.y0 + l.y) / 2 + 0.08, 0.1, 0.85), r?.lowerStringer.map { store.length($0) }))
+            labels.append(store.resultLabel("upper", "Upper stringer", cl((l.x1 + shape.xe) / 2 + 0.16, 0.12, 0.8),
+                                            cl((l.y + shape.ye) / 2 + 0.08, 0.08, 0.8), r?.upperStringer.map { store.length($0) }))
         } else {
-            labels.append(store.resultLabel("angle", "Angle", shape.x0 + 0.2, shape.y0 - 0.05,
+            labels.append(store.resultLabel("angle", "Angle", shape.x0 + StairShape.board + 0.2, shape.y0 - 0.045,
                                             r?.angle.map { store.number($0, places: 1) + "°" }))
-            labels.append(store.resultLabel("stringer", "Stringer", cl((shape.x0 + shape.xe) / 2 + 0.14, 0.12, 0.8),
-                                            cl((shape.y0 + shape.ye) / 2 + 0.12, 0.1, 0.8), r?.stringer.map { store.length($0) }))
+            labels.append(store.resultLabel("stringer", "Stringer", cl((shape.x0 + shape.xe) / 2 + 0.16, 0.12, 0.8),
+                                            cl((shape.y0 + shape.ye) / 2 + 0.1, 0.1, 0.8), r?.stringer.map { store.length($0) }))
         }
         return labels
+    }
+
+    @ViewBuilder
+    private func sideResults(_ r: Tools.Stairs) -> some View {
+        Section("Steps") {
+            CountStepper(title: "Risers", value: r.risers, range: 1...60) { risers = $0 }
+            if r.overMaxRiser {
+                Text("Risers are taller than your max. Add a riser.").font(.footnote).foregroundStyle(.red)
+            }
+            ResultRow("Treads", r.landingAt == nil ? "\(r.treads)" : "\(r.treads - 1) + landing")
+            if let tread = r.treadDepth { ResultRow("Tread depth", store.length(tread)) }
+            if let run = r.totalRun { ResultRow("Total run", store.length(run)) }
+            if let angle = r.angle { ResultRow("Angle", store.number(angle, places: 1) + "°") }
+            if let at = r.landingAt {
+                ResultRow("Landing height", store.length(r.landingHeight ?? Double(at) * r.riserHeight), highlight: true)
+            }
+            if let lower = r.lowerStringer { ResultRow("Lower stringer", store.length(lower)) }
+            if let upper = r.upperStringer { ResultRow("Upper stringer", store.length(upper)) }
+        }
+    }
+
+    // MARK: Top view (L and U)
+
+    private func planFor(_ r: Tools.Stairs?, depth: Double, metric: Bool) -> StairPlan {
+        let n = r?.risers ?? 16
+        let at = r?.landingAt ?? max(1, Int((Double(n) / 2).rounded()))
+        return StairPlan(u: type == .uShaped, risers: n, landingAt: at,
+                         tread: r?.treadDepth ?? (metric ? 280 / 25.4 : 10), landing: r?.landingDepth ?? depth)
+    }
+
+    private func planDiagram(_ r: Tools.Stairs?, depth: Double, metric: Bool) -> some View {
+        let p = planFor(r, depth: depth, metric: metric)
+        let known = r?.treadDepth != nil
+        let run1 = known ? store.length(p.run1) : nil
+        let run2 = known ? store.length(p.run2) : nil
+        let dep = p.dep, td = p.td, w = p.dep
+        var labels: [DiagramLabel] = []
+        if p.u {
+            let dy = p.Y(2 * w) + 0.1, ty = p.Y(0) - 0.1
+            labels = [
+                store.inputLabel("stairs.landing", "Landing", (p.X(0) + p.X(dep)) / 2, dy),
+                store.resultLabel("run1", p.same ? "Run per flight" : "Lower run", (p.X(dep) + p.X(dep + p.run1)) / 2, dy, run1),
+                store.inputLabel("stairs.tread", "Tread", (p.X(dep) + p.X(dep + td)) / 2, ty),
+            ]
+            if !p.same {
+                labels.append(store.resultLabel("run2", "Upper run", (p.X(dep + td) + p.X(dep + p.run2)) / 2 + 0.1, ty, run2))
+            }
+        } else {
+            let dy = p.Y(p.fy) + 0.1, rx = p.X(p.fx) + 0.08, ty = p.Y(p.run2) - 0.1
+            labels = [
+                store.resultLabel("run1", p.same ? "Run per flight" : "Lower run", (p.X(0) + p.X(p.run1)) / 2, dy, run1),
+                store.inputLabel("stairs.landing", "Landing", (p.X(p.run1) + p.X(p.fx)) / 2, dy),
+                store.inputLabel("stairs.tread", "Tread", (p.X(0) + p.X(td)) / 2, ty),
+            ]
+            if !p.same {
+                labels.append(store.resultLabel("run2", "Upper run", rx, (p.Y(0) + p.Y(p.run2)) / 2, run2))
+            }
+        }
+        return ToolDiagram(aspect: StairPlan.aspect, labels: labels) { s in
+            let X = p.X, Y = p.Y
+            if p.u {
+                let dy = Y(2 * w) + 0.1, ty = Y(0) - 0.1
+                s.fill([(X(0), Y(0)), (X(dep + p.run2), Y(0)), (X(dep + p.run2), Y(w)), (X(dep + p.run1), Y(w)),
+                        (X(dep + p.run1), Y(2 * w)), (X(0), Y(2 * w))])
+                s.stroke([(X(0), Y(0)), (X(dep), Y(0)), (X(dep), Y(2 * w)), (X(0), Y(2 * w))], closed: true)
+                s.stroke([(X(dep), Y(0)), (X(dep + p.run2), Y(0)), (X(dep + p.run2), Y(w)), (X(dep), Y(w))])
+                s.stroke([(X(dep), Y(w)), (X(dep + p.run1), Y(w)), (X(dep + p.run1), Y(2 * w)), (X(dep), Y(2 * w))])
+                if p.at > 2 { for i in 1..<(p.at - 1) { s.stroke([(X(dep + Double(i) * td), Y(w)), (X(dep + Double(i) * td), Y(2 * w))], width: 1.2) } }
+                if p.n - p.at > 2 { for i in 1..<(p.n - p.at - 1) { s.stroke([(X(dep + Double(i) * td), Y(0)), (X(dep + Double(i) * td), Y(w))], width: 1.2) } }
+                s.walk([(X(dep + p.run1 - td / 2), Y(1.5 * w)), (X(dep / 2), Y(1.5 * w)), (X(dep / 2), Y(0.5 * w)),
+                        (X(dep + p.run2 - td / 2), Y(0.5 * w))])
+                for x in [X(0), X(dep), X(dep + p.run1)] { s.ext((x, Y(2 * w) + 0.03), (x, dy + 0.04)) }
+                s.dimension((X(0), dy), (X(dep) - 0.002, dy))
+                s.dimension((X(dep) + 0.002, dy), (X(dep + p.run1), dy))
+                for x in [X(dep), X(dep + td)] { s.ext((x, Y(0) - 0.03), (x, ty - 0.04)) }
+                s.dimension((X(dep), ty), (X(dep + td), ty))
+                if !p.same {
+                    s.ext((X(dep + p.run2), Y(0) - 0.03), (X(dep + p.run2), ty - 0.04))
+                    s.dimension((X(dep + td) + 0.002, ty), (X(dep + p.run2), ty))
+                }
+            } else {
+                let fx = p.fx, fy = p.fy, r2 = p.run2, r1 = p.run1
+                let dy = Y(fy) + 0.1, rx = X(fx) + 0.08, ty = Y(r2) - 0.1
+                s.fill([(X(0), Y(r2)), (X(r1), Y(r2)), (X(r1), Y(0)), (X(fx), Y(0)), (X(fx), Y(fy)), (X(0), Y(fy))])
+                s.stroke([(X(0), Y(r2)), (X(r1), Y(r2)), (X(r1), Y(fy)), (X(0), Y(fy))], closed: true)
+                s.stroke([(X(r1), Y(0)), (X(fx), Y(0)), (X(fx), Y(r2)), (X(r1), Y(r2))], closed: true)
+                s.stroke([(X(r1), Y(r2)), (X(fx), Y(r2)), (X(fx), Y(fy)), (X(r1), Y(fy))], closed: true)
+                if p.at > 2 { for i in 1..<(p.at - 1) { s.stroke([(X(Double(i) * td), Y(r2)), (X(Double(i) * td), Y(fy))], width: 1.2) } }
+                if p.n - p.at > 2 { for i in 1..<(p.n - p.at - 1) { s.stroke([(X(r1), Y(r2 - Double(i) * td)), (X(fx), Y(r2 - Double(i) * td))], width: 1.2) } }
+                s.walk([(X(td / 2), Y(r2 + dep / 2)), (X(r1 + dep / 2), Y(r2 + dep / 2)), (X(r1 + dep / 2), Y(td / 2))])
+                for x in [X(0), X(r1), X(fx)] { s.ext((x, Y(fy) + 0.03), (x, dy + 0.04)) }
+                s.dimension((X(0), dy), (X(r1) - 0.002, dy))
+                s.dimension((X(r1) + 0.002, dy), (X(fx), dy))
+                for x in [X(0), X(td)] { s.ext((x, Y(r2) - 0.03), (x, ty - 0.04)) }
+                s.dimension((X(0), ty), (X(td), ty))
+                if !p.same {
+                    for y in [Y(0), Y(r2)] { s.ext((X(fx) + 0.02, y), (rx + 0.03, y)) }
+                    s.dimension((rx, Y(0)), (rx, Y(r2)))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func planResults(_ r: Tools.Stairs) -> some View {
+        let p = planFor(r, depth: r.landingDepth ?? 36, metric: store.isMetric)
+        Section("Results") {
+            ResultRow("Total risers", "\(r.risers) × \(store.length(r.riserHeight))", highlight: true)
+            CountStepper(title: "Risers", value: r.risers, range: 3...60) { risers = $0 }
+            if r.overMaxRiser {
+                Text("Risers are taller than your max. Add a riser.").font(.footnote).foregroundStyle(.red)
+            }
+            ResultRow("Risers per flight", p.at == p.n - p.at ? "\(p.at)" : "\(p.at) + \(p.n - p.at)")
+            if r.treadDepth != nil {
+                if p.same {
+                    ResultRow("Run per flight", store.length(p.run1))
+                } else {
+                    ResultRow("Lower run", store.length(p.run1))
+                    ResultRow("Upper run", store.length(p.run2))
+                }
+            } else {
+                ResultRow("Run per flight", "Add a tread depth")
+            }
+            ResultRow("Landing height", store.length(Double(p.at) * r.riserHeight), highlight: true)
+            if let angle = r.angle { ResultRow("Angle", store.number(angle, places: 1) + "°") }
+            if let lower = r.lowerStringer { ResultRow("Lower stringer", store.length(lower)) }
+            if let upper = r.upperStringer { ResultRow("Upper stringer", store.length(upper)) }
+        }
     }
 }
 
@@ -390,7 +575,7 @@ struct DiagonalTool: View {
                     label("diag.b", "Side B", 0.88, 0.5, solve: solve, worked: worked),
                     label("diag.c", "Diagonal", 0.36, 0.4, solve: solve, worked: worked),
                 ]) { s in
-                    s.stroke([(0.12, 0.8), (0.12, 0.2), (0.8, 0.2)], width: 1.5, color: .secondary, dashed: true)
+                    s.stroke([(0.12, 0.8), (0.12, 0.2), (0.8, 0.2)], width: 1.5, color: Color.measure, dashed: true)
                     s.fill([(0.12, 0.8), (0.8, 0.8), (0.8, 0.2)])
                     s.stroke([(0.12, 0.8), (0.8, 0.8), (0.8, 0.2), (0.12, 0.8)])
                     s.rightAngle(at: (0.8, 0.8), towardX: -1, towardY: -1)
@@ -512,24 +697,24 @@ struct EvenSpacingTool: View {
         Form {
             Section {
                 SystemPicker()
-                ToolDiagram(aspect: 1.55, labels: [
-                    store.inputLabel("even.length", "Between posts", 0.5, 0.88),
-                    store.inputLabel("even.width", "Width", 0.415, 0.76),
-                    store.resultLabel("gap", "Gap", 0.175, 0.1, r.map { store.length($0.gap) }, bare: true),
+                ToolDiagram(aspect: 1.6, labels: [
+                    store.inputLabel("even.length", "Between posts", 0.5, 0.93),
+                    store.resultLabel("gap", "Gap", 0.154, 0.065, r.map { store.length($0.gap) }, bare: true),
                 ]) { s in
-                    let xs = [0.25, 0.415, 0.585, 0.75]
-                    let w = 0.024
-                    s.stroke([(0.1, 0.24), (0.1, 0.7)], width: 3)
-                    s.stroke([(0.9, 0.24), (0.9, 0.7)], width: 3)
-                    for x in xs { s.rect(x - w / 2, 0.31, w, 0.37, fill: s.light) }
-                    s.ext((0.1, 0.14), (0.1, 0.22))
-                    s.ext((xs[0] - w / 2, 0.14), (xs[0] - w / 2, 0.29))
-                    s.dimension((0.1, 0.18), (xs[0] - w / 2, 0.18))
-                    s.ext((0.1, 0.73), (0.1, 0.92))
-                    s.ext((0.9, 0.73), (0.9, 0.92))
-                    s.dimension((0.1, 0.88), (0.9, 0.88))
+                    s.rect(0.04, 0.2, 0.04, 0.64, fill: s.mid)
+                    s.rect(0.92, 0.2, 0.04, 0.64, fill: s.mid)
+                    s.rect(0.08, 0.26, 0.84, 0.035, fill: s.light)
+                    s.rect(0.08, 0.725, 0.84, 0.035, fill: s.light)
+                    for x in [0.228, 0.401, 0.574, 0.747] { s.rect(x, 0.295, 0.025, 0.43, fill: s.light) }
+                    s.ext((0.08, 0.11), (0.08, 0.25))
+                    s.ext((0.228, 0.11), (0.228, 0.25))
+                    s.dimension((0.08, 0.14), (0.228, 0.14))
+                    s.ext((0.08, 0.86), (0.08, 0.97))
+                    s.ext((0.92, 0.86), (0.92, 0.97))
+                    s.dimension((0.08, 0.93), (0.92, 0.93))
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                MeasureField(title: "Width of each piece", key: "even.width")
                 MeasureField(title: "Max gap", key: "even.gap")
             } footer: {
                 Text("Equal gaps between every piece and at both ends. For balusters, use your code's max opening.")
@@ -907,7 +1092,7 @@ struct ConcreteTool: View {
                         s.dimension((0.41, 0.89), (0.86, 0.57))
                         s.ext((0.86, 0.45), (0.91, 0.45))
                         s.ext((0.86, 0.527), (0.91, 0.527))
-                        s.tick(x: 0.89, from: 0.45, to: 0.527)
+                        s.dimension((0.89, 0.45), (0.89, 0.527))
                     }
                     .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
                 case .round:

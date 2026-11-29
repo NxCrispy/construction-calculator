@@ -37,7 +37,7 @@ struct MeasureField: View {
                     MeasureLine(text: store.toolEditText.isEmpty ? " " : store.toolEditText, size: 17)
                     Rectangle().fill(Color.brand).frame(width: 2, height: 18)
                 } else {
-                    Text(value.map { format($0) } ?? placeholder)
+                    Text(value.map { _ in format(key) } ?? placeholder)
                         .foregroundStyle(value == nil ? Color.secondary : Color.brand)
                         .multilineTextAlignment(.trailing)
                 }
@@ -51,8 +51,8 @@ struct MeasureField: View {
         }
     }
 
-    private func format(_ q: Quantity) -> String {
-        kind == .length ? store.length(q.value) : store.number(q.value) + suffix
+    private func format(_ key: String) -> String {
+        kind == .length ? store.inputLength(key) ?? "" : store.number(store.toolValues[key]?.value ?? 0) + suffix
     }
 }
 
@@ -67,7 +67,10 @@ struct PresetRow: View {
             : [("12 in", 12), ("16 in", 16), ("19.2 in", 19.2), ("24 in", 24)]
         HStack(spacing: 8) {
             ForEach(presets, id: \.0) { preset in
-                Button(preset.0) { store.toolValues[key] = Quantity(value: preset.1, dimension: 1) }
+                Button(preset.0) {
+                    store.toolValues[key] = Quantity(value: preset.1, dimension: 1)
+                    store.toolTypedFeet[key] = nil
+                }
                     .buttonStyle(.bordered)
                     .font(.callout)
             }

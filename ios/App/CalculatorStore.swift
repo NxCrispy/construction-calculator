@@ -33,6 +33,12 @@ final class CalculatorStore {
 
     /// Values typed into the tools (kept while the app is open).
     var toolValues: [String: Quantity] = [:]
+    /// Whether each length was typed with feet. Typed in inches → it shows in inches (16 in, not 1 ft 4 in).
+    var toolTypedFeet: [String: Bool] = [:]
+    /// Spacings and small sizes show in inches unless you type feet.
+    static let inchKeys: Set<String> = ["layout.spacing", "rake.spacing", "layout.width", "even.width", "even.gap",
+                                        "stairs.tread", "stairs.max", "panels.gap", "panels.edge", "panels.moulding",
+                                        "panels.trim", "rake.plates"]
     var toolText: [String: String] = [:]
 
     /// False for the keypad used to fill in a tool field: it doesn't save history or units.
@@ -210,6 +216,9 @@ final class CalculatorStore {
             guard q.dimension == 0 else { return }
         }
         toolValues[edit.key] = q
+        if edit.kind == .length {
+            toolTypedFeet[edit.key] = isMetric ? nil : edit.state.tokens.contains(.unit(.foot))
+        }
         if edit.key.hasPrefix("diag.") && edit.key != "diag.measured" {
             diagonalOrder.removeAll { $0 == edit.key }
             diagonalOrder.append(edit.key)
@@ -232,6 +241,14 @@ final class CalculatorStore {
     /// A length (in inches) in the user's current units, e.g. "7 ft 11 7/8 in" or "2435.2 mm".
     func length(_ inches: Double) -> String {
         text(Quantity(value: inches, dimension: 1)).text
+    }
+
+    /// A length you typed into a tool, shown the way you typed it.
+    func inputLength(_ key: String) -> String? {
+        guard let q = toolValues[key] else { return nil }
+        if isMetric || toolTypedFeet[key] == true { return length(q.value) }
+        if toolTypedFeet[key] == false || Self.inchKeys.contains(key) { return text(q, as: .inches).text }
+        return length(q.value)
     }
 
     /// A plain number with up to `places` decimals.
