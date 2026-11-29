@@ -186,5 +186,42 @@ excluded.items[1].includeInExport = false
 check(!extract(TrimPDF.make(excluded, options: TrimPDFOptions(language: .en, layout: .detailed))).contains("Window head"), "pdf: excluded trims are left out")
 check(!extract(TrimPDF.make(excluded, options: TrimPDFOptions(language: .en, layout: .form))).contains("Window head"), "form: excluded trims are left out")
 
+// Common trims: each one can be built, is valid, doesn't cross itself and fits an order-form box.
+let cell = CGSize(width: 160, height: 150), cols = 6
+let rowsNeeded = (trimCatalog.count + cols - 1) / cols
+let sheet = CGSize(width: cell.width * CGFloat(cols), height: cell.height * CGFloat(rowsNeeded))
+var catalogLayouts: [(String, TrimLayout, TrimDrawOptions)] = []
+for entry in trimCatalog {
+    var it = TrimItem(profile: entry.profile)
+    it.material.thickness = 0.024
+    it.material.colour = .black
+    let issues = TrimValidation.check(it)
+    let g = TrimGeometry(it.profile, thickness: 0.024)
+    check(TrimValidation.status(issues) != .invalid, "catalog: \(entry.name) is valid")
+    if !issues.isEmpty { print("     \(entry.name): " + issues.map { $0.message.replacingOccurrences(of: "{0}", with: $0.argument) }.joined(separator: "; ")) }
+    check(!TrimValidation.crossings(g), "catalog: \(entry.name) doesn't cross itself")
+    var clean = TrimDrawOptions()
+    clean.clean = true
+    let box = CGRect(x: 0, y: 0, width: 131, height: 118)
+    let layout = TrimLayout.fitted(it, in: box, format: TrimFormat(precision: 16, marks: true, language: .en), language: .en,
+                                   fontSize: 6.5, options: clean)
+    check(box.insetBy(dx: -1.5, dy: -1.5).contains(layout.drawnBounds), "catalog: \(entry.name) fits a form box")
+    catalogLayouts.append((entry.name, layout, clean))
+}
+png("catalog.png", size: sheet) { ctx in
+    ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+    ctx.fill(CGRect(origin: .zero, size: sheet))
+    for (k, entry) in catalogLayouts.enumerated() {
+        let x = CGFloat(k % cols) * cell.width, y = CGFloat(k / cols) * cell.height
+        ctx.saveGState()
+        ctx.setStrokeColor(CGColor(gray: 0.8, alpha: 1))
+        ctx.stroke(CGRect(x: x + 2, y: y + 2, width: cell.width - 4, height: cell.height - 4))
+        ctx.translateBy(x: x + 14, y: y + 6)
+        TrimRenderer.draw(entry.1, style: .paper(colour: true), options: entry.2, in: ctx)
+        ctx.restoreGState()
+        _ = TrimText.draw(entry.0, topLeft: CGPoint(x: x + 8, y: y + cell.height - 18), font: TrimText.font(8, bold: true), color: CGColor(gray: 0, alpha: 1), in: ctx)
+    }
+}
+
 print(failures == 0 ? "All render checks passed." : "\(failures) render check(s) failed.")
 exit(failures == 0 ? 0 : 1)
