@@ -51,4 +51,5 @@ shot keypad -trimDemo keypad
 shot export -trimDemo export
 shot editor-fr -trimDemo cap -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot export-fr -trimDemo export -AppleLanguages "(fr)" -AppleLocale fr_CA
+shot home-again -trimDemo home
 xcrun simctl shutdown "$DEV" || true

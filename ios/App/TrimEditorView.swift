@@ -148,7 +148,8 @@ struct TrimEditor: View {
 
     @State private var view = TrimViewTransform()
     @State private var canvas = CGSize.zero
-    @State private var fitted = false
+    /// True once you've zoomed or panned yourself: then the view stays where you put it.
+    @State private var userMoved = false
     @State private var mode: TrimEditorMode = .select
     @State private var selection: TrimHit?
     @State private var drag: TrimDrag = .none
@@ -177,7 +178,7 @@ struct TrimEditor: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
             }
-            .frame(maxHeight: calc.toolEdit == nil ? 210 : 120)
+            .frame(height: calc.toolEdit == nil ? 150 : 92)
             .background(Color.charcoal)
         }
         .sheet(isPresented: $showSettings) { TrimSettingsSheet(orderID: orderID, itemID: itemID) }
@@ -255,7 +256,7 @@ struct TrimEditor: View {
                     onTap: { tap($0) },
                     onDrag: { state, location, translation in dragged(state, location, translation) },
                     onPinch: { scale, focal in zoom(scale, at: focal) },
-                    onPan: { delta in view.offset.x += delta.x; view.offset.y += delta.y }
+                    onPan: { delta in view.offset.x += delta.x; view.offset.y += delta.y; userMoved = true }
                 )
             }
             .onAppear {
@@ -264,6 +265,7 @@ struct TrimEditor: View {
                 if current.profile.segments.isEmpty { mode = .draw }
             }
             .onChange(of: geo.size) { _, size in canvas = size; fitIfNeeded() }
+            .onChange(of: calc.toolEdit == nil) { _, _ in DispatchQueue.main.async { fitIfNeeded() } }
         }
         .clipped()
         .accessibilityElement()
@@ -651,10 +653,10 @@ struct TrimEditor: View {
 
     // MARK: Gestures
 
+    /// Refits whenever the space changes (keypad opening, rotation), unless you've moved the view yourself.
     private func fitIfNeeded() {
-        guard !fitted, canvas.width > 10 else { return }
+        guard !userMoved, canvas.width > 10 else { return }
         fit()
-        fitted = true
     }
 
     private func fit() {
@@ -665,8 +667,12 @@ struct TrimEditor: View {
             view = TrimViewTransform(scale: 36, offset: CGPoint(x: rect.midX - CGFloat(item.profile.start.x) * 36,
                                                                  y: rect.midY + CGFloat(item.profile.start.y) * 36))
         } else {
-            view = TrimViewTransform.fit(g.bounds, in: rect, padding: 64)
+            // Fit the whole drawing, dimensions and labels included.
+            _ = g
+            view = TrimLayout.fitted(item, in: rect.insetBy(dx: 10, dy: 10), format: format, language: .device, fontSize: 12,
+                                     options: options(TrimValidation.check(item))).view
         }
+        userMoved = false
     }
 
     private func fitIfOffscreen() {
@@ -678,6 +684,7 @@ struct TrimEditor: View {
     private func zoom(_ scale: CGFloat, at focal: CGPoint) {
         let w = view.world(focal)
         let s = min(max(view.scale * scale, 2), 6000)
+        userMoved = true
         view = TrimViewTransform(scale: s, offset: CGPoint(x: focal.x - CGFloat(w.x) * s, y: focal.y + CGFloat(w.y) * s))
     }
 
