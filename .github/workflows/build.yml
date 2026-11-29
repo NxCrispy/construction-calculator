@@ -29,7 +29,7 @@ jobs:
         run: bash scripts/build_unsigned.sh
 
       - name: Trim Designer simulator screenshots
-        if: success()
+        if: success() && contains(github.event.head_commit.message, '[shots]')
         continue-on-error: true
         timeout-minutes: 15
         run: bash scripts/trim_screenshots.sh

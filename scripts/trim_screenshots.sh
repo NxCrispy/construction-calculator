@@ -24,14 +24,19 @@ sleep 20
 xcrun simctl ui "$DEV" appearance dark || true
 xcrun simctl status_bar "$DEV" override --time "9:41" --batteryLevel 100 --batteryState charged 2>/dev/null || true
 date; echo "Installing…"
-xcrun simctl install "$DEV" "$APP"
+timeout 300 xcrun simctl install "$DEV" "$APP" 2>&1 | tail -3 || echo "install failed"
 date
 BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
 shot() {
   local name="$1"; shift
-  xcrun simctl launch --terminate-running-process "$DEV" "$BID" "$@" >/dev/null
-  sleep 7
-  xcrun simctl io "$DEV" screenshot "$OUT/sim-$name.png" >/dev/null 2>&1 && echo "shot $name"
+  echo "== $name"
+  timeout 60 xcrun simctl launch --terminate-running-process "$DEV" "$BID" "$@" 2>&1 | tail -3 || echo "launch failed ($?)"
+  sleep 8
+  if timeout 60 xcrun simctl io "$DEV" screenshot "$OUT/sim-$name.png" 2>&1 | tail -3; then
+    ls -l "$OUT/sim-$name.png" 2>/dev/null || echo "no file for $name"
+  else
+    echo "screenshot failed for $name"
+  fi
 }
 shot home -trimDemo home
 shot order -trimDemo order
