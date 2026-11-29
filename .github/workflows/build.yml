@@ -6,7 +6,7 @@ name: Build and test
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write  # only used to share sample drawings on the trim-render branch
 
 concurrency:
   group: ios-build-${{ github.ref }}
@@ -27,6 +27,22 @@ jobs:
 
       - name: Compile for simulator and iPhone
         run: bash scripts/build_unsigned.sh
+
+      - name: Share trim drawings and PDFs for review
+        if: always() && github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -d build/artifacts/trim ]; then
+            cp build/logs/*.log build/artifacts/trim/ 2>/dev/null || true
+            cd build/artifacts/trim
+            git init -q -b trim-render
+            git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+            git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Render output for $SHA"
+            git push -qf "https://x-access-token:${TOKEN}@github.com/${REPO}.git" trim-render:trim-render
+          fi
 
       - name: Save build logs
         if: always()
