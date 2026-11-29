@@ -1,4 +1,4 @@
-# BuildCalc
+# BuildKey: Construction Calc
 
 A clean construction calculator for iPhone. Type feet, inches, fractions, mm, cm and m, mix them in one calculation, and see the answer in any unit.
 

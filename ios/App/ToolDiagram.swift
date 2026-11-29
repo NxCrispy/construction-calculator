@@ -130,27 +130,27 @@ struct DiagramChip: View {
             if isResult || editing {
                 Text(label.title)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(editing ? Color.orange : Color.white.opacity(0.7))
+                    .foregroundStyle(editing ? Color.brand : Color.white.opacity(0.7))
             }
             if editing {
                 MeasureLine(text: liveText.isEmpty ? " " : liveText, size: 13)
-                Rectangle().fill(Color.orange).frame(width: 2, height: 14)
+                Rectangle().fill(Color.brand).frame(width: 2, height: 14)
             } else if let value = label.value {
                 MeasureLine(text: value, size: 13)
             } else {
                 Text(isResult ? "?" : label.title).font(.system(size: 13, weight: .semibold))
             }
         }
-        .foregroundStyle(isResult ? Color.white : (isEmpty ? Color.secondary : (editing ? Color.white : Color.orange)))
+        .foregroundStyle(isResult ? Color.white : (isEmpty ? Color.secondary : (editing ? Color.white : Color.brand)))
         .padding(.horizontal, 7)
         .frame(minHeight: 24)
-        .background(isResult ? Color.orange : Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 7))
+        .background(isResult ? Color.brand : Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 7))
         .overlay(
             RoundedRectangle(cornerRadius: 7)
-                .stroke(isResult ? Color.clear : (isEmpty ? Color.secondary : Color.orange),
+                .stroke(isResult ? Color.clear : (isEmpty ? Color.secondary : Color.brand),
                         style: StrokeStyle(lineWidth: editing ? 2 : 1.5, dash: isEmpty ? [4, 3] : []))
         )
-        .shadow(color: editing ? Color.orange.opacity(0.5) : .clear, radius: 5)
+        .shadow(color: editing ? Color.brand.opacity(0.5) : .clear, radius: 5)
         .fixedSize()
     }
 }
@@ -251,7 +251,8 @@ struct ToolKeypad: View {
             .padding(.horizontal, 10)
             .padding(.top, 8)
             .padding(.bottom, 6)
-            .background(.bar)
+            .background(Color.charcoal)
+            .overlay(alignment: .top) { Divider() }
         }
     }
 
@@ -275,8 +276,8 @@ struct Sketch {
     let size: CGSize
 
     var line: Color { Color.primary.opacity(0.85) }
-    var light: Color { Color.orange.opacity(0.12) }
-    var mid: Color { Color.orange.opacity(0.28) }
+    var light: Color { Color.brand.opacity(0.12) }
+    var mid: Color { Color.brand.opacity(0.28) }
 
     func p(_ point: P) -> CGPoint { CGPoint(x: point.0 * size.width, y: point.1 * size.height) }
 
@@ -351,7 +352,7 @@ struct Sketch {
             let point = CGPoint(x: c.x + r * cos(radians), y: c.y - r * sin(radians))
             if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
         }
-        context.stroke(path, with: .color(Color.orange), lineWidth: 1.5)
+        context.stroke(path, with: .color(Color.brand), lineWidth: 1.5)
     }
 
     func grid() {

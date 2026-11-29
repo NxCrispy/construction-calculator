@@ -35,15 +35,15 @@ struct MeasureField: View {
                 Spacer()
                 if editing {
                     MeasureLine(text: store.toolEditText.isEmpty ? " " : store.toolEditText, size: 17)
-                    Rectangle().fill(Color.orange).frame(width: 2, height: 18)
+                    Rectangle().fill(Color.brand).frame(width: 2, height: 18)
                 } else {
                     Text(value.map { format($0) } ?? placeholder)
-                        .foregroundStyle(value == nil ? Color.secondary : Color.orange)
+                        .foregroundStyle(value == nil ? Color.secondary : Color.brand)
                         .multilineTextAlignment(.trailing)
                 }
             }
         }
-        .listRowBackground(editing ? Color.orange.opacity(0.15) : nil)
+        .listRowBackground(editing ? Color.brand.opacity(0.15) : nil)
         .swipeActions {
             if value != nil {
                 Button("Clear", role: .destructive) { store.toolValues[key] = nil }
@@ -72,7 +72,7 @@ struct PresetRow: View {
                     .font(.callout)
             }
         }
-        .tint(.orange)
+        .tint(.brand)
     }
 }
 
@@ -95,7 +95,7 @@ struct ResultRow: View {
             Spacer()
             Text(value)
                 .font(highlight ? .title3.weight(.semibold) : .body)
-                .foregroundStyle(warning ? Color.red : (highlight ? Color.orange : Color.primary))
+                .foregroundStyle(warning ? Color.red : (highlight ? Color.brand : Color.primary))
                 .multilineTextAlignment(.trailing)
         }
         .contextMenu {
@@ -135,7 +135,7 @@ struct CountStepper: View {
             HStack {
                 Text(title)
                 Spacer()
-                Text("\(value)").font(.title3.weight(.semibold)).foregroundStyle(.orange)
+                Text("\(value)").font(.title3.weight(.semibold)).foregroundStyle(.brand)
             }
         }
     }

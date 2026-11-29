@@ -8,7 +8,8 @@ struct BuildCalcApp: App {
         WindowGroup {
             CalculatorView()
                 .environment(store)
-                .tint(.orange)
+                .tint(.brand)
+                .preferredColorScheme(.dark)
         }
     }
 }

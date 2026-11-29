@@ -45,8 +45,18 @@ struct SettingsView: View {
                     tip("2nd key", "Brackets, √, x², xⁿ, π and %. √ of an area gives a length: √(12 ft × 10 ft).")
                     tip("Percent", "100 ft + 10% = 110 ft. 200 × 15% = 30.")
                 }
+                Section {
+                } footer: {
+                    VStack(spacing: 4) {
+                        Text("BuildKey").font(.headline).foregroundStyle(.brand)
+                        Text("Measure. Calculate. Build.")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
+                }
             }
             .navigationTitle("Settings")
+            .charcoalBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -54,7 +64,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .tint(.orange)
+        .tint(.brand)
     }
 
     private func tip(_ title: String, _ detail: String) -> some View {

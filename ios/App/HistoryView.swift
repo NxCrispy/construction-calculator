@@ -28,6 +28,7 @@ struct HistoryView: View {
                 }
             }
             .navigationTitle("History")
+            .charcoalBackground()
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: UUID.self) { id in
                 if let item = store.state.history.first(where: { $0.id == id }) {
@@ -48,7 +49,7 @@ struct HistoryView: View {
                 Button("Clear History", role: .destructive) { store.state.history.removeAll() }
             }
         }
-        .tint(.orange)
+        .tint(.brand)
     }
 
     private func row(_ item: HistoryItem) -> some View {
@@ -83,9 +84,9 @@ struct HistoryView: View {
                     Text(item.steps.isEmpty ? "Steps" : "\(item.allSteps.count) steps")
                         .font(.caption2.weight(.medium))
                 }
-                .foregroundStyle(.orange)
+                .foregroundStyle(.brand)
                 .frame(width: 56, height: 48)
-                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Show steps")
@@ -125,7 +126,7 @@ struct StepsView: View {
                             let answer = store.text(step.result)
                             Text("= " + (answer.exact ? "" : "≈ ") + answer.text)
                                 .font(.system(isFinal ? .title2 : .title3, design: .rounded).weight(.semibold))
-                                .foregroundStyle(isFinal ? Color.orange : Color.primary)
+                                .foregroundStyle(isFinal ? Color.brand : Color.primary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
@@ -154,6 +155,7 @@ struct StepsView: View {
             }
         }
         .navigationTitle(steps.count == 1 ? "1 step" : "\(steps.count) steps")
+        .charcoalBackground()
         .navigationBarTitleDisplayMode(.inline)
     }
 }

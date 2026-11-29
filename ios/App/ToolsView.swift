@@ -52,11 +52,12 @@ struct ToolsView: View {
                             Text(tool.subtitle).font(.caption).foregroundStyle(.secondary)
                         }
                     } icon: {
-                        Image(systemName: tool.icon).foregroundStyle(.orange)
+                        Image(systemName: tool.icon).foregroundStyle(.brand)
                     }
                 }
             }
             .navigationTitle("Tools")
+            .charcoalBackground()
             .navigationDestination(for: Tool.self) { tool in
                 switch tool {
                 case .stairs: StairsTool()
@@ -75,7 +76,7 @@ struct ToolsView: View {
                 }
             }
         }
-        .tint(.orange)
+        .tint(.brand)
     }
 }
 
@@ -171,11 +172,11 @@ struct StairsTool: View {
                     s.stroke(shape.profile, color: over ? Color.red : nil)
                     s.stroke([(0.04, shape.y0), (max(shape.end, shape.xe) + 0.02, shape.y0)], width: 1.5)
                     if let l = shape.landing {
-                        s.stroke([(shape.x0, shape.y0), (l.x0, l.y)], width: 1.5, color: .orange, dashed: true)
-                        s.stroke([(l.x1, l.y), (shape.xe, shape.ye)], width: 1.5, color: .orange, dashed: true)
+                        s.stroke([(shape.x0, shape.y0), (l.x0, l.y)], width: 1.5, color: Color.brand, dashed: true)
+                        s.stroke([(l.x1, l.y), (shape.xe, shape.ye)], width: 1.5, color: Color.brand, dashed: true)
                         s.fill([(l.x0, l.y), (l.x1, l.y), (l.x1, l.y + 0.025), (l.x0, l.y + 0.025)], color: s.mid)
                     } else {
-                        s.stroke([(shape.x0, shape.y0), (shape.xe, shape.ye)], width: 1.5, color: .orange, dashed: true)
+                        s.stroke([(shape.x0, shape.y0), (shape.xe, shape.ye)], width: 1.5, color: Color.brand, dashed: true)
                     }
                     s.angleArc(at: (shape.x0, shape.y0), radius: 0.08, from: 0, to: shape.angle)
                     s.dimension((shape.end + 0.03, shape.ye), (shape.end + 0.03, shape.y0))
@@ -220,6 +221,7 @@ struct StairsTool: View {
             }
         }
         .navigationTitle("Stairs")
+        .charcoalBackground()
         .toolKeypad(order)
         .onDisappear { store.toolEdit = nil }
         .onChange(of: values["stairs.rise"]) { risers = nil }
@@ -307,6 +309,7 @@ struct PitchTool: View {
             }
         }
         .navigationTitle("Roof pitch")
+        .charcoalBackground()
         .toolKeypad(order)
         .onDisappear { store.toolEdit = nil }
     }
@@ -373,7 +376,7 @@ struct DiagonalTool: View {
                         .font(.caption)
                     }
                 }
-                .tint(.orange)
+                .tint(.brand)
             } footer: {
                 Text("Fill in any 2 and the 3rd updates. Change a box and the other one keeps up.")
             }
@@ -393,6 +396,7 @@ struct DiagonalTool: View {
             }
         }
         .navigationTitle("Diagonal / square")
+        .charcoalBackground()
         .toolKeypad(order)
         .onDisappear { store.toolEdit = nil }
     }
@@ -449,6 +453,7 @@ struct LayoutTool: View {
             }
         }
         .navigationTitle("Layout marks")
+        .charcoalBackground()
         .toolKeypad(order)
         .onDisappear { store.toolEdit = nil }
     }
@@ -506,6 +511,7 @@ struct EvenSpacingTool: View {
             }
         }
         .navigationTitle("Even spacing")
+        .charcoalBackground()
         .toolKeypad(order)
         .onDisappear { store.toolEdit = nil }
         .onChange(of: values["even.length"]) { pieces = nil }
@@ -654,6 +660,7 @@ struct WallPanelsTool: View {
             }
         }
         .navigationTitle("Wall panels")
+        .charcoalBackground()
         .toolKeypad(order)
         .onDisappear { store.toolEdit = nil }
     }
@@ -780,6 +787,7 @@ struct RakeWallTool: View {
             }
         }
         .navigationTitle("Rake wall")
+        .charcoalBackground()
         .toolKeypad(order)
         .onDisappear { store.toolEdit = nil }
     }
@@ -887,6 +895,7 @@ struct ConcreteTool: View {
             }
         }
         .navigationTitle("Concrete")
+        .charcoalBackground()
         .toolKeypad(order)
         .onDisappear { store.toolEdit = nil }
     }

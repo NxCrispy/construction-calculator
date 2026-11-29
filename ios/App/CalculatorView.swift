@@ -48,6 +48,7 @@ struct CalculatorView: View {
             .padding(.horizontal, 14)
             .padding(.bottom, 6)
         }
+        .background(Color.charcoal.ignoresSafeArea())
         .sheet(isPresented: $showHistory) { HistoryView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showTools) { ToolsView() }
@@ -65,7 +66,7 @@ struct CalculatorView: View {
                 Spacer()
                 Button("Use") { use(input) }.fontWeight(.semibold)
             }
-            .tint(.orange)
+            .tint(.brand)
             .padding(.horizontal, 6)
             .padding(.top, 12)
         } else {
@@ -154,7 +155,7 @@ struct CalculatorView: View {
                         .accessibilityLabel("about")
                 }
                 FittedMeasure(text: mainLine, sizes: [46, 40, 34, 29, 25])
-                    .foregroundStyle(state.showingResult ? Color.orange : Color.primary)
+                    .foregroundStyle(state.showingResult ? Color.brand : Color.primary)
             }
             // The answer in the other system (metric under feet, feet under mm). Tap to switch.
             Button { store.press(.convert) } label: {
@@ -367,7 +368,7 @@ struct KeyStyle: ButtonStyle {
         switch kind {
         case .digit, .fraction: return Color(.secondarySystemBackground)
         case .function, .unit: return Color(.tertiarySystemFill)
-        case .op, .equals, .selected: return Color.orange
+        case .op, .equals, .selected: return Color.brand
         }
     }
 }
@@ -524,7 +525,7 @@ struct ValueInputSheet: View {
     var body: some View {
         CalculatorView(input: input)
             .environment(store)
-            .tint(.orange)
+            .tint(.brand)
             .onAppear {
                 if let current, store.state.tokens.isEmpty {
                     store.state.tokens = [.answer(current)]
