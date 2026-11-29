@@ -434,7 +434,8 @@ struct TrimLayout {
         // Room the text needs along the line: its width, or for level text beside an upright line, its height.
         let ux = abs(b.x - a.x) / max(length, 0.001), uy = abs(b.y - a.y) / max(length, 0.001)
         let along = level ? ux * size.width + uy * size.height : size.width
-        if length < along + 18 {
+        // Level text sits beside the line, clear of the arrows, so it never needs to move past the end.
+        if !level && length < along + 18 {
             // Too short for the text between the arrows: put it outside, past the end.
             let u = CGPoint(x: (b.x - a.x) / max(length, 0.001), y: (b.y - a.y) / max(length, 0.001))
             let push = (level ? abs(u.x) * size.width / 2 + abs(u.y) * size.height / 2 : size.width / 2) + 12
