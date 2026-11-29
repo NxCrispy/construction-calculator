@@ -244,10 +244,10 @@ struct StairsTool: View {
             labels.append(store.resultLabel("upper", "Upper stringer", cl((l.x1 + shape.xe) / 2 - 0.1, 0.12, 0.8),
                                             cl((l.y + shape.ye) / 2 - 0.08, 0.08, 0.8), r?.upperStringer.map { store.length($0) }))
         } else {
-            labels.append(store.resultLabel("angle", "Angle", cl(shape.x0 + 0.22, 0.1, 0.85), 0.81,
+            labels.append(store.resultLabel("angle", "Angle", shape.x0 + 0.2, shape.y0 - 0.05,
                                             r?.angle.map { store.number($0, places: 1) + "°" }))
-            labels.append(store.resultLabel("stringer", "Stringer", cl((shape.x0 + shape.xe) / 2 - 0.07, 0.12, 0.8),
-                                            cl((shape.y0 + shape.ye) / 2 - 0.11, 0.1, 0.8), r?.stringer.map { store.length($0) }))
+            labels.append(store.resultLabel("stringer", "Stringer", cl((shape.x0 + shape.xe) / 2 + 0.14, 0.12, 0.8),
+                                            cl((shape.y0 + shape.ye) / 2 + 0.12, 0.1, 0.8), r?.stringer.map { store.length($0) }))
         }
         return labels
     }
@@ -278,23 +278,33 @@ struct PitchTool: View {
                     Text("Angle and run").tag(true)
                 }
                 .pickerStyle(.segmented)
-                ToolDiagram(aspect: 1.5, labels: [
+                let g = Gable(angle: p?.angle ?? 26.57)
+                ToolDiagram(aspect: Gable.aspect, labels: [
+                    store.inputLabel("pitch.run", "Run", (g.cx + g.right) / 2, g.dimY),
                     byAngle
-                        ? store.resultLabel("rise", "Rise", 0.88, 0.52, p.map { store.length($0.rise) })
-                        : store.inputLabel("pitch.rise", "Rise", 0.88, 0.52),
-                    store.inputLabel("pitch.run", "Run", 0.47, 0.9),
+                        ? store.resultLabel("rise", "Rise", g.riseX, (g.peak + g.eaveTop) / 2, p.map { store.length($0.rise) })
+                        : store.inputLabel("pitch.rise", "Rise", g.riseX, (g.peak + g.eaveTop) / 2),
                     byAngle
-                        ? store.inputLabel("pitch.angle", "Angle", 0.33, 0.7, kind: .number, suffix: "°")
-                        : store.resultLabel("angle", "Angle", 0.33, 0.7, angleText),
-                    store.resultLabel("rafter", "Rafter", 0.42, 0.42, p.map { store.length($0.rafter) }),
-                    store.resultLabel("pitch", "Pitch", 0.2, 0.2, p.map { store.number($0.perTwelve, places: 2) + " / 12" }),
+                        ? store.inputLabel("pitch.angle", "Angle", g.left + 0.2, g.base - 0.05, kind: .number, suffix: "°")
+                        : store.resultLabel("angle", "Angle", g.left + 0.2, g.base - 0.05, angleText),
+                    store.resultLabel("rafter", "Rafter", (g.left + g.cx) / 2 - 0.07, (g.peak + g.eaveTop) / 2 - 0.08,
+                                      p.map { store.length($0.rafter) }),
+                    store.resultLabel("pitch", "Pitch", 0.13, 0.08, p.map { store.number($0.perTwelve, places: 2) + " / 12" }),
                 ]) { s in
-                    s.fill([(0.12, 0.8), (0.82, 0.8), (0.82, 0.24)])
-                    s.stroke([(0.12, 0.8), (0.82, 0.8), (0.82, 0.24)], closed: true)
-                    s.rightAngle(at: (0.82, 0.8), towardX: -1, towardY: -1)
-                    s.angleArc(at: (0.12, 0.8), radius: 0.12, from: 0, to: 28)
-                    s.dimension((0.9, 0.24), (0.9, 0.8))
-                    s.dimension((0.12, 0.9), (0.82, 0.9))
+                    let roof: [Sketch.P] = [(g.left, g.base), (g.left, g.eaveTop), (g.cx, g.peak), (g.right, g.eaveTop), (g.right, g.base)]
+                    let inner = g.peak + g.thickness * 1.4
+                    s.fill(roof)
+                    s.stroke(roof)
+                    s.stroke([(g.left, g.base), (g.cx, inner), (g.right, g.base)], width: 2)
+                    s.stroke([(g.left, g.base), (g.right, g.base)])
+                    s.stroke([(g.cx, g.base), (g.cx, inner)], width: 2)
+                    s.angleArc(at: (g.left, g.base), radius: 0.1, from: 0, to: g.degrees)
+                    s.ext((g.cx, g.dimY - 0.04), (g.cx, g.peak - 0.03))
+                    s.ext((g.right, g.dimY - 0.04), (g.right, g.eaveTop - 0.03))
+                    s.dimension((g.cx, g.dimY), (g.right, g.dimY))
+                    s.ext((g.cx + 0.03, g.peak), (g.riseX + 0.04, g.peak))
+                    s.ext((g.right + 0.02, g.eaveTop), (g.riseX + 0.04, g.eaveTop))
+                    s.dimension((g.riseX, g.peak), (g.riseX, g.eaveTop))
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
             } footer: {
@@ -312,6 +322,31 @@ struct PitchTool: View {
         .charcoalBackground()
         .toolKeypad(order)
         .onDisappear { store.toolEdit = nil }
+    }
+}
+
+/// Where everything goes in the roof drawing: a gable at your real pitch, sized to fit.
+struct Gable {
+    static let aspect = 1.65
+    let cx = 0.47, base = 0.74, thickness = 0.035
+    let eaveTop: Double, half: Double, peak: Double, left: Double, right: Double, dimY: Double, riseX: Double, degrees: Double
+
+    init(angle: Double) {
+        degrees = min(80, max(3, angle))
+        let a = degrees * .pi / 180
+        eaveTop = base - thickness
+        var half = 0.36
+        var rise = half * tan(a) * Self.aspect
+        if rise > 0.47 {
+            rise = 0.47
+            half = rise / (tan(a) * Self.aspect)
+        }
+        self.half = half
+        peak = eaveTop - rise
+        left = cx - half
+        right = cx + half
+        dimY = max(0.07, peak - 0.12)
+        riseX = right + 0.07
     }
 }
 
@@ -353,7 +388,7 @@ struct DiagonalTool: View {
                 ToolDiagram(aspect: 1.4, labels: [
                     label("diag.a", "Side A", 0.46, 0.9, solve: solve, worked: worked),
                     label("diag.b", "Side B", 0.88, 0.5, solve: solve, worked: worked),
-                    label("diag.c", "Diagonal", 0.4, 0.42, solve: solve, worked: worked),
+                    label("diag.c", "Diagonal", 0.36, 0.4, solve: solve, worked: worked),
                 ]) { s in
                     s.stroke([(0.12, 0.8), (0.12, 0.2), (0.8, 0.2)], width: 1.5, color: .secondary, dashed: true)
                     s.fill([(0.12, 0.8), (0.8, 0.8), (0.8, 0.2)])
@@ -431,16 +466,16 @@ struct LayoutTool: View {
                 SystemPicker()
                 ToolDiagram(aspect: 2.0, labels: [
                     store.inputLabel("layout.length", "Length", 0.5, 0.89),
-                    store.inputLabel("layout.spacing", "On center", 0.36, 0.43),
-                    store.inputLabel("layout.width", "Width", 0.14, 0.27),
-                    store.resultLabel("pieces", "Pieces", 0.78, 0.43, marks.isEmpty ? nil : "\(marks.count)"),
+                    store.inputLabel("layout.spacing", "On center", 0.495, 0.6),
+                    store.inputLabel("layout.width", "Width", 0.2, 0.3),
+                    store.resultLabel("pieces", "Pieces", 0.79, 0.43, marks.isEmpty ? nil : "\(marks.count)"),
                 ]) { s in
                     s.rect(0.04, 0.1, 0.92, 0.05, fill: s.mid)
                     s.rect(0.04, 0.72, 0.92, 0.05, fill: s.mid)
-                    for x in [0.04, 0.24, 0.44, 0.64, 0.92] {
+                    for x in [0.04, 0.33, 0.62, 0.92] {
                         s.rect(x, 0.15, 0.04, 0.57, fill: s.light)
                     }
-                    s.dimension((0.26, 0.6), (0.46, 0.6))
+                    s.dimension((0.35, 0.6), (0.64, 0.6))
                     s.dimension((0.04, 0.89), (0.96, 0.89))
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
@@ -477,23 +512,25 @@ struct EvenSpacingTool: View {
         Form {
             Section {
                 SystemPicker()
-                ToolDiagram(aspect: 2.0, labels: [
-                    store.inputLabel("even.length", "Between posts", 0.5, 0.9),
-                    store.inputLabel("even.width", "Width", 0.5, 0.09),
-                    store.inputLabel("even.gap", "Max gap", 0.79, 0.09),
-                    store.resultLabel("gap", "Gap", 0.43, 0.46, r.map { store.length($0.gap) }),
+                ToolDiagram(aspect: 1.55, labels: [
+                    store.inputLabel("even.length", "Between posts", 0.5, 0.88),
+                    store.inputLabel("even.width", "Width", 0.415, 0.76),
+                    store.resultLabel("gap", "Gap", 0.175, 0.1, r.map { store.length($0.gap) }, bare: true),
                 ]) { s in
-                    s.rect(0.03, 0.14, 0.04, 0.68, fill: s.mid)
-                    s.rect(0.93, 0.14, 0.04, 0.68, fill: s.mid)
-                    s.rect(0.07, 0.2, 0.86, 0.04, fill: s.light)
-                    s.rect(0.07, 0.7, 0.86, 0.04, fill: s.light)
-                    for x in [0.21, 0.36, 0.5, 0.64, 0.79] {
-                        s.rect(x - 0.0125, 0.24, 0.025, 0.46, fill: s.light)
-                    }
-                    s.dimension((0.3725, 0.58), (0.4875, 0.58))
-                    s.dimension((0.07, 0.9), (0.93, 0.9))
+                    let xs = [0.25, 0.415, 0.585, 0.75]
+                    let w = 0.024
+                    s.stroke([(0.1, 0.24), (0.1, 0.7)], width: 3)
+                    s.stroke([(0.9, 0.24), (0.9, 0.7)], width: 3)
+                    for x in xs { s.rect(x - w / 2, 0.31, w, 0.37, fill: s.light) }
+                    s.ext((0.1, 0.14), (0.1, 0.22))
+                    s.ext((xs[0] - w / 2, 0.14), (xs[0] - w / 2, 0.29))
+                    s.dimension((0.1, 0.18), (xs[0] - w / 2, 0.18))
+                    s.ext((0.1, 0.73), (0.1, 0.92))
+                    s.ext((0.9, 0.73), (0.9, 0.92))
+                    s.dimension((0.1, 0.88), (0.9, 0.88))
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                MeasureField(title: "Max gap", key: "even.gap")
             } footer: {
                 Text("Equal gaps between every piece and at both ends. For balusters, use your code's max opening.")
             }
@@ -752,22 +789,31 @@ struct RakeWallTool: View {
             Section {
                 SystemPicker()
                 ToolDiagram(aspect: 1.8, labels: [
-                    store.inputLabel("rake.low", "Low side", 0.1, 0.66),
-                    store.inputLabel("rake.high", "High side", 0.86, 0.5),
-                    store.inputLabel("rake.length", "Length", 0.47, 0.91),
-                    store.inputLabel("rake.spacing", "On center", 0.32, 0.72),
-                    store.resultLabel("plate", "Top plate", 0.45, 0.22, r.map { store.length($0.topPlate) }),
-                    store.resultLabel("pitch", "Pitch", 0.62, 0.6, r.map { store.number($0.angle, places: 1) + "°" }),
+                    store.inputLabel("rake.low", "Low side", 0.09, 0.65),
+                    store.inputLabel("rake.high", "High side", 0.9, 0.48),
+                    store.inputLabel("rake.length", "Length", 0.49, 0.91),
+                    store.resultLabel("plate", "Top plate", 0.52, 0.2, r.map { store.length($0.topPlate) }),
+                    store.resultLabel("pitch", "Pitch", 0.27, 0.3, r.map { store.number($0.angle, places: 1) + "°" }),
                 ]) { s in
-                    s.fill([(0.08, 0.8), (0.86, 0.8), (0.86, 0.16), (0.08, 0.5)])
-                    for x in [0.24, 0.4, 0.56, 0.72] {
-                        let top = 0.5 - (x - 0.08) / 0.78 * 0.34
+                    let wall: [Sketch.P] = [(0.18, 0.8), (0.8, 0.8), (0.8, 0.16), (0.18, 0.5)]
+                    s.fill(wall)
+                    for x in [0.304, 0.428, 0.552, 0.676] {
+                        let top = 0.5 - (x - 0.18) / 0.62 * 0.34
                         s.stroke([(x, 0.8), (x, top)], width: 1.5)
                     }
-                    s.stroke([(0.08, 0.8), (0.86, 0.8), (0.86, 0.16), (0.08, 0.5)], closed: true)
-                    s.dimension((0.08, 0.91), (0.86, 0.91))
+                    s.stroke(wall, closed: true)
+                    s.ext((0.18, 0.83), (0.18, 0.95))
+                    s.ext((0.8, 0.83), (0.8, 0.95))
+                    s.dimension((0.18, 0.91), (0.8, 0.91))
+                    s.ext((0.05, 0.5), (0.16, 0.5))
+                    s.ext((0.05, 0.8), (0.16, 0.8))
+                    s.dimension((0.09, 0.5), (0.09, 0.8))
+                    s.ext((0.82, 0.16), (0.94, 0.16))
+                    s.ext((0.82, 0.8), (0.94, 0.8))
+                    s.dimension((0.9, 0.16), (0.9, 0.8))
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                MeasureField(title: "On center", key: "rake.spacing")
                 PresetRow(key: "rake.spacing")
                 MeasureField(title: "Plates (total)", key: "rake.plates", placeholder: "Optional")
             } footer: {
@@ -843,23 +889,31 @@ struct ConcreteTool: View {
                 switch shape {
                 case .slab:
                     ToolDiagram(aspect: 1.6, labels: [
-                        store.inputLabel("concrete.length", "Length", 0.75, 0.68),
-                        store.inputLabel("concrete.width", "Width", 0.24, 0.67),
-                        store.inputLabel("concrete.depth", "Thickness", 0.11, 0.42),
-                        store.resultLabel("volume", "Concrete", 0.52, 0.42, answer),
+                        store.inputLabel("concrete.width", "Width", 0.195, 0.75),
+                        store.inputLabel("concrete.length", "Length", 0.635, 0.73),
+                        store.inputLabel("concrete.depth", "Thickness", 0.89, 0.36),
+                        store.resultLabel("volume", "Concrete", 0.46, 0.49, answer),
                     ]) { s in
-                        s.fill([(0.15, 0.45), (0.48, 0.65), (0.48, 0.77), (0.15, 0.57)], color: s.mid)
-                        s.fill([(0.48, 0.65), (0.88, 0.42), (0.88, 0.54), (0.48, 0.77)], color: s.mid)
-                        s.fill([(0.15, 0.45), (0.55, 0.22), (0.88, 0.42), (0.48, 0.65)])
-                        s.stroke([(0.15, 0.45), (0.55, 0.22), (0.88, 0.42), (0.88, 0.54), (0.48, 0.77), (0.15, 0.57)], closed: true)
-                        s.stroke([(0.15, 0.45), (0.48, 0.65), (0.88, 0.42)], width: 2)
-                        s.stroke([(0.48, 0.65), (0.48, 0.77)], width: 2)
+                        let t = 0.077
+                        let l: Sketch.P = (0.07, 0.54), f: Sketch.P = (0.38, 0.77), r: Sketch.P = (0.845, 0.45), b: Sketch.P = (0.54, 0.21)
+                        func down(_ p: Sketch.P) -> Sketch.P { (p.0, p.1 + t) }
+                        s.fill([l, f, r, b])
+                        s.fill([l, f, down(f), down(l)], color: s.mid)
+                        s.fill([f, r, down(r), down(f)], color: s.mid)
+                        s.stroke([l, b, r, down(r), down(f), down(l)], closed: true)
+                        s.stroke([l, f, r], width: 2)
+                        s.stroke([f, down(f)], width: 2)
+                        s.dimension((0.04, 0.64), (0.35, 0.87))
+                        s.dimension((0.41, 0.89), (0.86, 0.57))
+                        s.ext((0.86, 0.45), (0.91, 0.45))
+                        s.ext((0.86, 0.527), (0.91, 0.527))
+                        s.tick(x: 0.89, from: 0.45, to: 0.527)
                     }
                     .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
                 case .round:
                     ToolDiagram(aspect: 1.6, labels: [
                         store.inputLabel("concrete.diameter", "Diameter", 0.5, 0.1),
-                        store.inputLabel("concrete.holeDepth", "Depth", 0.84, 0.5),
+                        store.inputLabel("concrete.holeDepth", "Depth", 0.79, 0.53),
                         store.resultLabel("volume", "Concrete", 0.5, 0.52, answer),
                     ]) { s in
                         s.fill([(0.3, 0.26), (0.7, 0.26), (0.7, 0.8), (0.3, 0.8)], color: s.light)
@@ -868,7 +922,8 @@ struct ConcreteTool: View {
                         s.stroke([(0.3, 0.26), (0.3, 0.8)])
                         s.stroke([(0.7, 0.26), (0.7, 0.8)])
                         s.ellipse(0.5, 0.26, 0.2, 0.07, fill: s.mid)
-                        s.dimension((0.76, 0.26), (0.76, 0.8))
+                        s.dimension((0.3, 0.1), (0.7, 0.1))
+                        s.dimension((0.79, 0.26), (0.79, 0.8))
                     }
                     .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
                     Stepper("Holes: \(holes)", value: $holes, in: 1...200)

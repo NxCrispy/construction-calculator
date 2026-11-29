@@ -46,7 +46,7 @@ struct ToolDiagram: View {
 
     var body: some View {
         GeometryReader { geo in
-            let points = Self.arrange(labels, in: geo.size)
+            let points = Self.arrange(labels, in: geo.size, lines: lines(in: geo.size))
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in
                     let sketch = Sketch(context: context, size: size)
@@ -76,8 +76,15 @@ struct ToolDiagram: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.08), lineWidth: 1))
     }
 
-    /// Keeps answer tags off each other and off the input tags: each one moves to the nearest clear spot.
-    static func arrange(_ labels: [DiagramLabel], in size: CGSize) -> [CGPoint] {
+    private func lines(in size: CGSize) -> [(Sketch.P, Sketch.P)] {
+        let recorder = LineRecorder()
+        draw(Sketch(context: nil, size: size, recorder: recorder))
+        return recorder.segments
+    }
+
+    /// Keeps answers off the drawing's lines, off each other and off the inputs:
+    /// each one moves to the nearest clear spot.
+    static func arrange(_ labels: [DiagramLabel], in size: CGSize, lines: [(Sketch.P, Sketch.P)] = []) -> [CGPoint] {
         var points = labels.map(\.point)
         guard size.width > 0, size.height > 0 else { return points }
         let boxes: [CGSize] = labels.map { label in
@@ -89,14 +96,28 @@ struct ToolDiagram: View {
         func inside(_ p: CGPoint, _ b: CGSize) -> Bool {
             p.x >= b.width / 2 && p.x <= 1 - b.width / 2 && p.y >= b.height / 2 && p.y <= 1 - b.height / 2
         }
+        func onLine(_ p: CGPoint, _ b: CGSize) -> Bool {
+            lines.contains { segment in
+                let (a, c) = segment
+                let n = max(2, Int((hypot(c.0 - a.0, c.1 - a.1) / 0.004).rounded(.up)))
+                for k in 0...n {
+                    let t = Double(k) / Double(n)
+                    let x = a.0 + (c.0 - a.0) * t
+                    let y = a.1 + (c.1 - a.1) * t
+                    if abs(x - p.x) < b.width / 2 + 0.006 && abs(y - p.y) < b.height / 2 + 0.006 { return true }
+                }
+                return false
+            }
+        }
         func clashes(_ p: CGPoint, _ i: Int) -> Bool {
-            labels.indices.contains { j in
+            if !labels[i].bare && onLine(p, boxes[i]) { return true }
+            return labels.indices.contains { j in
                 j != i && (labels[j].role != .result || j < i)
                     && (boxes[i].width + boxes[j].width) / 2 - abs(p.x - points[j].x) > 0
                     && (boxes[i].height + boxes[j].height) / 2 - abs(p.y - points[j].y) > 0
             }
         }
-        let directions: [(Double, Double)] = [(0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)]
+        let directions: [(Double, Double)] = [(1, 0), (-1, 0), (0, -1), (0, 1), (1, -1), (-1, -1), (1, 1), (-1, 1)]
         for i in labels.indices where labels[i].role == .result {
             let b = boxes[i]
             var p = points[i]
@@ -104,8 +125,8 @@ struct ToolDiagram: View {
             p.y = min(max(p.y, b.height / 2), 1 - b.height / 2)
             points[i] = p
             guard clashes(p, i) else { continue }
-            search: for step in 1...14 {
-                let d = Double(step) * 0.03
+            search: for step in 1...24 {
+                let d = Double(step) * 0.02
                 for (dx, dy) in directions {
                     let c = CGPoint(x: p.x + dx * d * 1.4, y: p.y + dy * d * size.width / size.height)
                     if inside(c, b) && !clashes(c, i) {
@@ -288,10 +309,23 @@ extension View {
 }
 
 /// Simple drawing helpers. Points are fractions of the drawing (0...1).
+/// Collects the lines a drawing makes, so answers can be kept off them.
+final class LineRecorder {
+    var segments: [(Sketch.P, Sketch.P)] = []
+}
+
 struct Sketch {
     typealias P = (Double, Double)
-    let context: GraphicsContext
+    /// nil when only recording where the lines go.
+    let context: GraphicsContext?
     let size: CGSize
+    var recorder: LineRecorder?
+
+    init(context: GraphicsContext?, size: CGSize, recorder: LineRecorder? = nil) {
+        self.context = context
+        self.size = size
+        self.recorder = recorder
+    }
 
     var line: Color { Color.brand }
     var light: Color { Color.brand.opacity(0.03) }
@@ -308,13 +342,18 @@ struct Sketch {
         return path
     }
 
-    func stroke(_ points: [P], closed: Bool = false, width: CGFloat = 2, color: Color? = nil, dashed: Bool = false) {
-        context.stroke(path(points, closed: closed), with: .color(color ?? line),
+    func stroke(_ points: [P], closed: Bool = false, width: CGFloat = 2, color: Color? = nil, dashed: Bool = false,
+                record: Bool = true) {
+        if record, let recorder {
+            let all = closed && !points.isEmpty ? points + [points[0]] : points
+            for i in all.indices.dropFirst() { recorder.segments.append((all[i - 1], all[i])) }
+        }
+        context?.stroke(path(points, closed: closed), with: .color(color ?? line),
                        style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: dashed ? [6, 5] : []))
     }
 
     func fill(_ points: [P], color: Color? = nil) {
-        context.fill(path(points, closed: true), with: .color(color ?? light))
+        context?.fill(path(points, closed: true), with: .color(color ?? light))
     }
 
     func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double, fill color: Color? = nil, width: CGFloat = 2) {
@@ -327,8 +366,8 @@ struct Sketch {
         let rect = CGRect(x: (cx - rx) * size.width, y: (cy - ry) * size.height,
                           width: 2 * rx * size.width, height: 2 * ry * size.height)
         let shape = Path(ellipseIn: rect)
-        if let color { context.fill(shape, with: .color(color)) }
-        context.stroke(shape, with: .color(line), lineWidth: width)
+        if let color { context?.fill(shape, with: .color(color)) }
+        context?.stroke(shape, with: .color(line), lineWidth: width)
     }
 
     /// Small square in a corner to show a right angle.
@@ -342,7 +381,7 @@ struct Sketch {
     /// A thin measurement line with arrows at both ends.
     func dimension(_ a: P, _ b: P) {
         let color = Color.secondary
-        stroke([a, b], width: 1, color: color)
+        stroke([a, b], width: 1, color: color, record: false)
         arrowHead(at: a, from: b, color: color)
         arrowHead(at: b, from: a, color: color)
     }
@@ -356,7 +395,7 @@ struct Sketch {
         path.move(to: CGPoint(x: t.x - length * cos(angle - .pi / 7), y: t.y - length * sin(angle - .pi / 7)))
         path.addLine(to: t)
         path.addLine(to: CGPoint(x: t.x - length * cos(angle + .pi / 7), y: t.y - length * sin(angle + .pi / 7)))
-        context.stroke(path, with: .color(color), lineWidth: 1.2)
+        context?.stroke(path, with: .color(color), lineWidth: 1.2)
     }
 
     /// An arc showing an angle at `center`, from `start` to `end` degrees (0 = right, 90 = up).
@@ -364,13 +403,31 @@ struct Sketch {
         let c = p(center)
         let r = radius * size.width
         var path = Path()
+        var points: [P] = []
         for step in 0...24 {
             let degrees = start + (end - start) * Double(step) / 24
             let radians = degrees * .pi / 180
             let point = CGPoint(x: c.x + r * cos(radians), y: c.y - r * sin(radians))
+            points.append((point.x / max(size.width, 1), point.y / max(size.height, 1)))
             if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
         }
-        context.stroke(path, with: .color(Color.brand), lineWidth: 1.5)
+        if let recorder {
+            for i in points.indices.dropFirst() { recorder.segments.append((points[i - 1], points[i])) }
+        }
+        context?.stroke(path, with: .color(Color.brand), lineWidth: 1.5)
+    }
+
+    /// A thin extension line from the drawing out to a dimension.
+    func ext(_ a: P, _ b: P) {
+        context?.stroke(path([a, b]), with: .color(Color.secondary.opacity(0.8)), lineWidth: 0.8)
+    }
+
+    /// A short vertical dimension with flat ends (for thin things like a slab's thickness).
+    func tick(x: Double, from y0: Double, to y1: Double) {
+        let t = 0.018
+        for (a, b) in [((x, y0), (x, y1)), ((x - t, y0), (x + t, y0)), ((x - t, y1), (x + t, y1))] {
+            context?.stroke(path([a, b]), with: .color(Color.secondary), lineWidth: 1)
+        }
     }
 
     func grid() {
@@ -380,6 +437,6 @@ struct Sketch {
         while x < size.width { path.move(to: CGPoint(x: x, y: 0)); path.addLine(to: CGPoint(x: x, y: size.height)); x += step }
         var y: CGFloat = step
         while y < size.height { path.move(to: CGPoint(x: 0, y: y)); path.addLine(to: CGPoint(x: size.width, y: y)); y += step }
-        context.stroke(path, with: .color(Color.gray.opacity(0.12)), lineWidth: 0.5)
+        context?.stroke(path, with: .color(Color.gray.opacity(0.12)), lineWidth: 0.5)
     }
 }
