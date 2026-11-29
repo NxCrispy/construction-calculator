@@ -141,7 +141,7 @@ struct TrimItemScreen: View {
 
 // MARK: - The drawing editor
 
-enum TrimEditorMode { case draw, select, face }
+enum TrimEditorMode { case draw, select, face, angle }
 
 private enum TrimDrag {
     case none, pan(CGPoint), dimension(Int), finish(Vec2), draw(fromStart: Bool)
@@ -164,6 +164,8 @@ struct TrimEditor: View {
     @State private var rubber: (CGPoint, CGPoint)?
     /// Freehand: the finger's path while drawing.
     @State private var stroke: [CGPoint] = []
+    /// The last finger stroke as drawn (faint), so you can see how it was straightened.
+    @State private var ghost: [Vec2] = []
     @State private var startPlaced = false
     /// Drawing style: one freehand stroke, or tap each corner (point to point).
     @AppStorage("trimFreehand") private var freehand = true
@@ -226,9 +228,10 @@ struct TrimEditor: View {
 
     private var modeTitle: String {
         switch mode {
-        case .draw: return tx("Drawing")
-        case .select: return tx("Select")
+        case .draw: return freehand ? tx("Freehand") : tx("Draw")
+        case .select: return ""
         case .face: return tx("Tap the finished side")
+        case .angle: return tx("Tap a corner")
         }
     }
 
@@ -256,6 +259,14 @@ struct TrimEditor: View {
                             let p = view.point(current.profile.start)
                             cg.setFillColor(TrimStyle.screen.line)
                             cg.fillEllipse(in: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8))
+                        }
+                        if ghost.count > 1 {
+                            cg.setStrokeColor(TrimStyle.screen.selection.copy(alpha: 0.35) ?? TrimStyle.screen.selection)
+                            cg.setLineWidth(2)
+                            cg.setLineDash(phase: 0, lengths: [4, 4])
+                            cg.addLines(between: ghost.map(view.point))
+                            cg.strokePath()
+                            cg.setLineDash(phase: 0, lengths: [])
                         }
                         if stroke.count > 1 {
                             cg.setStrokeColor(TrimStyle.screen.selection)
@@ -300,16 +311,11 @@ struct TrimEditor: View {
     }
 
     private var toolbar: some View {
+        VStack(spacing: 4) {
         HStack(spacing: 4) {
-            tool(tx("Draw"), "scribble", active: mode == .draw) { calc.endEdit(); mode = .draw; selection = nil }
-            tool(tx("Select"), "hand.tap", active: mode == .select) { mode = .select }
-            Menu {
-                Button(tx("At the start")) { addHem(.start) }
-                Button(tx("At the end")) { addHem(.end) }
-            } label: { toolLabel(tx("Hem"), "arrow.uturn.left.square") }
-            .accessibilityLabel(tx("Hem"))
-            tool(tx("Face"), "paintbrush.pointed", active: mode == .face) { calc.endEdit(); mode = .face; selection = nil }
-            tool(tx("Undo"), "arrow.uturn.backward", enabled: trims.canUndo(itemID)) { calc.toolEdit = nil; trims.undo(orderID, itemID); selection = nil }
+            tool(tx("Draw"), "pencil.line", active: mode == .draw && !freehand) { pen(freehand: false) }
+            tool(tx("Freehand"), "scribble", active: mode == .draw && freehand) { pen(freehand: true) }
+            tool(tx("Undo"), "arrow.uturn.backward", enabled: trims.canUndo(itemID)) { calc.toolEdit = nil; trims.undo(orderID, itemID); selection = nil; ghost = [] }
             tool(tx("Redo"), "arrow.uturn.forward", enabled: trims.canRedo(itemID)) { calc.toolEdit = nil; trims.redo(orderID, itemID); selection = nil }
             tool(tx("Delete"), "trash", enabled: selection != nil || (mode == .face && item.profile.finishedFace != nil)) {
                 if mode == .face && selection == nil { selection = .finishLabel }
@@ -328,7 +334,6 @@ struct TrimEditor: View {
                         fit()
                     }
                     Menu {
-                        Button(tx("90° clockwise")) { rotate(-90) }
                         Button(tx("90° counter-clockwise")) { rotate(90) }
                         Button(tx("180°")) { rotate(180) }
                         Button(tx("45° clockwise")) { rotate(-45) }
@@ -347,6 +352,18 @@ struct TrimEditor: View {
                 toolLabel(tx("More"), "ellipsis.circle")
             }
             .accessibilityLabel(tx("More"))
+        }
+        HStack(spacing: 4) {
+            Menu {
+                Button(tx("At the start")) { addHem(.start) }
+                Button(tx("At the end")) { addHem(.end) }
+            } label: { toolLabel(tx("Hem"), "arrow.uturn.left.square") }
+            .accessibilityLabel(tx("Hem"))
+            .disabled(item.profile.segments.isEmpty)
+            tool(tx("Angle"), "angle", active: mode == .angle, enabled: item.profile.segments.count > 1) { angleTool() }
+            tool(tx("Face"), "paintbrush.pointed", active: mode == .face, enabled: !item.profile.segments.isEmpty) { calc.endEdit(); mode = .face; selection = nil }
+            tool(tx("Rotate 90°"), "rotate.right", enabled: !item.profile.segments.isEmpty) { rotate(-90) }
+        }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -403,20 +420,17 @@ struct TrimEditor: View {
         return VStack(alignment: .leading, spacing: 8) {
             switch mode {
             case .draw:
-                Picker(tx("Drawing style"), selection: $freehand) {
-                    Text(tx("Freehand")).tag(true)
-                    Text(tx("Point to point")).tag(false)
-                }
-                .pickerStyle(.segmented)
                 Text(freehand
                      ? tx("Draw the shape with your finger in one stroke. It's straightened for you; then tap each section to type its exact length. Start at an end of the drawing to add to it.")
                      : (p.segments.isEmpty && !startPlaced ? tx("Tap where the profile starts.")
                         : tx("Tap or drag to add a section, then type its exact length. Drag from the first point to add at the start.")))
                     .font(.footnote).foregroundStyle(.secondary)
+            case .angle:
+                Text(tx("Tap a corner to type its angle.")).font(.footnote).foregroundStyle(.secondary)
             case .face:
                 Text(tx("Tap the side of the drawing that is finished (painted). Delete removes it.")).font(.footnote).foregroundStyle(.secondary)
             case .select:
-                Text(tx("Tap a section to type its length, or a corner for its angle. Drag a measurement to move it.")).font(.footnote).foregroundStyle(.secondary)
+                Text(tx("Tap a section to type its length, or a corner for its angle. Draw: tap each corner. Freehand: draw with your finger.")).font(.footnote).foregroundStyle(.secondary)
             }
             if !p.segments.isEmpty {
                 HStack {
@@ -670,6 +684,23 @@ struct TrimEditor: View {
         mode = .select
     }
 
+    /// Draw / Freehand buttons: tap to start drawing that way, tap again to stop.
+    private func pen(freehand f: Bool) {
+        calc.endEdit()
+        selection = nil
+        if mode == .draw && freehand == f { mode = .select } else { mode = .draw; freehand = f }
+    }
+
+    /// Angle: edits the selected corner, or waits for you to tap one.
+    private func angleTool() {
+        switch selection {
+        case .bend?, .segment?: editAngle()
+        default:
+            calc.endEdit()
+            mode = mode == .angle ? .select : .angle
+        }
+    }
+
     private func editAngle() {
         var i: Int?
         switch selection {
@@ -748,10 +779,16 @@ struct TrimEditor: View {
 
     private func tap(_ p: CGPoint) {
         switch mode {
+        case .draw where freehand:
+            select(at: p)
         case .draw:
             // Point to point: the first tap places the start, each tap after adds a section to there.
-            guard !freehand else { break }
-            if item.profile.segments.isEmpty && !startPlaced {
+            // Tapping a section or corner of the drawing (away from its end) still opens it for editing.
+            let g = TrimGeometry(item.profile, thickness: item.material.thickness)
+            let end = view.point(g.points[g.points.count - 1])
+            if !item.profile.segments.isEmpty, hypot(p.x - end.x, p.y - end.y) > 24, currentLayout().hitTest(p) != nil {
+                select(at: p)
+            } else if item.profile.segments.isEmpty && !startPlaced {
                 let w = snapPoint(view.world(p))
                 trims.updateItem(orderID, itemID) { $0.profile.start = w }
                 startPlaced = true
@@ -760,7 +797,17 @@ struct TrimEditor: View {
             }
         case .face:
             chooseFace(at: p)
+        case .angle:
+            if case .bend(let i)? = currentLayout().hitTest(p) {
+                selection = .bend(i)
+                editAngle()
+            }
         case .select:
+            select(at: p)
+        }
+    }
+
+    private func select(at p: CGPoint) {
             let hit = currentLayout().hitTest(p)
             switch hit {
             case .dimension(let i)?:
@@ -782,7 +829,6 @@ struct TrimEditor: View {
                 selection = nil
                 calc.endEdit()
             }
-        }
     }
 
     private func dragged(_ state: UIGestureRecognizer.State, _ p: CGPoint, _ t: CGPoint) {
@@ -793,6 +839,7 @@ struct TrimEditor: View {
             case .draw where freehand:
                 drag = .draw(fromStart: false)
                 stroke = [start]
+                ghost = []
             case .draw:
                 // Point to point: drag from the last point (or the first one) to where the next corner goes.
                 let g = TrimGeometry(item.profile, thickness: item.material.thickness)
@@ -816,7 +863,7 @@ struct TrimEditor: View {
                 default:
                     drag = .pan(view.offset)
                 }
-            case .face:
+            case .face, .angle:
                 drag = .pan(view.offset)
             }
             dragged(.changed, p, t)
@@ -983,6 +1030,7 @@ struct TrimEditor: View {
                 item.profile = p
             }
         }
+        ghost = screen.map { view.world($0) }
         startPlaced = true
         mode = .select
         selection = nil
