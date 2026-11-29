@@ -62,12 +62,21 @@ enum TrimPDF {
         let rows: CGFloat = options.landscape ? 2 : 3
         let trimWidth = (fullWidth - CGFloat(columns - 1) * 14) / CGFloat(columns)
 
-        let info = projectLines(order, l)
+        // Project on one line (notes on the next), so the trims get the page.
+        let project = [order.projectName, order.jobsite, order.company, order.supplier, order.contact, order.phone]
+            .filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        var infoLines = wrap(project, width: fullWidth, font: font(8.5, bold: true)).filter { !$0.isEmpty }
+        let noteLines = order.notes.isEmpty ? [] : wrap(tr("Notes", l) + (l == .fr ? " : " : ": ") + order.notes, width: fullWidth, font: font(8))
+        infoLines += noteLines
         var infoHeight: CGFloat = 0
-        if !info.isEmpty {
-            infoHeight = labelValueHeight(info, width: fullWidth, columns: 2) + 10
+        if !infoLines.isEmpty {
+            infoHeight = CGFloat(infoLines.count) * 11 + 8
+            let boldCount = infoLines.count - noteLines.count
             blocks.append(Block(height: infoHeight, width: fullWidth) { ctx, r in
-                drawLabelValues(info, in: r, columns: 2, style: style, ctx: ctx, language: l)
+                for (k, line) in infoLines.enumerated() {
+                    TrimText.draw(line, topLeft: CGPoint(x: r.minX, y: r.minY + CGFloat(k) * 11), font: font(k < boldCount ? 8.5 : 8, bold: k < boldCount),
+                                  color: style.text, in: ctx)
+                }
             })
         }
         // A little under a third (half in landscape) of the page, so rounding never pushes a row over.
@@ -79,13 +88,6 @@ enum TrimPDF {
             let h = max(blockHeight, 20 + drawingHeight + 5 + specHeight + 9)
             blocks.append(Block(height: h, width: trimWidth) { ctx, r in
                 drawTrim(item, number: index + 1, lines: lines, in: r, drawingHeight: drawingHeight, options: options, style: style, ctx: ctx)
-            })
-        }
-        if items.count > 1 {
-            let rows = items.map { summaryRow($0.element, number: $0.offset + 1, options: options) }
-            let h = CGFloat(rows.count + 1) * 14 + 30
-            blocks.append(Block(height: h, width: fullWidth) { ctx, r in
-                drawSummary(rows, in: r, style: style, ctx: ctx, language: l)
             })
         }
 

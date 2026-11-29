@@ -117,7 +117,7 @@ for (name, options) in setups {
 let en = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .en, layout: .detailed)))
 let fr = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .fr, layout: .detailed)))
 for needle in ["TRIM INSTALLATION", "A-1024", "Trim #1", "Base flashing", "Bottom of all walls", "12 pcs × 10'", "120 lin. ft", "BLACK",
-               "Installed coverage", "118' 2\"", "North wall", "Charcoal", "QC-8832", "0.032\"", "Drip kick", "Schematic drawing"] {
+               "Installed coverage", "118' 2\" (2\" overlaps)", "123 Main St", "Deliver Monday.", "North wall", "Charcoal", "QC-8832", "0.032\"", "Drip kick", "Schematic drawing"] {
     check(en.contains(needle), "install en: contains \(needle)")
 }
 for needle in ["POSE DES MOULURES", "Moulure #1", "12 morceaux de 10 pi", "120 pi lin.", "NOIR", "BLANC",
@@ -149,7 +149,7 @@ var six = order
 six.items = (0..<6).map { k in item(TrimTemplate.allCases[k], "Trim \(k + 1)") }
 for landscape in [false, true] {
     let pages = PDFDocument(data: TrimPDF.make(six, options: TrimPDFOptions(landscape: landscape, layout: .detailed)))?.pageCount ?? 0
-    check(pages == 1 || (pages == 2 && landscape == false), "install sheet: six trims on one page (landscape \(landscape), \(pages) pages)")
+    check(pages == 1, "install sheet: six trims on one page (landscape \(landscape), \(pages) pages)")
 }
 try? TrimPDF.make(big, options: TrimPDFOptions(language: .en, colour: true, layout: .form)).write(to: outDir.appendingPathComponent("form-en-12.pdf"))
 try? TrimPDF.make(big, options: TrimPDFOptions(language: .en, layout: .detailed)).write(to: outDir.appendingPathComponent("install-en-12.pdf"))
