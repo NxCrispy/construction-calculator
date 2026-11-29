@@ -960,11 +960,13 @@ struct TrimSettingsSheet: View {
                 } footer: {
                     Text(tx("Changing this keeps the numbers you typed and redraws the part from them. Outside dimensions are the usual way to order."))
                 }
-                Section(tx("Rounding")) {
+                Section {
                     Picker(tx("Show fractions to"), selection: $store.library.settings.precision) {
                         ForEach([2, 4, 8, 16, 32, 64], id: \.self) { Text("1/\($0)\"").tag($0) }
                         Text(tx("Decimal inches")).tag(0)
                     }
+                } header: {
+                    Text(tx("Rounding"))
                 } footer: {
                     Text(tx("Only what's shown is rounded. Your exact numbers are kept."))
                 }
