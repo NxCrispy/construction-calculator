@@ -121,7 +121,7 @@ for needle in ["TRIM INSTALLATION", "A-1024", "Trim #1", "Base flashing", "Botto
     check(en.contains(needle), "install en: contains \(needle)")
 }
 for needle in ["POSE DES MOULURES", "Moulure #1", "12 morceaux de 10 pi", "120 pi lin.", "NOIR", "BLANC",
-               "0,032 po", "Chantier", "Dessin schématique", "Larmier"] {
+               "0,032 po", "123 Main St", "Dessin schématique", "Larmier"] {
     check(fr.contains(needle), "install fr: contains \(needle)")
 }
 let formEN = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .en, layout: .form)))
