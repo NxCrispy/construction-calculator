@@ -357,16 +357,20 @@ struct TrimLayout {
                     let end = CGPoint(x: at.x + n.x * 4, y: at.y + n.y * 4)
                     for turn in [0, 0.6, -0.6] as [CGFloat] {
                         let dir = CGPoint(x: n.x * cos(turn) - n.y * sin(turn), y: n.x * sin(turn) + n.y * cos(turn))
-                        for dist in [fontSize * 2.6, fontSize * 4, fontSize * 5.5, fontSize * 7] {
+                        for dist in [fontSize * 2.6, fontSize * 4, fontSize * 5.5, fontSize * 7, fontSize * 9] {
                             let c = CGPoint(x: at.x + dir.x * dist, y: at.y + dir.y * dist)
                             let rect = CGRect(x: c.x - finishLabelSize.width / 2 - 3, y: c.y - finishLabelSize.height / 2 - 2,
                                               width: finishLabelSize.width + 6, height: finishLabelSize.height + 4)
                             let edge = CGPoint(x: min(max(end.x, rect.minX), rect.maxX), y: min(max(end.y, rect.minY), rect.maxY))
                             var score = dist / fontSize * 0.3 + CGFloat(rank) * 0.4 + abs(turn) + abs(t - 0.5)
-                            if blocked(rect) { score += 20 }
-                            if dimLines.contains(where: { Self.segment($0.0, $0.1, hits: rect) }) { score += 10 }
-                            if crosses(edge, end) { score += 15 }
-                            if drawnSegments.contains(where: { Self.linesCross(edge, end, $0.0, $0.1) }) { score += 12 }
+                            // Worst: the label on top of something. An arrow crossing a thin measurement line is minor.
+                            if blocked(rect) { score += 30 }
+                            if dimLines.contains(where: { Self.segment($0.0, $0.1, hits: rect) }) { score += 25 }
+                            if occupied.contains(where: { Self.segment(edge, end, hits: $0) }) { score += 20 }
+                            if dimLines.contains(where: { Self.linesCross(edge, end, $0.0, $0.1) }) { score += 4 }
+                            if drawnSegments.contains(where: { Self.linesCross(edge, end, $0.0, $0.1) }) { score += 15 }
+                            // The arrow has to be long enough to see.
+                            if hypot(edge.x - end.x, edge.y - end.y) < fontSize * 1.3 { score += 12 }
                             if score < best { best = score; chosen = (c, end) }
                         }
                     }
