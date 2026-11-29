@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Takes simulator screenshots of the Trim Designer screens (demo launch arguments) for review.
 set -uo pipefail
+# macOS has no `timeout`: run a command with a time limit in seconds.
+tlimit() { local secs="$1"; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }
 APP="build/DerivedData/Build/Products/Debug-iphonesimulator/BuildCalc.app"
 OUT="build/artifacts/trim"
 mkdir -p "$OUT"
@@ -24,15 +26,15 @@ sleep 20
 xcrun simctl ui "$DEV" appearance dark || true
 xcrun simctl status_bar "$DEV" override --time "9:41" --batteryLevel 100 --batteryState charged 2>/dev/null || true
 date; echo "Installing…"
-timeout 300 xcrun simctl install "$DEV" "$APP" 2>&1 | tail -3 || echo "install failed"
+tlimit 300 xcrun simctl install "$DEV" "$APP" 2>&1 | tail -3 || echo "install failed"
 date
 BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
 shot() {
   local name="$1"; shift
   echo "== $name"
-  timeout 60 xcrun simctl launch --terminate-running-process "$DEV" "$BID" "$@" 2>&1 | tail -3 || echo "launch failed ($?)"
+  tlimit 60 xcrun simctl launch --terminate-running-process "$DEV" "$BID" "$@" 2>&1 | tail -3 || echo "launch failed ($?)"
   sleep 8
-  if timeout 60 xcrun simctl io "$DEV" screenshot "$OUT/sim-$name.png" 2>&1 | tail -3; then
+  if tlimit 60 xcrun simctl io "$DEV" screenshot "$OUT/sim-$name.png" 2>&1 | tail -3; then
     ls -l "$OUT/sim-$name.png" 2>/dev/null || echo "no file for $name"
   else
     echo "screenshot failed for $name"
