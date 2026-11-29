@@ -289,4 +289,19 @@ func runTrimTests() {
     let back = data.flatMap { try? JSONDecoder().decode(TrimLibrary.self, from: $0) }
     check(back == library && back?.version == TrimLibrary.currentVersion, "trim save: library round-trips")
     check(ready.trimFingerprint == ready.trimFingerprint && ready.trimFingerprint != bad.trimFingerprint, "trim save: change fingerprint")
+
+    // Gauges: each material has its own chart.
+    check(TrimGauge.thickness(26, for: .paintedSteel) == 0.0217 && TrimGauge.thickness(24, for: .galvanized) == 0.0276,
+          "gauge: steel 26 ga = 0.0217\", 24 ga = 0.0276\"")
+    check(TrimGauge.thickness(24, for: .aluminum) == 0.0201 && TrimGauge.thickness(29, for: .aluminum) == nil, "gauge: aluminum chart")
+    check(TrimGauge.gauge(for: 0.0187, material: .paintedSteel) == 28 && TrimGauge.gauge(for: 0.032, material: .aluminum) == nil,
+          "gauge: worked out from thickness only when it matches")
+    check(TrimGauge.available(.copper).isEmpty, "gauge: copper has no gauge chart")
+    check(TrimGauge.label(MaterialSpec(material: .paintedSteel, thickness: 0.0276)) == "24 ga"
+          && TrimGauge.label(MaterialSpec(gauge: "26")) == "26 ga"
+          && TrimGauge.label(MaterialSpec(material: .aluminum, thickness: 0.032)) == nil, "gauge: label")
+    // Orders saved before the order-form fields existed still open.
+    let oldOrder = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","projectName":"Old","items":[]}"#
+    let decodedOld = try? JSONDecoder().decode(TrimOrder.self, from: Data(oldOrder.utf8))
+    check(decodedOld?.projectName == "Old" && decodedOld?.phone == "" && decodedOld?.deliveryDate == nil, "trim save: old orders open")
 }

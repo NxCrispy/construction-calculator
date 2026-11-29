@@ -412,3 +412,47 @@ struct TrimFormat {
         return out.replacingOccurrences(of: "lin,", with: "lin.")
     }
 }
+
+// MARK: - Gauge
+
+/// Sheet gauges. A gauge number means a different thickness for each material, so each has its own chart
+/// (nominal thickness in inches). Painted steel is galvanized underneath, so it uses the galvanized chart.
+enum TrimGauge {
+    static let numbers = [22, 24, 26, 28, 29, 30]
+
+    static func chart(_ m: TrimMaterial) -> [Int: Double]? {
+        switch m {
+        case .galvanized, .paintedSteel:
+            return [22: 0.0336, 24: 0.0276, 26: 0.0217, 28: 0.0187, 29: 0.0172, 30: 0.0157]
+        case .aluminum:  // Brown & Sharpe
+            return [22: 0.0253, 24: 0.0201, 26: 0.0159, 28: 0.0126, 30: 0.0100]
+        case .stainless:
+            return [22: 0.0312, 24: 0.0250, 26: 0.0187, 28: 0.0156, 30: 0.0125]
+        case .copper, .custom:
+            return nil  // copper is sold by weight (oz); custom is unknown
+        }
+    }
+
+    /// Gauges this material has, in order.
+    static func available(_ m: TrimMaterial) -> [Int] {
+        guard let c = chart(m) else { return [] }
+        return numbers.filter { c[$0] != nil }
+    }
+
+    static func thickness(_ gauge: Int, for m: TrimMaterial) -> Double? { chart(m)?[gauge] }
+
+    /// The gauge a thickness matches on this material's chart (within 0.001"), if any.
+    static func gauge(for thickness: Double, material m: TrimMaterial) -> Int? {
+        guard let c = chart(m) else { return nil }
+        return c.filter { abs($0.value - thickness) <= 0.001 }.min { abs($0.value - thickness) < abs($1.value - thickness) }?.key
+    }
+
+    static func text(_ gauge: Int) -> String { "\(gauge) ga" }
+
+    /// What to print for gauge: what was entered, or the gauge the thickness matches.
+    static func label(_ spec: MaterialSpec) -> String? {
+        let typed = spec.gauge.trimmingCharacters(in: .whitespaces)
+        if !typed.isEmpty { return Int(typed).map(text) ?? typed }
+        return spec.thickness.flatMap { gauge(for: $0, material: spec.material) }.map(text)
+    }
+}

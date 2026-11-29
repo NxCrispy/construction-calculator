@@ -68,12 +68,32 @@ struct TrimMaterialForm: View {
                         }
                     }
                 }
-                TextField(tx("Gauge (as your supplier lists it)"), text: b.bind(\.material.gauge, undoable: false))
+                let gauges = TrimGauge.available(m.material)
+                if !gauges.isEmpty {
+                    // Tapping a gauge sets it and fills in the thickness from this material's chart.
+                    let current = TrimGauge.label(m)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            ForEach(gauges, id: \.self) { g in
+                                Button(TrimGauge.text(g)) {
+                                    b.change {
+                                        $0.material.gauge = TrimGauge.text(g)
+                                        $0.material.thickness = TrimGauge.thickness(g, for: $0.material.material)
+                                    }
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(current == TrimGauge.text(g) ? .brand : .gray)
+                            }
+                        }
+                    }
+                }
+                TextField(tx("Gauge"), text: b.bind(\.material.gauge, undoable: false),
+                          prompt: Text(TrimGauge.label(m) ?? tx("Gauge (as your supplier lists it)")))
                 TextField(tx("Grade or alloy"), text: b.bind(\.material.grade, undoable: false))
             } header: {
                 Text(tx("Material"))
             } footer: {
-                Text(tx("Enter the actual thickness. A gauge number isn't the same thickness for every material."))
+                Text(tx("Tap a gauge to fill in its thickness. Each material has its own gauge chart (nominal thicknesses); check with your supplier."))
             }
             Section(tx("Colour and finish")) {
                 Picker(tx("Colour"), selection: b.bind(\.material.colour)) {

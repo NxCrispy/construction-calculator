@@ -185,7 +185,7 @@ enum TrimOrderForm {
         fit(info.joined(separator: "   ·   "), in: CGRect(x: left, y: H * 0.941, width: formW, height: H * 0.02), size: 8, minSize: 6,
             color: black, ctx: ctx, alignLeft: true)
         let small = font(6.5)
-        let note = tr("Schematic drawing — not to scale. Do not measure from this drawing; written dimensions govern.", l)
+        let note = tr("All bends are 90° unless marked.", l) + "  " + tr("Schematic drawing — not to scale. Do not measure from this drawing; written dimensions govern.", l)
         TrimText.draw(note, topLeft: CGPoint(x: left, y: H * 0.966), font: small, color: TrimStyle.rgb(0.35, 0.35, 0.35), in: ctx)
         let pageText = "BuildKey — " + tr("Page {0} of {1}", l, "\(page)", "\(pages)")
         let pw = TrimText.size(pageText, small).width
@@ -246,7 +246,8 @@ enum TrimOrderForm {
         // Values.
         fit(quantityText(item, format: f, l), in: valueRects[0], size: 8, minSize: 5.5, color: black, ctx: ctx)
         fit(TrimNames.material(item.material, l), in: valueRects[1], size: 8, minSize: 5.5, color: black, ctx: ctx)
-        let gauge = item.material.gauge.isEmpty ? (item.material.thickness.map { f.thickness($0) } ?? "") : item.material.gauge
+        // Gauge (24 ga, 26 ga…), worked out from the thickness when it matches the material's chart.
+        let gauge = TrimGauge.label(item.material) ?? item.material.thickness.map { f.thickness($0) } ?? ""
         fit(gauge, in: valueRects[2], size: 8, minSize: 5.5, color: black, ctx: ctx)
         if let width = TrimFabrication.estimate(item).width {
             fit("≈ " + f.short(width), in: valueRects[3], size: 8, minSize: 5.5, color: black, ctx: ctx)
@@ -276,6 +277,7 @@ enum TrimOrderForm {
         let area = CGRect(x: drawing.minX + 5, y: drawing.minY + 12, width: drawing.width - 10, height: drawing.height - 16 - footH)
         var opts = TrimDrawOptions()
         opts.dimensions = true
+        opts.clean = true
         // The section lengths and angles are what gets bent: overall sizes would only crowd the small box.
         var drawn = item
         drawn.profile.showOverall = false

@@ -63,6 +63,8 @@ struct TrimDrawOptions {
     var finish = true
     /// Thumbnails: just the shape.
     var thumbnail = false
+    /// Paper: level text, short hem callouts, no 90° marks or corner dots (bends are 90° unless marked).
+    var clean = false
 }
 
 struct TrimDimensionMark {
@@ -202,12 +204,12 @@ struct TrimLayout {
                     side = (mid.x - centroid.x) * worldLeft.x + (mid.y - centroid.y) * worldLeft.y >= 0 ? 1 : -1
                 }
                 var mark = Self.aligned(p0, p1, normal: worldLeft * side, distance: distance, text: text, size: size,
-                                        target: .dimension(i), fontSize: fontSize)
+                                        target: .dimension(i), fontSize: fontSize, level: options.clean)
                 if seg.dimensionOffset == nil {
                     for _ in 0..<5 where blocked(mark.textRect) {
                         distance += fontSize * 1.2
                         mark = Self.aligned(p0, p1, normal: worldLeft * side, distance: distance, text: text, size: size,
-                                            target: .dimension(i), fontSize: fontSize)
+                                            target: .dimension(i), fontSize: fontSize, level: options.clean)
                     }
                 }
                 occupied.append(mark.textRect)
@@ -227,17 +229,36 @@ struct TrimLayout {
                     let mid = CGPoint(x: (e.x + tip.x) / 2, y: (e.y + tip.y) / 2)
                     let side: CGFloat = (mid.x - centroid.x) * normal.x + (mid.y - centroid.y) * normal.y >= 0 ? 1 : -1
                     var mark = Self.aligned(e, tip, normal: normal * side, distance: fontSize * 1.4, text: text, size: size,
-                                            target: .hemDimension(end), fontSize: fontSize)
-                    mark.subtext = sub
+                                            target: .hemDimension(end), fontSize: fontSize, level: options.clean)
+                    mark.subtext = options.clean ? nil : sub
                     occupied.append(mark.textRect)
                     dimensions.append(mark)
                     // Fold angle between the flange and the fold.
                     let flangeBack = end == .start ? main[1] : main[main.count - 2]
-                    if let a = Self.angleMark(at: e, toward: flangeBack, and: tip, degrees: hem.included, format: format,
+                    if !(options.clean && abs(hem.included - 90) < 0.01),
+                       let a = Self.angleMark(at: e, toward: flangeBack, and: tip, degrees: hem.included, format: format,
                                               font: font, fontSize: fontSize, bend: nil) {
                         occupied.append(a.textRect)
                         angles.append(a)
                     }
+                } else if options.clean {
+                    // Paper: one level callout by the fold, e.g. 1/2" hem.
+                    let name = hem.type == .closed ? tr("hem", language) : sub
+                    let label = text + " " + name
+                    let lsize = TrimText.size(label, font)
+                    let away = CGPoint(x: e.x - centroid.x, y: e.y - centroid.y)
+                    let al = max(hypot(away.x, away.y), 0.001)
+                    let u = CGPoint(x: away.x / al, y: away.y / al)
+                    let push = abs(u.x) * lsize.width / 2 + abs(u.y) * lsize.height / 2 + fontSize * 0.9
+                    var center = CGPoint(x: tip.x + u.x * push, y: tip.y + u.y * push)
+                    for _ in 0..<4 where blocked(CGRect(x: center.x - lsize.width / 2, y: center.y - lsize.height / 2,
+                                                         width: lsize.width, height: lsize.height)) {
+                        center = CGPoint(x: center.x + u.x * fontSize, y: center.y + u.y * fontSize)
+                    }
+                    let mark = TrimDimensionMark(target: .hemDimension(end), a: tip, b: tip, extensions: [], text: label, subtext: nil,
+                                                 textCenter: center, angle: 0, textSize: lsize)
+                    occupied.append(mark.textRect)
+                    dimensions.append(mark)
                 } else {
                     // Measured along the flange from the fold edge, set out past the folded layer.
                     let along = CGPoint(x: e.x - tip.x, y: e.y - tip.y)
@@ -263,6 +284,7 @@ struct TrimLayout {
             if profile.showAngles {
                 for i in profile.segments.indices.dropFirst() {
                     guard let bend = profile.segments[i].bend, bend.included < 179.5 else { continue }
+                    if options.clean && abs(bend.included - 90) < 0.01 { continue }
                     if let a = Self.angleMark(at: main[i], toward: main[i - 1], and: main[i + 1], degrees: bend.included,
                                               format: format, font: font, fontSize: fontSize, bend: i) {
                         var mark = a
@@ -367,7 +389,7 @@ struct TrimLayout {
 
     /// An aligned dimension for p0–p1, set `distance` points out along `normal`.
     static func aligned(_ p0: CGPoint, _ p1: CGPoint, normal n: CGPoint, distance: CGFloat, text: String, size: CGSize,
-                        target: TrimHit, fontSize: CGFloat) -> TrimDimensionMark {
+                        target: TrimHit, fontSize: CGFloat, level: Bool = false) -> TrimDimensionMark {
         let gap: CGFloat = 3, over: CGFloat = 3
         let a = CGPoint(x: p0.x + n.x * distance, y: p0.y + n.y * distance)
         let b = CGPoint(x: p1.x + n.x * distance, y: p1.y + n.y * distance)
@@ -377,12 +399,14 @@ struct TrimLayout {
         if angle > .pi / 2 + 0.001 { angle -= .pi }
         if angle <= -.pi / 2 - 0.001 { angle += .pi }
         let length = hypot(b.x - a.x, b.y - a.y)
-        let out = size.height / 2 + 4
+        // Level text sits beside the line: half its width out from a vertical line, half its height from a flat one.
+        let out = level ? abs(n.x) * size.width / 2 + abs(n.y) * size.height / 2 + 3 : size.height / 2 + 4
+        if level { angle = 0 }
         var center = CGPoint(x: (a.x + b.x) / 2 + n.x * out, y: (a.y + b.y) / 2 + n.y * out)
         if length < size.width + 18 {
             // Too short for the text between the arrows: put it outside, past the end.
             let u = CGPoint(x: (b.x - a.x) / max(length, 0.001), y: (b.y - a.y) / max(length, 0.001))
-            let push = size.width / 2 + 12
+            let push = (level ? abs(u.x) * size.width / 2 + abs(u.y) * size.height / 2 : size.width / 2) + 12
             center = CGPoint(x: b.x + u.x * push, y: b.y + u.y * push)
         }
         return TrimDimensionMark(target: target, a: a, b: b, extensions: ext, text: text, subtext: nil,
@@ -587,8 +611,8 @@ enum TrimRenderer {
         }
         guard !options.thumbnail else { return }
 
-        // Bend points.
-        for i in layout.main.indices.dropFirst().dropLast() {
+        // Bend points (not on paper).
+        for i in layout.main.indices.dropFirst().dropLast() where !options.clean || options.selection == .bend(i) {
             let p = layout.main[i]
             let selected = options.selection == .bend(i)
             ctx.setFillColor(errorSegments.contains(i) ? style.error : (selected ? style.selection : style.line))
@@ -607,6 +631,11 @@ enum TrimRenderer {
                 return false
             }()
             let color = selected ? style.selection : style.dimension
+            if d.a == d.b {
+                // A callout: just the text.
+                TrimText.draw(d.text, center: d.textCenter, angle: 0, font: font, color: selected ? style.selection : style.text, in: ctx)
+                continue
+            }
             ctx.setStrokeColor(color)
             ctx.setLineWidth(0.7)
             for (a, b) in d.extensions {

@@ -361,6 +361,7 @@ enum TrimPDF {
         // Material, colour (code) and thickness under the title.
         var sub = materialLine(item.material, l)
         if !item.material.colourCode.isEmpty { sub += " · " + item.material.colourCode }
+        if let g = TrimGauge.label(item.material) { sub += " · " + g }
         if let t = item.material.thickness { sub += " · " + options.format.thickness(t) }
         TrimText.draw(sub, topLeft: CGPoint(x: r.minX + 5, y: r.minY + 15.5), font: font(7), color: style.subtle, in: ctx)
 
@@ -372,6 +373,7 @@ enum TrimPDF {
         if !item.profile.segments.isEmpty {
             var opts = TrimDrawOptions()
             opts.dimensions = true
+            opts.clean = true
             var item = item
             item.profile.showOverall = false
             let layout = TrimLayout.fitted(item, in: drawRect.insetBy(dx: 6, dy: 6), format: options.format, language: l,
@@ -436,7 +438,7 @@ enum TrimPDF {
         ctx.setLineWidth(0.4)
         ctx.move(to: CGPoint(x: margin, y: y - 4)); ctx.addLine(to: CGPoint(x: size.width - margin, y: y - 4))
         ctx.strokePath()
-        TrimText.draw(tr("Schematic drawing — not to scale. Do not measure from this drawing; written dimensions govern.", l),
+        TrimText.draw(tr("All bends are 90° unless marked.", l) + "  " + tr("Schematic drawing — not to scale. Do not measure from this drawing; written dimensions govern.", l),
                       topLeft: CGPoint(x: margin, y: y), font: font(7), color: style.subtle, in: ctx)
         let made = tr("Made with BuildKey", l)
         let w = TrimText.size(made, font(7)).width

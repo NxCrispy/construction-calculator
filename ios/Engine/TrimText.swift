@@ -402,6 +402,10 @@ enum TrimL10n {
         // PDF
         "TRIM ORDER": "COMMANDE DE MOULURES",
         "TRIM INSTALLATION": "POSE DES MOULURES",
+        "All bends are 90° unless marked.": "Tous les plis sont à 90° sauf indication contraire.",
+        "hem": "ourlet",
+        "Gauge": "Calibre",
+        "Tap a gauge to fill in its thickness. Each material has its own gauge chart (nominal thicknesses); check with your supplier.": "Touchez un calibre pour remplir son épaisseur. Chaque matériau a son propre tableau de calibres (épaisseurs nominales); vérifiez avec votre fournisseur.",
         "{0} ({1} overlaps)": "{0} (chevauchements de {1})",
         "Install sheet": "Fiche de pose",
         "For the shop: nine trims per page on the order form, in portrait. Drawings are schematic. Written dimensions govern.": "Pour l'atelier : neuf moulures par page sur le bon de commande, en portrait. Les dessins sont schématiques; les cotes inscrites ont préséance.",
