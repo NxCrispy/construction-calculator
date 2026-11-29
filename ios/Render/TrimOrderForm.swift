@@ -276,7 +276,10 @@ enum TrimOrderForm {
         let area = CGRect(x: drawing.minX + 5, y: drawing.minY + 12, width: drawing.width - 10, height: drawing.height - 16 - footH)
         var opts = TrimDrawOptions()
         opts.dimensions = true
-        let layout = TrimLayout.fitted(item, in: area, format: f, language: l, fontSize: 6.5, options: opts)
+        // The section lengths and angles are what gets bent: overall sizes would only crowd the small box.
+        var drawn = item
+        drawn.profile.showOverall = false
+        let layout = TrimLayout.fitted(drawn, in: area, format: f, language: l, fontSize: 6.5, options: opts)
         var style = TrimStyle.paper(colour: false)
         style.lineWidth = 1.2
         ctx.saveGState()

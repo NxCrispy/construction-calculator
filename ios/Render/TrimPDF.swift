@@ -70,11 +70,12 @@ enum TrimPDF {
                 drawLabelValues(info, in: r, columns: 2, style: style, ctx: ctx, language: l)
             })
         }
-        let blockHeight = floor((content.height - infoHeight) / rows)
+        // A little under a third (half in landscape) of the page, so rounding never pushes a row over.
+        let blockHeight = floor((content.height - infoHeight) / rows) - 3
         for (index, item) in items {
             let lines = installLines(item, options: options)
             let specHeight = labelValueHeight(lines, width: trimWidth, columns: 1, dense: true)
-            let drawingHeight = max(80, blockHeight - 20 - 5 - specHeight - 9)
+            let drawingHeight = max(108, blockHeight - 20 - 5 - specHeight - 9)
             let h = max(blockHeight, 20 + drawingHeight + 5 + specHeight + 9)
             blocks.append(Block(height: h, width: trimWidth) { ctx, r in
                 drawTrim(item, number: index + 1, lines: lines, in: r, drawingHeight: drawingHeight, options: options, style: style, ctx: ctx)
@@ -234,7 +235,14 @@ enum TrimPDF {
         let m = item.material
         var out: [(String, String)] = []
         if !item.location.isEmpty { out.append((tr("Location", l), item.location)) }
-        out += quantityLines(item.quantity, format: f, l)
+        // Overlap and coverage on one line, so the drawing keeps its room.
+        let q = item.quantity
+        let s = TrimOrderMath.summarize(q)
+        var lines = quantityLines(q, format: f, l).filter { $0.0 != tr("Overlap per joint", l) }
+        if let i = lines.firstIndex(where: { $0.0 == tr("Installed coverage", l) }) {
+            lines[i].1 = tr("{0} ({1} overlaps)", l, f.long(s.coverage), f.short(q.overlap))
+        }
+        out += lines
         if item.profile.finishedFace != nil {
             out.append((tr("Finished side", l), tr("{0} — dotted line on the drawing", l, TrimNames.finishLabel(m, l))))
         }
@@ -362,6 +370,8 @@ enum TrimPDF {
         if !item.profile.segments.isEmpty {
             var opts = TrimDrawOptions()
             opts.dimensions = true
+            var item = item
+            item.profile.showOverall = false
             let layout = TrimLayout.fitted(item, in: drawRect.insetBy(dx: 6, dy: 6), format: options.format, language: l,
                                            fontSize: 7, options: opts)
             ctx.saveGState()

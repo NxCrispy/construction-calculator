@@ -145,6 +145,12 @@ big.items = (0..<12).map { k in item(TrimTemplate.allCases[k % 13], "Trim \(k + 
 check(PDFDocument(data: TrimPDF.make(big, options: TrimPDFOptions(layout: .form)))?.pageCount == 2, "form: 12 trims on 2 pages")
 let installPages = PDFDocument(data: TrimPDF.make(big, options: TrimPDFOptions(layout: .detailed)))?.pageCount ?? 0
 check(installPages <= 3, "install sheet: 12 trims on 3 pages or fewer (\(installPages))")
+var six = order
+six.items = (0..<6).map { k in item(TrimTemplate.allCases[k], "Trim \(k + 1)") }
+for landscape in [false, true] {
+    let pages = PDFDocument(data: TrimPDF.make(six, options: TrimPDFOptions(landscape: landscape, layout: .detailed)))?.pageCount ?? 0
+    check(pages == 1 || (pages == 2 && landscape == false), "install sheet: six trims on one page (landscape \(landscape), \(pages) pages)")
+}
 try? TrimPDF.make(big, options: TrimPDFOptions(language: .en, colour: true, layout: .form)).write(to: outDir.appendingPathComponent("form-en-12.pdf"))
 try? TrimPDF.make(big, options: TrimPDFOptions(language: .en, layout: .detailed)).write(to: outDir.appendingPathComponent("install-en-12.pdf"))
 

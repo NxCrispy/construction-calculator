@@ -402,6 +402,7 @@ enum TrimL10n {
         // PDF
         "TRIM ORDER": "COMMANDE DE MOULURES",
         "TRIM INSTALLATION": "POSE DES MOULURES",
+        "{0} ({1} overlaps)": "{0} (chevauchements de {1})",
         "Install sheet": "Fiche de pose",
         "For the shop: nine trims per page on the order form, in portrait. Drawings are schematic. Written dimensions govern.": "Pour l'atelier : neuf moulures par page sur le bon de commande, en portrait. Les dessins sont schématiques; les cotes inscrites ont préséance.",
         "For the crew: where each trim goes, six per page. Drawings are schematic. Written dimensions govern.": "Pour l'équipe : où va chaque moulure, six par page. Les dessins sont schématiques; les cotes inscrites ont préséance.",
