@@ -1,0 +1,665 @@
+import CoreGraphics
+import CoreText
+import Foundation
+
+// Trim drawing: lays out dimensions and draws a profile into any CGContext (editor canvas, thumbnails, PDF).
+// Coordinates here are "view" points: x right, y down. World geometry comes only from TrimGeometry.
+
+/// World (inches, y up) ↔ view (points, y down).
+struct TrimViewTransform: Equatable {
+    var scale: CGFloat = 40
+    var offset: CGPoint = .zero
+
+    func point(_ v: Vec2) -> CGPoint { CGPoint(x: offset.x + CGFloat(v.x) * scale, y: offset.y - CGFloat(v.y) * scale) }
+    func world(_ p: CGPoint) -> Vec2 { Vec2(x: Double((p.x - offset.x) / scale), y: Double((offset.y - p.y) / scale)) }
+
+    /// Fits world bounds inside `rect`, leaving `padding` points around for dimensions.
+    static func fit(_ b: (min: Vec2, max: Vec2), in rect: CGRect, padding: CGFloat) -> TrimViewTransform {
+        let w = max(b.max.x - b.min.x, 0.25), h = max(b.max.y - b.min.y, 0.25)
+        let availW = max(rect.width - 2 * padding, 10), availH = max(rect.height - 2 * padding, 10)
+        let s = min(availW / CGFloat(w), availH / CGFloat(h))
+        let cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2
+        return TrimViewTransform(scale: s, offset: CGPoint(x: rect.midX - CGFloat(cx) * s, y: rect.midY + CGFloat(cy) * s))
+    }
+}
+
+/// Things on the drawing you can tap.
+enum TrimHit: Equatable {
+    case segment(Int), bend(Int), hem(TrimEnd), dimension(Int), hemDimension(TrimEnd), finishLabel
+}
+
+struct TrimStyle {
+    var line: CGColor
+    var finish: CGColor
+    var dimension: CGColor
+    var text: CGColor
+    var subtle: CGColor
+    var selection: CGColor
+    var error: CGColor
+    var grid: CGColor?
+    var lineWidth: CGFloat = 2
+    var fontSize: CGFloat = 12
+
+    static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor { CGColor(red: r, green: g, blue: b, alpha: a) }
+
+    /// Editor: amber lines on charcoal.
+    static let screen = TrimStyle(line: rgb(1, 0.667, 0), finish: rgb(1, 1, 1), dimension: rgb(0.557, 0.557, 0.576),
+                                  text: rgb(1, 1, 1), subtle: rgb(0.557, 0.557, 0.576), selection: rgb(0.35, 0.78, 1),
+                                  error: rgb(1, 0.27, 0.23), grid: rgb(0.5, 0.5, 0.55, 0.13))
+
+    /// Paper: black ink on white, optional colour accents.
+    static func paper(colour: Bool) -> TrimStyle {
+        TrimStyle(line: rgb(0, 0, 0), finish: colour ? rgb(0.85, 0.5, 0) : rgb(0, 0, 0), dimension: rgb(0.25, 0.25, 0.25),
+                  text: rgb(0, 0, 0), subtle: rgb(0.35, 0.35, 0.35), selection: rgb(0, 0, 0), error: colour ? rgb(0.8, 0, 0) : rgb(0, 0, 0),
+                  grid: nil, lineWidth: 1.4, fontSize: 8.5)
+    }
+}
+
+struct TrimDrawOptions {
+    var dimensions = true
+    var selection: TrimHit?
+    var issues: [TrimIssue] = []
+    /// Show the finished-face line and label.
+    var finish = true
+    /// Thumbnails: just the shape.
+    var thumbnail = false
+}
+
+struct TrimDimensionMark {
+    var target: TrimHit
+    var a: CGPoint
+    var b: CGPoint
+    var extensions: [(CGPoint, CGPoint)]
+    var text: String
+    var subtext: String?
+    var textCenter: CGPoint
+    var angle: CGFloat
+    var textSize: CGSize
+    var textRect: CGRect { CGRect(x: textCenter.x - textSize.width / 2 - 2, y: textCenter.y - textSize.height / 2 - 2,
+                                  width: textSize.width + 4, height: textSize.height + 4) }
+}
+
+struct TrimAngleMark {
+    var bend: Int?
+    var center: CGPoint
+    var arc: [CGPoint]
+    var text: String
+    var textCenter: CGPoint
+    var textSize: CGSize
+    var textRect: CGRect { CGRect(x: textCenter.x - textSize.width / 2, y: textCenter.y - textSize.height / 2,
+                                  width: textSize.width, height: textSize.height) }
+}
+
+/// Lays out a profile: the drawing, its dimensions (no duplicates, no overlaps where it can help it) and the finish label.
+struct TrimLayout {
+    let geometry: TrimGeometry
+    let view: TrimViewTransform
+    let main: [CGPoint]
+    let startHem: [CGPoint]
+    let endHem: [CGPoint]
+    var dimensions: [TrimDimensionMark] = []
+    var angles: [TrimAngleMark] = []
+    var finishLine: [CGPoint] = []
+    var finishText: String?
+    var finishLabelCenter: CGPoint = .zero
+    var finishLabelSize: CGSize = .zero
+    var finishLeaderEnd: CGPoint = .zero
+    let fontSize: CGFloat
+
+    var finishLabelRect: CGRect {
+        CGRect(x: finishLabelCenter.x - finishLabelSize.width / 2 - 3, y: finishLabelCenter.y - finishLabelSize.height / 2 - 2,
+               width: finishLabelSize.width + 6, height: finishLabelSize.height + 4)
+    }
+
+    /// Bounds of everything drawn, in view points.
+    var drawnBounds: CGRect {
+        var r = CGRect.null
+        for p in main + startHem + endHem { r = r.union(CGRect(x: p.x, y: p.y, width: 0, height: 0)) }
+        for d in dimensions { r = r.union(d.textRect).union(CGRect(origin: d.a, size: .zero)).union(CGRect(origin: d.b, size: .zero)) }
+        for a in angles { r = r.union(a.textRect) }
+        if finishText != nil { r = r.union(finishLabelRect) }
+        return r
+    }
+
+    /// Fits a profile with its dimensions inside `rect` (two passes so labels near the edge still fit).
+    static func fitted(_ item: TrimItem, in rect: CGRect, format: TrimFormat, language: TrimLanguage, fontSize: CGFloat,
+                       options: TrimDrawOptions) -> TrimLayout {
+        let base = TrimGeometry(item.profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius)
+        let b = base.bounds
+        let pad: CGFloat = options.dimensions ? fontSize * 4.5 : 6
+        var view = TrimViewTransform.fit(b, in: rect, padding: pad)
+        var layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
+        // Labels keep their size; only the drawing grows or shrinks until everything fits.
+        for _ in 0..<4 {
+            let d = layout.drawnBounds
+            guard !d.isNull, d.width > 1, d.height > 1 else { break }
+            let factor = min(rect.width / d.width, rect.height / d.height) * 0.98
+            if factor > 0.995 && factor < 1.08 { break }
+            view = view.withScale(view.scale * min(max(factor, 0.3), 2), in: rect, bounds: b)
+            layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
+        }
+        let d = layout.drawnBounds
+        if !d.isNull {
+            view.offset.x += rect.midX - d.midX
+            view.offset.y += rect.midY - d.midY
+            layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
+        }
+        return layout
+    }
+
+    init(_ item: TrimItem, view: TrimViewTransform, format: TrimFormat, language: TrimLanguage, fontSize: CGFloat,
+         options: TrimDrawOptions) {
+        let profile = item.profile
+        self.fontSize = fontSize
+        // Closed folds get a hairline of separation on screen (never more than a few points) so both layers show.
+        let visualGap = Double(1.8 / max(view.scale, 0.01))
+        let g = TrimGeometry(profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius, visualGap: visualGap)
+        geometry = g
+        self.view = view
+        main = g.points.map(view.point)
+        startHem = g.startHem.map(view.point)
+        endHem = g.endHem.map(view.point)
+        guard !options.thumbnail else { return }
+
+        let font = TrimText.font(fontSize, bold: false)
+        let allPoints = main + startHem + endHem
+        let centroid = allPoints.isEmpty ? CGPoint.zero
+            : CGPoint(x: allPoints.map(\.x).reduce(0, +) / CGFloat(allPoints.count), y: allPoints.map(\.y).reduce(0, +) / CGFloat(allPoints.count))
+        var occupied: [CGRect] = []
+        let drawnSegments: [(CGPoint, CGPoint)] = Self.pairs(main) + Self.pairs(startHem) + Self.pairs(endHem)
+        func blocked(_ r: CGRect) -> Bool {
+            occupied.contains { $0.intersects(r) } || drawnSegments.contains { Self.segment($0.0, $0.1, hits: r.insetBy(dx: 1, dy: 1)) }
+        }
+
+        // Finished face: a line beside the sheet on the finished side.
+        if options.finish, let face = profile.finishedFace, g.points.count >= 2 {
+            let d = Double(3.5 / view.scale) * (face == .a ? 1 : -1)
+            finishLine = TrimGeometry.offset(g.points, by: d).map(view.point)
+        }
+
+        if options.dimensions {
+            // Sections: aligned dimensions on the outside of the shape.
+            for (i, seg) in profile.segments.enumerated() {
+                let p0 = main[i], p1 = main[i + 1]
+                let text = format.short(seg.length)
+                let size = TrimText.size(text, font)
+                let worldLeft = Self.worldLeft(p0, p1)
+                var side: CGFloat
+                var distance: CGFloat = fontSize * 1.4
+                if let manual = seg.dimensionOffset {
+                    side = manual >= 0 ? 1 : -1
+                    distance = max(8, CGFloat(abs(manual)))
+                } else {
+                    let mid = CGPoint(x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2)
+                    side = (mid.x - centroid.x) * worldLeft.x + (mid.y - centroid.y) * worldLeft.y >= 0 ? 1 : -1
+                }
+                var mark = Self.aligned(p0, p1, normal: worldLeft * side, distance: distance, text: text, size: size,
+                                        target: .dimension(i), fontSize: fontSize)
+                if seg.dimensionOffset == nil {
+                    for _ in 0..<5 where blocked(mark.textRect) {
+                        distance += fontSize * 1.2
+                        mark = Self.aligned(p0, p1, normal: worldLeft * side, distance: distance, text: text, size: size,
+                                            target: .dimension(i), fontSize: fontSize)
+                    }
+                }
+                occupied.append(mark.textRect)
+                dimensions.append(mark)
+            }
+
+            // Folded edges: one dimension for the whole fold.
+            for end in TrimEnd.allCases {
+                guard let hem = profile.hem(end) else { continue }
+                let path = end == .start ? startHem : endHem
+                guard path.count >= 2, let e = path.first, let tip = path.last else { continue }
+                let text = format.short(hem.length)
+                let sub = TrimNames.hem(hem.type, language).lowercased()
+                let size = TrimText.size(text, font)
+                if hem.type.usesAngle {
+                    let normal = Self.worldLeft(e, tip)
+                    let mid = CGPoint(x: (e.x + tip.x) / 2, y: (e.y + tip.y) / 2)
+                    let side: CGFloat = (mid.x - centroid.x) * normal.x + (mid.y - centroid.y) * normal.y >= 0 ? 1 : -1
+                    var mark = Self.aligned(e, tip, normal: normal * side, distance: fontSize * 1.4, text: text, size: size,
+                                            target: .hemDimension(end), fontSize: fontSize)
+                    mark.subtext = sub
+                    occupied.append(mark.textRect)
+                    dimensions.append(mark)
+                    // Fold angle between the flange and the fold.
+                    let flangeBack = end == .start ? main[1] : main[main.count - 2]
+                    if let a = Self.angleMark(at: e, toward: flangeBack, and: tip, degrees: hem.included, format: format,
+                                              font: font, fontSize: fontSize, bend: nil) {
+                        occupied.append(a.textRect)
+                        angles.append(a)
+                    }
+                } else {
+                    // Measured along the flange from the fold edge, set out past the folded layer.
+                    let along = CGPoint(x: e.x - tip.x, y: e.y - tip.y)
+                    let len = max(hypot(along.x, along.y), 0.001)
+                    let u = CGPoint(x: along.x / len, y: along.y / len)
+                    let foldSide = path.dropFirst().reduce(CGPoint.zero) { acc, p in
+                        CGPoint(x: acc.x + (p.x - e.x), y: acc.y + (p.y - e.y))
+                    }
+                    let n0 = CGPoint(x: -u.y, y: u.x)
+                    let sideSign: CGFloat = n0.x * foldSide.x + n0.y * foldSide.y >= 0 ? 1 : -1
+                    let normal = n0 * sideSign
+                    let start = CGPoint(x: tip.x + u.x * len, y: tip.y + u.y * len)
+                    let gapPoints = path.map { ($0.x - e.x) * normal.x + ($0.y - e.y) * normal.y }.max() ?? 0
+                    var mark = Self.aligned(tip, start, normal: normal, distance: gapPoints + fontSize * 1.3, text: text, size: size,
+                                            target: .hemDimension(end), fontSize: fontSize)
+                    mark.subtext = sub
+                    occupied.append(mark.textRect)
+                    dimensions.append(mark)
+                }
+            }
+
+            // Included angles, as arcs between the sections.
+            if profile.showAngles {
+                for i in profile.segments.indices.dropFirst() {
+                    guard let bend = profile.segments[i].bend, bend.included < 179.5 else { continue }
+                    if let a = Self.angleMark(at: main[i], toward: main[i - 1], and: main[i + 1], degrees: bend.included,
+                                              format: format, font: font, fontSize: fontSize, bend: i) {
+                        var mark = a
+                        if blocked(mark.textRect) {
+                            let dir = CGPoint(x: mark.textCenter.x - mark.center.x, y: mark.textCenter.y - mark.center.y)
+                            mark.textCenter = CGPoint(x: mark.center.x + dir.x * 1.6, y: mark.center.y + dir.y * 1.6)
+                        }
+                        occupied.append(mark.textRect)
+                        angles.append(mark)
+                    }
+                }
+            }
+
+            // Overall width and height, outermost, unless a section already gives the same number.
+            if profile.showOverall && profile.segments.count >= 2 {
+                let o = g.overall
+                let lo = view.point(Vec2(x: o.min.x, y: o.max.y)), hi = view.point(Vec2(x: o.max.x, y: o.min.y))
+                let width = o.max.x - o.min.x, height = o.max.y - o.min.y
+                let shown = profile.segments.map { $0.length }
+                var everything = CGRect.null
+                for p in allPoints { everything = everything.union(CGRect(origin: p, size: .zero)) }
+                for r in occupied { everything = everything.union(r) }
+                if width > 0.01 && !shown.contains(where: { abs($0 - width) < 1e-6 }) {
+                    let text = format.short(width)
+                    let y = everything.maxY + fontSize * 1.1
+                    let a = CGPoint(x: lo.x, y: y), b = CGPoint(x: hi.x, y: y)
+                    let size = TrimText.size(text, font)
+                    dimensions.append(TrimDimensionMark(target: .dimension(-1), a: a, b: b,
+                                                        extensions: [(CGPoint(x: lo.x, y: hi.y + 3), CGPoint(x: lo.x, y: y + 3)),
+                                                                     (CGPoint(x: hi.x, y: hi.y + 3), CGPoint(x: hi.x, y: y + 3))],
+                                                        text: text, subtext: tr("overall", language),
+                                                        textCenter: CGPoint(x: (a.x + b.x) / 2, y: y + size.height / 2 + 3),
+                                                        angle: 0, textSize: size))
+                }
+                if height > 0.01 && !shown.contains(where: { abs($0 - height) < 1e-6 }) {
+                    let text = format.short(height)
+                    let size = TrimText.size(text, font)
+                    let x = everything.maxX + fontSize * 1.1
+                    let a = CGPoint(x: x, y: lo.y), b = CGPoint(x: x, y: hi.y)
+                    dimensions.append(TrimDimensionMark(target: .dimension(-2), a: a, b: b,
+                                                        extensions: [(CGPoint(x: hi.x + 3, y: lo.y), CGPoint(x: x + 3, y: lo.y)),
+                                                                     (CGPoint(x: hi.x + 3, y: hi.y), CGPoint(x: x + 3, y: hi.y))],
+                                                        text: text, subtext: tr("overall", language),
+                                                        textCenter: CGPoint(x: x + size.height / 2 + 3, y: (a.y + b.y) / 2),
+                                                        angle: -.pi / 2, textSize: size))
+                }
+            }
+        }
+
+        // Finish label with a leader to the finished side, placed where it's clear.
+        if options.finish, let face = profile.finishedFace, g.points.count >= 2 {
+            let text = TrimNames.finishLabel(item.material, language)
+            finishText = text
+            finishLabelSize = TrimText.size(text, TrimText.font(fontSize * 0.9, bold: true))
+            let order = profile.segments.indices.sorted { profile.segments[$0].length > profile.segments[$1].length }
+            var chosen: (CGPoint, CGPoint)?
+            search: for i in order {
+                let p0 = main[i], p1 = main[i + 1]
+                let mid = CGPoint(x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2)
+                let n = Self.worldLeft(p0, p1) * (face == .a ? 1 : -1)
+                for dist in [fontSize * 2.6, fontSize * 4, fontSize * 5.5] {
+                    let c = CGPoint(x: mid.x + n.x * dist, y: mid.y + n.y * dist)
+                    let rect = CGRect(x: c.x - finishLabelSize.width / 2 - 3, y: c.y - finishLabelSize.height / 2 - 2,
+                                      width: finishLabelSize.width + 6, height: finishLabelSize.height + 4)
+                    if chosen == nil { chosen = (c, CGPoint(x: mid.x + n.x * 4, y: mid.y + n.y * 4)) }
+                    if !blocked(rect) {
+                        chosen = (c, CGPoint(x: mid.x + n.x * 4, y: mid.y + n.y * 4))
+                        break search
+                    }
+                }
+            }
+            if let (c, end) = chosen {
+                let manual = profile.finishLabelOffset.map { CGPoint(x: $0.x, y: $0.y) } ?? .zero
+                finishLabelCenter = CGPoint(x: c.x + manual.x, y: c.y + manual.y)
+                finishLeaderEnd = end
+            }
+        }
+    }
+
+    // MARK: Helpers
+
+    static func pairs(_ p: [CGPoint]) -> [(CGPoint, CGPoint)] {
+        p.count < 2 ? [] : (0..<(p.count - 1)).map { (p[$0], p[$0 + 1]) }
+    }
+
+    /// Unit normal on the world-left of travel p0 → p1, in view coordinates.
+    static func worldLeft(_ p0: CGPoint, _ p1: CGPoint) -> CGPoint {
+        let dx = p1.x - p0.x, dy = p1.y - p0.y
+        let l = max(hypot(dx, dy), 0.0001)
+        return CGPoint(x: dy / l, y: -dx / l)
+    }
+
+    static func segment(_ a: CGPoint, _ b: CGPoint, hits r: CGRect) -> Bool {
+        if r.contains(a) || r.contains(b) { return true }
+        let steps = max(2, Int(hypot(b.x - a.x, b.y - a.y) / 3))
+        for k in 0...steps {
+            let t = CGFloat(k) / CGFloat(steps)
+            if r.contains(CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)) { return true }
+        }
+        return false
+    }
+
+    /// An aligned dimension for p0–p1, set `distance` points out along `normal`.
+    static func aligned(_ p0: CGPoint, _ p1: CGPoint, normal n: CGPoint, distance: CGFloat, text: String, size: CGSize,
+                        target: TrimHit, fontSize: CGFloat) -> TrimDimensionMark {
+        let gap: CGFloat = 3, over: CGFloat = 3
+        let a = CGPoint(x: p0.x + n.x * distance, y: p0.y + n.y * distance)
+        let b = CGPoint(x: p1.x + n.x * distance, y: p1.y + n.y * distance)
+        let ext = [(CGPoint(x: p0.x + n.x * gap, y: p0.y + n.y * gap), CGPoint(x: a.x + n.x * over, y: a.y + n.y * over)),
+                   (CGPoint(x: p1.x + n.x * gap, y: p1.y + n.y * gap), CGPoint(x: b.x + n.x * over, y: b.y + n.y * over))]
+        var angle = atan2(b.y - a.y, b.x - a.x)
+        if angle > .pi / 2 + 0.001 { angle -= .pi }
+        if angle <= -.pi / 2 - 0.001 { angle += .pi }
+        let length = hypot(b.x - a.x, b.y - a.y)
+        let out = size.height / 2 + 2.5
+        var center = CGPoint(x: (a.x + b.x) / 2 + n.x * out, y: (a.y + b.y) / 2 + n.y * out)
+        if length < size.width + 18 {
+            // Too short for the text between the arrows: put it outside, past the end.
+            let u = CGPoint(x: (b.x - a.x) / max(length, 0.001), y: (b.y - a.y) / max(length, 0.001))
+            let push = size.width / 2 + 12
+            center = CGPoint(x: b.x + u.x * push, y: b.y + u.y * push)
+        }
+        return TrimDimensionMark(target: target, a: a, b: b, extensions: ext, text: text, subtext: nil,
+                                 textCenter: center, angle: angle, textSize: size)
+    }
+
+    static func angleMark(at v: CGPoint, toward a: CGPoint, and b: CGPoint, degrees: Double, format: TrimFormat,
+                          font: CTFont, fontSize: CGFloat, bend: Int?) -> TrimAngleMark? {
+        let r1 = CGPoint(x: a.x - v.x, y: a.y - v.y), r2 = CGPoint(x: b.x - v.x, y: b.y - v.y)
+        let l1 = hypot(r1.x, r1.y), l2 = hypot(r2.x, r2.y)
+        guard l1 > 1, l2 > 1 else { return nil }
+        let radius = min(fontSize * 1.25, 0.4 * min(l1, l2))
+        let a1 = atan2(r1.y, r1.x), a2 = atan2(r2.y, r2.x)
+        var delta = a2 - a1
+        while delta > .pi { delta -= 2 * .pi }
+        while delta <= -.pi { delta += 2 * .pi }
+        let arc = (0...16).map { k -> CGPoint in
+            let t = a1 + delta * CGFloat(k) / 16
+            return CGPoint(x: v.x + radius * cos(t), y: v.y + radius * sin(t))
+        }
+        let mid = a1 + delta / 2
+        let text = format.angle(degrees)
+        let size = TrimText.size(text, font)
+        let dist = radius + max(size.width, size.height) * 0.62 + 2
+        return TrimAngleMark(bend: bend, center: v, arc: arc, text: text,
+                             textCenter: CGPoint(x: v.x + dist * cos(mid), y: v.y + dist * sin(mid)), textSize: size)
+    }
+
+    // MARK: Tapping
+
+    func hitTest(_ p: CGPoint) -> TrimHit? {
+        if finishText != nil && finishLabelRect.insetBy(dx: -8, dy: -8).contains(p) { return .finishLabel }
+        for d in dimensions where d.textRect.insetBy(dx: -8, dy: -8).contains(p) {
+            if case .dimension(let i) = d.target, i < 0 { continue }
+            return d.target
+        }
+        for a in angles where a.textRect.insetBy(dx: -8, dy: -8).contains(p) {
+            if let b = a.bend { return .bend(b) }
+        }
+        // Bends first (small targets get priority), then hems, then sections.
+        var best: (TrimHit, CGFloat)?
+        for i in main.indices.dropFirst().dropLast() {
+            let d = hypot(main[i].x - p.x, main[i].y - p.y)
+            if d < 16, d < (best?.1 ?? .infinity) { best = (.bend(i), d) }
+        }
+        if let best { return best.0 }
+        for (end, path) in [(TrimEnd.start, startHem), (TrimEnd.end, endHem)] {
+            for (a, b) in Self.pairs(path) where Self.distance(p, a, b) < 14 { return .hem(end) }
+        }
+        var nearest: (Int, CGFloat)?
+        for (i, (a, b)) in Self.pairs(main).enumerated() {
+            let d = Self.distance(p, a, b)
+            if d < 18, d < (nearest?.1 ?? .infinity) { nearest = (i, d) }
+        }
+        return nearest.map { .segment($0.0) }
+    }
+
+    static func distance(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
+        let abx = b.x - a.x, aby = b.y - a.y
+        let l2 = abx * abx + aby * aby
+        guard l2 > 0 else { return hypot(p.x - a.x, p.y - a.y) }
+        let t = min(1, max(0, ((p.x - a.x) * abx + (p.y - a.y) * aby) / l2))
+        return hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t))
+    }
+}
+
+extension TrimViewTransform {
+    /// Same centre as `fit` would give, at a chosen scale.
+    func withScale(_ s: CGFloat, in rect: CGRect, bounds b: (min: Vec2, max: Vec2)) -> TrimViewTransform {
+        let cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2
+        return TrimViewTransform(scale: s, offset: CGPoint(x: rect.midX - CGFloat(cx) * s, y: rect.midY + CGFloat(cy) * s))
+    }
+}
+
+func * (p: CGPoint, s: CGFloat) -> CGPoint { CGPoint(x: p.x * s, y: p.y * s) }
+
+// MARK: - Text
+
+enum TrimText {
+    static func font(_ size: CGFloat, bold: Bool) -> CTFont {
+        CTFontCreateUIFontForLanguage(bold ? .emphasizedSystem : .system, size, nil)
+            ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
+    }
+
+    static func line(_ s: String, _ font: CTFont, _ color: CGColor? = nil) -> CTLine {
+        var attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font]
+        if let color { attrs[NSAttributedString.Key(kCTForegroundColorAttributeName as String)] = color }
+        return CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attrs))
+    }
+
+    static func size(_ s: String, _ font: CTFont) -> CGSize {
+        var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+        let w = CTLineGetTypographicBounds(line(s, font), &ascent, &descent, &leading)
+        return CGSize(width: CGFloat(w), height: ascent + descent)
+    }
+
+    /// Draws text centred on `center`, turned by `angle`, in a y-down context.
+    static func draw(_ s: String, center: CGPoint, angle: CGFloat = 0, font: CTFont, color: CGColor, in ctx: CGContext) {
+        let l = line(s, font, color)
+        var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+        let w = CGFloat(CTLineGetTypographicBounds(l, &ascent, &descent, &leading))
+        ctx.saveGState()
+        ctx.translateBy(x: center.x, y: center.y)
+        ctx.rotate(by: angle)
+        ctx.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        ctx.textPosition = CGPoint(x: -w / 2, y: (ascent - descent) / 2)
+        CTLineDraw(l, ctx)
+        ctx.restoreGState()
+    }
+
+    /// Draws left-aligned text with its top-left at `origin` (y-down). Returns its size.
+    @discardableResult
+    static func draw(_ s: String, topLeft origin: CGPoint, font: CTFont, color: CGColor, in ctx: CGContext) -> CGSize {
+        let l = line(s, font, color)
+        var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+        let w = CGFloat(CTLineGetTypographicBounds(l, &ascent, &descent, &leading))
+        ctx.saveGState()
+        ctx.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        ctx.textPosition = CGPoint(x: origin.x, y: origin.y + ascent)
+        CTLineDraw(l, ctx)
+        ctx.restoreGState()
+        return CGSize(width: w, height: ascent + descent)
+    }
+}
+
+// MARK: - Drawing
+
+enum TrimRenderer {
+    /// Blueprint grid in world units, spaced so lines stay a comfortable distance apart.
+    static func drawGrid(_ view: TrimViewTransform, rect: CGRect, style: TrimStyle, in ctx: CGContext) {
+        guard let grid = style.grid else { return }
+        let steps: [Double] = [0.0625, 0.125, 0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96]
+        let step = steps.first { CGFloat($0) * view.scale >= 16 } ?? 96
+        let a = view.world(CGPoint(x: rect.minX, y: rect.maxY)), b = view.world(CGPoint(x: rect.maxX, y: rect.minY))
+        ctx.saveGState()
+        ctx.setStrokeColor(grid)
+        ctx.setLineWidth(0.5)
+        var x = (a.x / step).rounded(.down) * step
+        while x <= b.x {
+            let p = view.point(Vec2(x: x, y: 0))
+            ctx.move(to: CGPoint(x: p.x, y: rect.minY)); ctx.addLine(to: CGPoint(x: p.x, y: rect.maxY))
+            x += step
+        }
+        var y = (a.y / step).rounded(.down) * step
+        while y <= b.y {
+            let p = view.point(Vec2(x: 0, y: y))
+            ctx.move(to: CGPoint(x: rect.minX, y: p.y)); ctx.addLine(to: CGPoint(x: rect.maxX, y: p.y))
+            y += step
+        }
+        ctx.strokePath()
+        ctx.restoreGState()
+    }
+
+    static func draw(_ layout: TrimLayout, style: TrimStyle, options: TrimDrawOptions, in ctx: CGContext) {
+        ctx.saveGState()
+        defer { ctx.restoreGState() }
+        ctx.setLineCap(.round)
+        ctx.setLineJoin(.round)
+
+        let errorSegments = Set(options.issues.compactMap { issue -> Int? in
+            if issue.severity == .error, case .segment(let i) = issue.target { return i }
+            if issue.severity == .error, case .bend(let i) = issue.target { return i }
+            return nil
+        })
+        let errorHems = Set(options.issues.compactMap { issue -> TrimEnd? in
+            if issue.severity == .error, case .hem(let e) = issue.target { return e }
+            return nil
+        })
+        let crossing = options.issues.contains { $0.severity == .error && $0.target == .profile && $0.message.contains("crosses") }
+
+        // Finished side.
+        if layout.finishLine.count >= 2 {
+            ctx.setStrokeColor(style.finish)
+            ctx.setLineWidth(max(1.2, style.lineWidth * 0.9))
+            ctx.setLineDash(phase: 0, lengths: options.thumbnail ? [] : [1.5, 2.5])
+            ctx.addLines(between: layout.finishLine)
+            ctx.strokePath()
+            ctx.setLineDash(phase: 0, lengths: [])
+        }
+
+        // The sheet.
+        func stroke(_ pts: [CGPoint], color: CGColor, width: CGFloat) {
+            guard pts.count >= 2 else { return }
+            ctx.setStrokeColor(color)
+            ctx.setLineWidth(width)
+            ctx.addLines(between: pts)
+            ctx.strokePath()
+        }
+        let w = options.thumbnail ? max(1.2, style.lineWidth * 0.8) : style.lineWidth
+        for (i, (a, b)) in TrimLayout.pairs(layout.main).enumerated() {
+            let selected = options.selection == .segment(i)
+            let bad = errorSegments.contains(i) || crossing
+            stroke([a, b], color: bad ? style.error : (selected ? style.selection : style.line), width: selected ? w + 1.5 : w)
+        }
+        for (end, path) in [(TrimEnd.start, layout.startHem), (TrimEnd.end, layout.endHem)] {
+            let selected = options.selection == .hem(end)
+            stroke(path, color: errorHems.contains(end) ? style.error : (selected ? style.selection : style.line), width: selected ? w + 1.5 : w)
+        }
+        if layout.main.count == 1 && !options.thumbnail, let p = layout.main.first {
+            ctx.setFillColor(style.line)
+            ctx.fillEllipse(in: CGRect(x: p.x - 3, y: p.y - 3, width: 6, height: 6))
+        }
+        guard !options.thumbnail else { return }
+
+        // Bend points.
+        for i in layout.main.indices.dropFirst().dropLast() {
+            let p = layout.main[i]
+            let selected = options.selection == .bend(i)
+            ctx.setFillColor(errorSegments.contains(i) ? style.error : (selected ? style.selection : style.line))
+            let r: CGFloat = selected ? 4.5 : 2.2
+            ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+        }
+
+        let font = TrimText.font(layout.fontSize, bold: false)
+        let small = TrimText.font(layout.fontSize * 0.78, bold: false)
+
+        // Dimensions: thin lines, extension lines with a gap at the part, filled arrowheads.
+        for d in layout.dimensions {
+            let selected = options.selection == d.target || {
+                if case .dimension(let i) = d.target { return options.selection == .segment(i) }
+                if case .hemDimension(let e) = d.target { return options.selection == .hem(e) }
+                return false
+            }()
+            let color = selected ? style.selection : style.dimension
+            ctx.setStrokeColor(color)
+            ctx.setLineWidth(0.7)
+            for (a, b) in d.extensions {
+                ctx.move(to: a); ctx.addLine(to: b)
+            }
+            ctx.move(to: d.a); ctx.addLine(to: d.b)
+            ctx.strokePath()
+            arrow(at: d.a, from: d.b, color: color, in: ctx)
+            arrow(at: d.b, from: d.a, color: color, in: ctx)
+            TrimText.draw(d.text, center: d.textCenter, angle: d.angle, font: font, color: selected ? style.selection : style.text, in: ctx)
+            if let sub = d.subtext {
+                let n = CGPoint(x: -sin(d.angle), y: cos(d.angle))
+                let off = d.textSize.height * 0.5 + layout.fontSize * 0.45
+                let flip: CGFloat = (d.textCenter.x - (d.a.x + d.b.x) / 2) * n.x + (d.textCenter.y - (d.a.y + d.b.y) / 2) * n.y >= 0 ? 1 : -1
+                TrimText.draw(sub, center: CGPoint(x: d.textCenter.x + n.x * off * flip, y: d.textCenter.y + n.y * off * flip),
+                              angle: d.angle, font: small, color: style.subtle, in: ctx)
+            }
+        }
+
+        // Angles.
+        for a in layout.angles {
+            let selected = a.bend.map { options.selection == .bend($0) } ?? false
+            let color = selected ? style.selection : style.dimension
+            ctx.setStrokeColor(color)
+            ctx.setLineWidth(0.7)
+            ctx.addLines(between: a.arc)
+            ctx.strokePath()
+            TrimText.draw(a.text, center: a.textCenter, font: font, color: selected ? style.selection : style.text, in: ctx)
+        }
+
+        // Finish label and leader.
+        if let text = layout.finishText {
+            let selected = options.selection == .finishLabel
+            let color = selected ? style.selection : style.finish
+            let r = layout.finishLabelRect
+            let c = layout.finishLabelCenter
+            // Leader from the nearest point of the label box to the finished side.
+            let start = CGPoint(x: min(max(layout.finishLeaderEnd.x, r.minX), r.maxX), y: min(max(layout.finishLeaderEnd.y, r.minY), r.maxY))
+            ctx.setStrokeColor(color)
+            ctx.setLineWidth(0.8)
+            ctx.move(to: start)
+            ctx.addLine(to: layout.finishLeaderEnd)
+            ctx.strokePath()
+            ctx.setFillColor(color)
+            ctx.fillEllipse(in: CGRect(x: layout.finishLeaderEnd.x - 1.8, y: layout.finishLeaderEnd.y - 1.8, width: 3.6, height: 3.6))
+            ctx.setLineWidth(0.8)
+            ctx.stroke(r)
+            TrimText.draw(text, center: c, font: TrimText.font(layout.fontSize * 0.9, bold: true), color: color, in: ctx)
+        }
+    }
+
+    static func arrow(at tip: CGPoint, from: CGPoint, color: CGColor, in ctx: CGContext) {
+        let angle = atan2(tip.y - from.y, tip.x - from.x)
+        let len: CGFloat = 6, half: CGFloat = 2.2
+        let base = CGPoint(x: tip.x - len * cos(angle), y: tip.y - len * sin(angle))
+        let n = CGPoint(x: -sin(angle), y: cos(angle))
+        ctx.setFillColor(color)
+        ctx.move(to: tip)
+        ctx.addLine(to: CGPoint(x: base.x + n.x * half, y: base.y + n.y * half))
+        ctx.addLine(to: CGPoint(x: base.x - n.x * half, y: base.y - n.y * half))
+        ctx.closePath()
+        ctx.fillPath()
+    }
+}

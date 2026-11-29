@@ -13,3 +13,6 @@ mkdir -p build/logs build/artifacts
 # Calculator engine tests: fractions, units, conversions, history.
 swiftc ios/Engine/*.swift tests/main.swift tests/TrimTests.swift -o build/engine-tests
 build/engine-tests | tee build/logs/engine-tests.log
+# Trim Designer: shared renderer and PDF export (writes sample drawings and PDFs for review).
+swiftc ios/Engine/*.swift ios/Render/*.swift tests/render/main.swift -o build/trim-render
+build/trim-render build/artifacts/trim | tee build/logs/trim-render.log

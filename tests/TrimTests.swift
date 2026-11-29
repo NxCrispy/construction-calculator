@@ -33,7 +33,7 @@ private func finishOutside(_ p: TrimProfile) -> [Bool] {
 /// Where the finish sits physically: the finished-side offset points of the whole shape, as a set
 /// independent of walking direction (rounded so they can be compared).
 private func finishPoints(_ p: TrimProfile) -> Set<String> {
-    let g = TrimGeometry(p, thickness: 0.1)
+    let g = TrimGeometry(p, thickness: 0.032)
     guard let face = p.finishedFace else { return [] }
     let side = TrimGeometry.offset(g.points, by: face == .a ? 0.05 : -0.05)
     func r(_ v: Double) -> Double { (v * 10_000).rounded() / 10_000 + 0.0 }
@@ -135,19 +135,19 @@ func runTrimTests() {
         check(finishOutside(m) == finishOutside(base) && m.finishedFace != base.finishedFace, "trim finish: mirror keeps the finished surface (\(name))")
         var r = base; r.rotate(by: 90)
         check(finishOutside(r) == finishOutside(base), "trim finish: rotate (\(name))")
-        var v = base; v.reverse()
+        var v = base; v.reverse(thickness: 0.032)
         check(finishOutside(v) == finishOutside(base).reversed() && finishPoints(v) == finishPoints(base), "trim finish: reverse keeps the same side (\(name))")
         var s = base; s.switchFace()
         check(finishOutside(s) == finishOutside(base).map { !$0 }, "trim finish: switch face moves it (\(name))")
         var twice = base; twice.mirror(); twice.mirror()
         check(finishPoints(twice) == finishPoints(base), "trim finish: mirror twice is the original (\(name))")
-        var vg = base; vg.reverse()
+        var vg = base; vg.reverse(thickness: 0.032)
         let a = TrimGeometry(base, thickness: 0.032), b = TrimGeometry(vg, thickness: 0.032)
         check(same(a.points.first!, b.points.last!) && same(a.points.last!, b.points.first!), "trim: reverse walks the same shape (\(name))")
     }
     var hemFlip = TrimTemplate.parapetCap.profile
     let tipBefore = TrimGeometry(hemFlip, thickness: 0.032).endHem.last!
-    hemFlip.reverse()
+    hemFlip.reverse(thickness: 0.032)
     check(same(TrimGeometry(hemFlip, thickness: 0.032).startHem.last!, tipBefore), "trim: reverse keeps hems folding the same way")
 
     // Hems
@@ -205,13 +205,14 @@ func runTrimTests() {
     var fabItem = TrimItem(profile: profile(0, [(2, 0, .left), (3.5, 90, .left)]))
     fabItem.material.thickness = 0.032
     fabItem.fabrication = FabricationProfile(insideRadius: 0.04, kFactor: 0.4)
-    check(approx(TrimFabrication.estimate(fabItem).width, 5.43894, 1e-5), "trim fab: estimate from the drawn profile")
+    let baseWidth = TrimFabrication.estimate(fabItem).width ?? 0
+    check(approx(baseWidth, 5.43894, 1e-5), "trim fab: estimate from the drawn profile")
     for reference in [MeasurementReference.inside, .centerline, .tangent] {
         var converted = fabItem
         let geo = TrimGeometry(fabItem.profile, thickness: 0.032, radius: 0.04)
         converted.profile.reference = reference
         for i in converted.profile.segments.indices { converted.profile.segments[i].length = geo.length(of: i, as: reference) }
-        check(approx(TrimFabrication.estimate(converted).width, 5.43894, 1e-9), "trim fab: same flat width from \(reference.rawValue) dimensions")
+        check(approx(TrimFabrication.estimate(converted).width, baseWidth, 1e-9), "trim fab: same flat width from \(reference.rawValue) dimensions")
     }
     var noData = fabItem
     noData.fabrication.kFactor = nil

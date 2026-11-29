@@ -25,6 +25,7 @@ targets:
         excludes:
           - Info.plist
       - path: ios/Engine
+      - path: ios/Render
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
