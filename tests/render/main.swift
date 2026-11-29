@@ -154,9 +154,18 @@ for t in TrimTemplate.allCases where t != .custom {
     var it = item(t)
     it.profile.showOverall = false
     let box = CGRect(x: 0, y: 0, width: 131, height: 118)
+    var clean = TrimDrawOptions()
+    clean.clean = true
     let layout = TrimLayout.fitted(it, in: box, format: TrimFormat(precision: 16, marks: true, language: .en), language: .en,
-                                   fontSize: 6.5, options: TrimDrawOptions())
+                                   fontSize: 6.5, options: clean)
     check(box.insetBy(dx: -1.5, dy: -1.5).contains(layout.drawnBounds), "form box: \(t.rawValue) fits")
+    if layout.finishText != nil {
+        let r = layout.finishLabelRect, end = layout.finishLeaderEnd
+        let edge = CGPoint(x: min(max(end.x, r.minX), r.maxX), y: min(max(end.y, r.minY), r.maxY))
+        let hitsText = layout.dimensions.contains { TrimLayout.segment(edge, end, hits: $0.textRect.insetBy(dx: 1, dy: 1)) }
+            || layout.dimensions.contains { r.intersects($0.textRect.insetBy(dx: 1, dy: 1)) }
+        check(!hitsText, "form box: \(t.rawValue) colour arrow clear of measurements")
+    }
 }
 var six = order
 six.items = (0..<6).map { k in item(TrimTemplate.allCases[k], "Trim \(k + 1)") }

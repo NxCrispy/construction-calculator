@@ -340,19 +340,30 @@ struct TrimLayout {
             finishText = text
             finishLabelSize = TrimText.size(text, TrimText.font(fontSize * 0.9, bold: true))
             let order = profile.segments.indices.sorted { profile.segments[$0].length > profile.segments[$1].length }
+            // Everything the label and its arrow must stay off: measurement text and measurement lines.
+            let dimLines: [(CGPoint, CGPoint)] = dimensions.flatMap { d in d.a == d.b ? [] : [(d.a, d.b)] + d.extensions }
+            func crosses(_ p: CGPoint, _ q: CGPoint) -> Bool {
+                if occupied.contains(where: { Self.segment(p, q, hits: $0) }) { return true }
+                return dimLines.contains { Self.linesCross(p, q, $0.0, $0.1) }
+            }
             var chosen: (CGPoint, CGPoint)?
             search: for i in order {
                 let p0 = main[i], p1 = main[i + 1]
-                let mid = CGPoint(x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2)
                 let n = Self.worldLeft(p0, p1) * (face == .a ? 1 : -1)
-                for dist in [fontSize * 2.6, fontSize * 4, fontSize * 5.5] {
-                    let c = CGPoint(x: mid.x + n.x * dist, y: mid.y + n.y * dist)
-                    let rect = CGRect(x: c.x - finishLabelSize.width / 2 - 3, y: c.y - finishLabelSize.height / 2 - 2,
-                                      width: finishLabelSize.width + 6, height: finishLabelSize.height + 4)
-                    if chosen == nil { chosen = (c, CGPoint(x: mid.x + n.x * 4, y: mid.y + n.y * 4)) }
-                    if !blocked(rect) {
-                        chosen = (c, CGPoint(x: mid.x + n.x * 4, y: mid.y + n.y * 4))
-                        break search
+                for t in [0.5, 0.32, 0.68, 0.2, 0.8] as [CGFloat] {
+                    let at = CGPoint(x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t)
+                    let end = CGPoint(x: at.x + n.x * 4, y: at.y + n.y * 4)
+                    for dist in [fontSize * 2.6, fontSize * 4, fontSize * 5.5, fontSize * 7] {
+                        let c = CGPoint(x: at.x + n.x * dist, y: at.y + n.y * dist)
+                        let rect = CGRect(x: c.x - finishLabelSize.width / 2 - 3, y: c.y - finishLabelSize.height / 2 - 2,
+                                          width: finishLabelSize.width + 6, height: finishLabelSize.height + 4)
+                        if chosen == nil { chosen = (c, end) }
+                        let edge = CGPoint(x: min(max(end.x, rect.minX), rect.maxX), y: min(max(end.y, rect.minY), rect.maxY))
+                        if !blocked(rect) && !dimLines.contains(where: { Self.segment($0.0, $0.1, hits: rect) })
+                            && !crosses(edge, end) {
+                            chosen = (c, end)
+                            break search
+                        }
                     }
                 }
             }
@@ -375,6 +386,13 @@ struct TrimLayout {
         let dx = p1.x - p0.x, dy = p1.y - p0.y
         let l = max(hypot(dx, dy), 0.0001)
         return CGPoint(x: dy / l, y: -dx / l)
+    }
+
+    /// True when segments a–b and c–d cross (touching ends don't count).
+    static func linesCross(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ d: CGPoint) -> Bool {
+        func cross(_ o: CGPoint, _ p: CGPoint, _ q: CGPoint) -> CGFloat { (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x) }
+        let d1 = cross(c, d, a), d2 = cross(c, d, b), d3 = cross(a, b, c), d4 = cross(a, b, d)
+        return ((d1 > 0.01 && d2 < -0.01) || (d1 < -0.01 && d2 > 0.01)) && ((d3 > 0.01 && d4 < -0.01) || (d3 < -0.01 && d4 > 0.01))
     }
 
     static func segment(_ a: CGPoint, _ b: CGPoint, hits r: CGRect) -> Bool {
