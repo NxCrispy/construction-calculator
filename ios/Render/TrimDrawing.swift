@@ -431,7 +431,10 @@ struct TrimLayout {
         let out = level ? abs(n.x) * size.width / 2 + abs(n.y) * size.height / 2 + 3 : size.height / 2 + 4
         if level { angle = 0 }
         var center = CGPoint(x: (a.x + b.x) / 2 + n.x * out, y: (a.y + b.y) / 2 + n.y * out)
-        if length < size.width + 18 {
+        // Room the text needs along the line: its width, or for level text beside an upright line, its height.
+        let ux = abs(b.x - a.x) / max(length, 0.001), uy = abs(b.y - a.y) / max(length, 0.001)
+        let along = level ? ux * size.width + uy * size.height : size.width
+        if length < along + 18 {
             // Too short for the text between the arrows: put it outside, past the end.
             let u = CGPoint(x: (b.x - a.x) / max(length, 0.001), y: (b.y - a.y) / max(length, 0.001))
             let push = (level ? abs(u.x) * size.width / 2 + abs(u.y) * size.height / 2 : size.width / 2) + 12
