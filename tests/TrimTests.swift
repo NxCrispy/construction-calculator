@@ -217,6 +217,19 @@ func runTrimTests() {
     var noData = fabItem
     noData.fabrication.kFactor = nil
     check(TrimFabrication.estimate(noData).width == nil, "trim fab: no estimate without a K-factor")
+
+    // Fold back in the middle (siding corner with two doubled fins)
+    var fin = TrimItem(profile: profile(0, [(2.125, 0, .left), (0.875, 90, .left), (0.875, 0, .right), (2.125, 90, .left),
+                                            (2.125, 0, .right), (6, 90, .left)]))
+    fin.material.thickness = 0.018
+    fin.fabrication = FabricationProfile(insideRadius: 0.02, kFactor: 0.4)
+    let fg = TrimGeometry(fin.profile, thickness: 0.018)
+    check(fg.points.allSatisfy { $0.x.isFinite && $0.y.isFinite }, "trim fold: points are finite")
+    check(approx(fg.directions[2], -90) && fg.points[3].x > fg.points[1].x, "trim fold: second layer comes back down beside the first")
+    check(!TrimValidation.crossings(fg), "trim fold: doubled layers don't count as crossing")
+    check(!TrimValidation.check(fin).contains { $0.severity == .error }, "trim fold: a 0° (folded) bend is valid")
+    let fw = TrimFabrication.estimate(fin).width ?? .nan
+    check(fw.isFinite && fw > 13 && fw < 15, "trim fold: flat width is sensible (\(fw))")
     var hemmed = fabItem
     hemmed.profile.endHem = TrimHem(type: .closed, length: 0.5, toward: .a)
     check(TrimFabrication.estimate(hemmed).width == nil, "trim fab: closed hem needs a shop hem allowance")

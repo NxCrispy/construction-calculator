@@ -281,7 +281,7 @@ struct TrimLayout {
             // Included angles, as arcs between the sections.
             if profile.showAngles {
                 for i in profile.segments.indices.dropFirst() {
-                    guard let bend = profile.segments[i].bend, bend.included < 179.5 else { continue }
+                    guard let bend = profile.segments[i].bend, bend.included < 179.5, bend.included > 0.5 else { continue }
                     if options.clean && abs(bend.included - 90) < 0.01 { continue }
                     if let a = Self.angleMark(at: main[i], toward: main[i - 1], and: main[i + 1], degrees: bend.included,
                                               format: format, font: font, fontSize: fontSize, bend: i) {

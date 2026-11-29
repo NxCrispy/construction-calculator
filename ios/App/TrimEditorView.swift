@@ -534,6 +534,9 @@ struct TrimEditor: View {
                     }
                     .buttonStyle(.bordered)
                     .tint(.gray)
+                    Button(tx("Fold back (180°)")) { setBend(i) { $0.included = 0 } }
+                        .buttonStyle(.bordered)
+                        .tint(bend.included < 0.5 ? .brand : .gray)
                     ForEach([30.0, 45, 60, 88, 90, 92, 120, 135, 150], id: \.self) { a in
                         Button(format.angle(a)) { setBend(i) { $0.included = a } }
                             .buttonStyle(.bordered)
@@ -1041,7 +1044,7 @@ struct TrimEditor: View {
                 parts.append((angle, length))
             }
         }
-        Self.dropBacktracks(&parts)
+        var folds = Self.foldBacktracks(&parts)
         guard !parts.isEmpty else { return }
         let t = thickness, r = radius
         let g = TrimGeometry(item.profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius)
@@ -1050,23 +1053,28 @@ struct TrimEditor: View {
         let nearEnd = !item.profile.segments.isEmpty && hypot(begin.x - endS.x, begin.y - endS.y) < 34
         let nearStart = !item.profile.segments.isEmpty && !nearEnd && hypot(begin.x - startS.x, begin.y - startS.y) < 34
         let origin = snapPoint(view.world(screen[0]))
-        // Don't start by going straight back over the end you're adding to.
-        if nearEnd, let f = parts.first, abs(Self.turn(from: g.directions[g.directions.count - 1], to: f.angle)) > 150 { parts.removeFirst() }
-        if nearStart, let f = parts.first, abs(Self.turn(from: g.directions[0], to: f.angle + 180)) > 150 { parts.removeFirst() }
-        guard !parts.isEmpty else { return }
+        // Going straight back over the end you're adding to folds it back.
+        if nearEnd, let last = g.directions.last, let f = parts.first, abs(Self.turn(from: last, to: f.angle)) > 150 {
+            parts[0].angle = last + 180
+            let next = parts.count > 1 ? parts[1].angle : (g.directions.count > 1 ? g.directions[g.directions.count - 2] : last + 90)
+            folds[0] = Self.side(of: last, toward: next)
+        }
         change { item in
             if nearEnd {
                 var dir = g.directions[g.directions.count - 1]
-                for part in parts {
-                    item.profile.append(length: part.length, bend: Self.bend(from: dir, to: part.angle))
+                for (k, part) in parts.enumerated() {
+                    item.profile.append(length: part.length, bend: folds[k].map { TrimBend(included: 0, turn: $0) } ?? Self.bend(from: dir, to: part.angle))
                     dir = part.angle
                 }
             } else if nearStart {
                 // Walking toward the old start, each new section points back the other way.
                 var first = g.directions[0]
-                for part in parts {
+                for (k, part) in parts.enumerated() {
                     let walking = part.angle + 180
-                    item.profile.prepend(length: part.length, bend: Self.bend(from: walking, to: first), thickness: t, radius: r)
+                    // Walking the other way, a fold turns the other way too.
+                    let fold = k + 1 < parts.count ? folds[k + 1] : nil
+                    item.profile.prepend(length: part.length, bend: fold.map { TrimBend(included: 0, turn: $0.flipped) } ?? Self.bend(from: walking, to: first),
+                                         thickness: t, radius: r)
                     first = walking
                 }
             } else {
@@ -1080,8 +1088,8 @@ struct TrimEditor: View {
                 p.start = origin
                 p.heading = parts[0].angle
                 var dir = parts[0].angle
-                for part in parts {
-                    p.append(length: part.length, bend: Self.bend(from: dir, to: part.angle))
+                for (k, part) in parts.enumerated() {
+                    p.append(length: part.length, bend: folds[k].map { TrimBend(included: 0, turn: $0) } ?? Self.bend(from: dir, to: part.angle))
                     dir = part.angle
                 }
                 item.profile = p
@@ -1131,23 +1139,53 @@ struct TrimEditor: View {
         return (degrees / stepSize).rounded() * stepSize
     }
 
-    /// Where the finger turned around and went back over the line, keep the longer pass instead of stacking a section
-    /// on top of it.
-    static func dropBacktracks(_ parts: inout [(angle: Double, length: Double)]) {
+    /// Which way to turn from direction `a` to end up on the side of direction `b`.
+    static func side(of a: Double, toward b: Double) -> TrimTurn {
+        let u = Vec2.unit(degrees: a), v = Vec2.unit(degrees: b)
+        return u.x * v.y - u.y * v.x >= 0 ? .left : .right
+    }
+
+    /// Where the finger went back along the line it just drew, that's a fold back (180°): the return gets exactly the
+    /// opposite direction (and the same length, when it's close), and the fold turns toward where the stroke goes next.
+    /// A tiny flick at the very end is dropped. Returns the fold side for each part that starts with a fold.
+    static func foldBacktracks(_ parts: inout [(angle: Double, length: Double)]) -> [Int: TrimTurn] {
+        var folds: [Int: TrimTurn] = [:]
+        // The round tip of a hairpin leaves a short piece across it: it shows which way the fold goes.
+        var tipSide: [Int: TrimTurn] = [:]
         var i = 1
-        while i < parts.count {
-            let t = abs(turn(from: parts[i - 1].angle, to: parts[i].angle))
-            if t > 150 {
-                parts.remove(at: parts[i].length <= parts[i - 1].length ? i : i - 1)
-                i = 1
-            } else if t < 0.5 {
-                parts[i - 1].length += parts[i].length
+        while i + 1 < parts.count {
+            let shortTip = parts[i].length < 0.3 * min(parts[i - 1].length, parts[i + 1].length)
+            if shortTip && abs(turn(from: parts[i - 1].angle, to: parts[i + 1].angle)) > 150 {
+                tipSide[i] = side(of: parts[i - 1].angle, toward: parts[i].angle)
                 parts.remove(at: i)
-                i = 1
             } else {
                 i += 1
             }
         }
+        i = 1
+        while i < parts.count {
+            let back = abs(turn(from: parts[i - 1].angle, to: parts[i].angle)) > 150
+            if back && i == parts.count - 1 && parts[i].length < 0.25 * parts[i - 1].length {
+                parts.removeLast()
+                break
+            }
+            if back {
+                let out = parts[i - 1]
+                parts[i].angle = out.angle + 180
+                if abs(parts[i].length - out.length) <= 0.35 * out.length { parts[i].length = out.length }
+                if let t = tipSide[i] {
+                    folds[i] = t
+                } else if i + 1 < parts.count {
+                    folds[i] = side(of: out.angle, toward: parts[i + 1].angle)
+                } else if i >= 2 {
+                    folds[i] = side(of: out.angle, toward: parts[i - 2].angle)
+                } else {
+                    folds[i] = .right
+                }
+            }
+            i += 1
+        }
+        return folds
     }
 
     static func turn(from a: Double, to b: Double) -> Double {

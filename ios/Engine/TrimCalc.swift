@@ -190,7 +190,7 @@ enum TrimValidation {
             } else if let minFlange = item.fabrication.minFlange, seg.length < minFlange {
                 add(.review, .segment(i), "Section {0} is shorter than your shop's minimum flange", label)
             }
-            if let b = seg.bend, !(b.included > 0 && b.included <= 180) || !b.included.isFinite {
+            if let b = seg.bend, !(b.included >= 0 && b.included <= 180) || !b.included.isFinite {
                 add(.error, .bend(i), "The angle at the start of section {0} must be between 0° and 180°", label)
             }
         }

@@ -42,7 +42,16 @@ struct TrimGeometry {
         var pts = [p]
         var dirs: [Double] = []
         for (i, seg) in segs.enumerated() {
-            if i > 0, let b = seg.bend { dir += b.fromFlat * b.turn.sign }
+            if i > 0, let b = seg.bend {
+                if b.fromFlat >= 179.5 {
+                    // Fold back: the next layer lies beside this one (metal thickness apart, or wider for drawing).
+                    let n = Vec2.unit(degrees: dir).leftNormal * b.turn.sign
+                    let s = max(t, visualGap, 0.01)
+                    pts[pts.count - 1] = p + n * (s / 2)
+                    p = p + n * s
+                }
+                dir += b.fromFlat * b.turn.sign
+            }
             dirs.append(dir)
             p = p + Vec2.unit(degrees: dir) * lengths[i]
             pts.append(p)
@@ -69,7 +78,8 @@ struct TrimGeometry {
     /// What to add to a length measured to `reference` to get the centreline length, for one bend end.
     static func adjustment(_ reference: MeasurementReference, bendFromFlat theta: Double, thickness t: Double, radius r: Double) -> Double {
         guard theta > 1e-9 else { return 0 }
-        let half = tan(theta * .pi / 360)
+        // A fold back (180°) is measured to the tip of the fold, so it counts like a square corner, not an endless setback.
+        let half = theta >= 179.5 ? 1 : tan(theta * .pi / 360)
         switch reference {
         case .outside: return -(t / 2) * half
         case .inside: return (t / 2) * half
