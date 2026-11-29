@@ -172,14 +172,17 @@ struct TrimEditor: View {
             canvasView(current, issues: issues)
                 .layoutPriority(1)
             toolbar
-            Divider()
-            ScrollView {
-                inspector(current)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
+            if calc.toolEdit == nil {
+                // While the keypad is up it shows what's being typed, so the drawing gets this space.
+                Divider()
+                ScrollView {
+                    inspector(current)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                }
+                .frame(height: 150)
+                .background(Color.charcoal)
             }
-            .frame(height: calc.toolEdit == nil ? 150 : 92)
-            .background(Color.charcoal)
         }
         .sheet(isPresented: $showSettings) { TrimSettingsSheet(orderID: orderID, itemID: itemID) }
         .sheet(isPresented: $showIssues) {
