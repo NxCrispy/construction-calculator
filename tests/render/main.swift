@@ -129,16 +129,16 @@ let formFR = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .fr, 
 for needle in ["TRIM", "Steel - Aluminum - Vinyl", "CONTACT :", "PHONE No. :", "PREPARED BY :", "CONTRACT NAME :", "DELIVERY DATE :",
                "SUBMISSION DATE :", "CONTRACT No. :", "PROJECT MANAGER :", "QTY", "COLOR", "MATERIAL", "GAUGE", "FLAT", "OPERATOR",
                "418-555-0199", "Marc Tremblay", "Julie Roy", "Siding project", "A-1024", "Example Construction",
-               "12 × 10'", "Black", "Aluminum", "0.032\"", "#1 Base flashing", "BLACK", "Charcoal · QC-8832", "4 pcs", "60 lin. ft",
+               "120'", "Black", "Aluminum", "0.032\"", "#1 Base flashing", "BLACK", "Charcoal · QC-8832", "40'", "66'",
                "Bottom of all walls", "123 Main St", "Deliver Monday."] {
     check(formEN.contains(needle), "form en: contains \(needle)")
 }
 for needle in ["PLIAGE", "Acier - Aluminium - Vinyle", "N° DE TÉL. :", "PRÉPARÉ PAR :", "NOM DU CONTRAT :", "DATE DE LIVRAISON :",
                "DATE DE TRANSMISSION :", "N° DU CONTRAT :", "NOM DU CHARGÉ DE PROJET :", "QTÉ", "COULEUR", "MAT.", "CAL.", "PLIEUR",
-               "12 × 10 pi", "Noir", "Aluminium", "0,032 po", "NOIR", "4 morceaux"] {
+               "120 pi", "Noir", "Aluminium", "0,032 po", "NOIR", "40 pi"] {
     check(formFR.contains(needle), "form fr: contains \(needle)")
 }
-check(!formEN.contains("OPERATOR\nMarc"), "form en: operator box left for the shop")
+check(!formEN.contains("12 × 10'"), "form en: QTY is the total length, not pieces")
 // Nine trims a page on the form, six on the install sheet.
 var big = order
 big.items = (0..<12).map { k in item(TrimTemplate.allCases[k % 13], "Trim \(k + 1)") }

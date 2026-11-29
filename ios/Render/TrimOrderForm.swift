@@ -288,27 +288,9 @@ enum TrimOrderForm {
         ctx.restoreGState()
     }
 
-    /// What goes in the QTY box: "12 × 10'", a short list of piece lengths, or the total.
+    /// What goes in the QTY box: the total length to bend, e.g. 120' (waste allowance included).
     static func quantityText(_ item: TrimItem, format f: TrimFormat, _ l: TrimLanguage) -> String {
-        let q = item.quantity
-        let s = TrimOrderMath.summarize(q)
-        switch q.method {
-        case .linear:
-            return s.ordered > 0 ? f.linear(s.ordered) : ""
-        case .pieces:
-            var byLength: [(Double, Int)] = []
-            for g in q.runs.flatMap(\.groups) where g.count > 0 && g.length > 0 {
-                if let i = byLength.firstIndex(where: { abs($0.0 - g.length) < 1e-9 }) { byLength[i].1 += g.count }
-                else { byLength.append((g.length, g.count)) }
-            }
-            guard !byLength.isEmpty else { return "" }
-            if byLength.count <= 2 {
-                return byLength.map { "\($0.1) × \(f.long($0.0))" }.joined(separator: "\n")
-            }
-            return tr("{0} pcs", l, "\(s.pieces)") + "\n" + f.linear(s.ordered)
-        case .coverage:
-            guard s.pieces > 0, let stock = q.stockLength else { return "" }
-            return "\(s.pieces) × \(f.long(stock))"
-        }
+        let s = TrimOrderMath.summarize(item.quantity)
+        return s.orderedWithWaste > 0 ? f.long(s.orderedWithWaste) : ""
     }
 }
