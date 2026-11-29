@@ -133,13 +133,17 @@ struct TrimLayout {
         let pad: CGFloat = options.dimensions ? fontSize * 4.5 : 6
         var view = TrimViewTransform.fit(b, in: rect, padding: pad)
         var layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
-        // Labels keep their size; only the drawing grows or shrinks until everything fits.
-        for _ in 0..<4 {
+        // Labels keep their size; only the drawing grows or shrinks until everything fits. In a small box the
+        // labels take most of the room, so this can take several steps.
+        let firstScale = view.scale
+        for _ in 0..<14 {
             let d = layout.drawnBounds
             guard !d.isNull, d.width > 1, d.height > 1 else { break }
             let factor = min(rect.width / d.width, rect.height / d.height) * 0.98
-            if factor > 0.995 && factor < 1.08 { break }
-            view = view.withScale(view.scale * min(max(factor, 0.3), 2), in: rect, bounds: b)
+            if factor > 0.99 && factor < 1.05 { break }
+            let next = max(view.scale * min(max(factor, 0.5), 1.6), firstScale * 0.12)
+            if abs(next - view.scale) < 1e-6 { break }
+            view = view.withScale(next, in: rect, bounds: b)
             layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
         }
         let d = layout.drawnBounds

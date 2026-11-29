@@ -145,6 +145,15 @@ big.items = (0..<12).map { k in item(TrimTemplate.allCases[k % 13], "Trim \(k + 
 check(PDFDocument(data: TrimPDF.make(big, options: TrimPDFOptions(layout: .form)))?.pageCount == 2, "form: 12 trims on 2 pages")
 let installPages = PDFDocument(data: TrimPDF.make(big, options: TrimPDFOptions(layout: .detailed)))?.pageCount ?? 0
 check(installPages <= 3, "install sheet: 12 trims on 3 pages or fewer (\(installPages))")
+// Every template fits a small order-form box.
+for t in TrimTemplate.allCases where t != .custom {
+    var it = item(t)
+    it.profile.showOverall = false
+    let box = CGRect(x: 0, y: 0, width: 131, height: 118)
+    let layout = TrimLayout.fitted(it, in: box, format: TrimFormat(precision: 16, marks: true, language: .en), language: .en,
+                                   fontSize: 6.5, options: TrimDrawOptions())
+    check(box.insetBy(dx: -1.5, dy: -1.5).contains(layout.drawnBounds), "form box: \(t.rawValue) fits")
+}
 var six = order
 six.items = (0..<6).map { k in item(TrimTemplate.allCases[k], "Trim \(k + 1)") }
 for landscape in [false, true] {
