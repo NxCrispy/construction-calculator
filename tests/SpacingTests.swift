@@ -1,0 +1,48 @@
+import Foundation
+
+// Even spacing checks (the spec's tests A–E plus edge cases).
+func runSpacingTests() {
+    func n(_ a: Double?, _ b: Double, _ tol: Double = 1e-6) -> Bool { a.map { abs($0 - b) < tol } ?? false }
+
+    // A — standard railing
+    let a = EvenSpacing.layout(span: 60, width: 1.5, method: .maxGap(4)).0
+    check(a?.count == 11 && a?.gaps == 12 && n(a?.gap, 3.625) && n(a?.centres, 5.125), "spacing A: 11 pieces, 3 5/8 gap, 5 1/8 OC")
+    check(n(a?.firstCentre, 4.375) && n(a?.lastCentre, 55.625), "spacing A: centres 4 3/8 … 55 5/8")
+
+    // B — stair railing
+    let rail = StairRail.make(.runRise, run: 48, rise: 36, sloped: nil, angle: nil)!
+    let b = EvenSpacing.layout(span: rail.run, width: 1.5, method: .maxGap(4)).0
+    check(n(rail.sloped, 60) && n(rail.angle, 36.8699, 1e-4), "spacing B: 60 along, 36.87°")
+    check(b?.count == 8 && n(b?.gap, 4) && n(b?.centres, 5.5), "spacing B: 8 pieces, 4 gap, 5 1/2 OC level (exact fit, no extra piece)")
+    check(n(b.map { rail.along($0.centres) }, 6.875) && n(b?.firstCentre, 4.75) && n(b.flatMap { $0.firstCentre }.map(rail.along), 5.9375),
+          "spacing B: along the rail 6 7/8 OC, first centre 5 15/16")
+    let steep = StairRail.make(.runAngle, run: 48, rise: nil, sloped: nil, angle: 50)!
+    check(EvenSpacing.layout(span: steep.run, width: 1.5, method: .maxGap(4)).0?.count == 8, "spacing B: slope doesn't change the count")
+    check(n(StairRail.make(.slopedRise, run: nil, rise: 36, sloped: 60, angle: nil)?.run, 48), "spacing B: sloped length and rise")
+    check(n(StairRail.make(.slopedAngle, run: nil, rise: nil, sloped: 60, angle: rail.angle)?.run, 48), "spacing B: sloped length and angle")
+    check(StairRail.make(.slopedRise, run: nil, rise: 70, sloped: 60, angle: nil) == nil, "spacing B: rise longer than the slope refused")
+
+    // C — fixed quantity with a check
+    let c = EvenSpacing.layout(span: 60, width: 1.5, method: .quantity(10, check: 4)).0
+    check(c?.gaps == 11 && n(c?.gap, 4.0909, 1e-4) && n(c?.centres, 5.5909, 1e-4) && c?.withinMax == false, "spacing C: 10 pieces, 4.0909 gap, over the 4\" check")
+
+    // D — metric
+    let d = EvenSpacing.layout(span: 1200 / 25.4, width: 40 / 25.4, method: .maxGap(100 / 25.4)).0
+    check(d?.count == 8 && d?.gaps == 9 && n(d.map { $0.gap * 25.4 }, 97.778, 1e-3) && n(d.map { $0.centres * 25.4 }, 137.778, 1e-3), "spacing D: metric 8 pieces")
+
+    // E — flush ends
+    let e = EvenSpacing.layout(span: 60, width: 3, method: .quantity(5, check: nil), flush: true).0
+    check(e?.gaps == 4 && n(e?.gap, 11.25) && n(e?.centres, 14.25) && n(e?.edge(0), 0) && n(e?.farEdge(4), 60), "spacing E: flush ends")
+    check(EvenSpacing.layout(span: 60, width: 3, method: .maxGap(4), flush: true).0.map { $0.gap <= 4 && $0.count >= 2 } == true, "spacing E: flush with a max gap")
+
+    // Edges
+    check(EvenSpacing.layout(span: 3, width: 1.5, method: .maxGap(4)).0?.count == 0, "spacing: zero pieces when the span is under the max")
+    check(EvenSpacing.layout(span: 9, width: 1, method: .maxGap(4)).0?.count == 1, "spacing: exact boundary gives 1 piece (9 = 4 + 1 + 4)")
+    check(EvenSpacing.layout(span: 10, width: 3, method: .quantity(4, check: nil)).1 == .tooMany, "spacing: too many pieces")
+    check(EvenSpacing.layout(span: 0, width: 1.5, method: .maxGap(4)).1 == .missingSpan, "spacing: zero span")
+    check(EvenSpacing.layout(span: 60, width: 1.5, method: .maxGap(0)).1 == .maxGap, "spacing: zero max gap")
+    let long = EvenSpacing.layout(span: 1200, width: 1.5, method: .maxGap(4)).0!
+    check(n(long.farEdge(long.count - 1) + long.gap, 1200, 1e-9), "spacing: long railing closes exactly")
+    let r = EvenSpacing.rounded(a!, step: 1.0 / 16)
+    check(r.marks.count == 11 && r.largestGap <= 3.625 + 1.0 / 16 + 1e-9, "spacing: rounded marks stay within a sixteenth")
+}

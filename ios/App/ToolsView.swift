@@ -32,10 +32,10 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
     var subtitle: String {
         switch self {
         case .stairs: return "Steps, riser, tread, stringer"
-        case .pitch: return "X/12, angle, slope, rafter"
+        case .pitch: return tx("Pitch, angle, rafter, overhang, cut angles")
         case .diagonal: return "Check a corner for square"
         case .layout: return "Stud and joist marks on center"
-        case .even: return "Balusters, pickets, fence boards"
+        case .even: return tx("Balusters, pickets, slats: level or stairs")
         case .panels: return tx("Picture frames, grids, board and batten, slats")
         case .rake: return tx("Rake, gable and multi-slope walls: studs and plates")
         case .concrete: return tx("Slabs, footings, walls, stairs, piers")
@@ -446,103 +446,6 @@ struct StairsTool: View {
     }
 }
 
-// MARK: - Roof pitch
-
-struct PitchTool: View {
-    @Environment(CalculatorStore.self) private var store
-    @State private var byAngle = false
-
-    var body: some View {
-        let values = store.toolValues
-        let order: [ToolField] = byAngle
-            ? [ToolField(key: "pitch.angle", title: "Angle", kind: .number), ToolField(key: "pitch.run", title: "Run")]
-            : [ToolField(key: "pitch.rise", title: "Rise"), ToolField(key: "pitch.run", title: "Run")]
-        let p: Tools.Pitch? = {
-            guard let run = values["pitch.run"]?.value else { return nil }
-            if byAngle { return values["pitch.angle"].flatMap { Tools.pitch(angle: $0.value, run: run) } }
-            return values["pitch.rise"].flatMap { Tools.pitch(rise: $0.value, run: run) }
-        }()
-        let angleText = p.map { store.number($0.angle, places: 1) + "°" }
-        Form {
-            Section {
-                SystemPicker()
-                Picker("Enter", selection: $byAngle) {
-                    Text("Rise and run").tag(false)
-                    Text("Angle and run").tag(true)
-                }
-                .pickerStyle(.segmented)
-                let g = Gable(angle: p?.angle ?? 26.57)
-                ToolDiagram(aspect: Gable.aspect, labels: [
-                    store.inputLabel("pitch.run", "Run", (g.cx + g.right) / 2, g.dimY),
-                    byAngle
-                        ? store.resultLabel("rise", "Rise", g.riseX, (g.peak + g.eaveTop) / 2, p.map { store.length($0.rise) })
-                        : store.inputLabel("pitch.rise", "Rise", g.riseX, (g.peak + g.eaveTop) / 2),
-                    byAngle
-                        ? store.inputLabel("pitch.angle", "Angle", g.left + 0.2, g.base - 0.05, kind: .number, suffix: "°")
-                        : store.resultLabel("angle", "Angle", g.left + 0.2, g.base - 0.05, angleText),
-                    store.resultLabel("rafter", "Rafter", (g.left + g.cx) / 2 - 0.07, (g.peak + g.eaveTop) / 2 - 0.08,
-                                      p.map { store.length($0.rafter) }),
-                    store.resultLabel("pitch", "Pitch", 0.13, 0.08, p.map { store.number($0.perTwelve, places: 2) + " / 12" }),
-                ]) { s in
-                    let roof: [Sketch.P] = [(g.left, g.base), (g.left, g.eaveTop), (g.cx, g.peak), (g.right, g.eaveTop), (g.right, g.base)]
-                    let inner = g.peak + g.thickness * 1.4
-                    s.fill(roof)
-                    s.stroke(roof)
-                    s.stroke([(g.left, g.base), (g.cx, inner), (g.right, g.base)], width: 2)
-                    s.stroke([(g.left, g.base), (g.right, g.base)])
-                    s.stroke([(g.cx, g.base), (g.cx, inner)], width: 2)
-                    s.angleArc(at: (g.left, g.base), radius: 0.1, from: 0, to: g.degrees)
-                    s.ext((g.cx, g.dimY - 0.04), (g.cx, g.peak - 0.03))
-                    s.ext((g.right, g.dimY - 0.04), (g.right, g.eaveTop - 0.03))
-                    s.dimension((g.cx, g.dimY), (g.right, g.dimY))
-                    s.ext((g.cx + 0.03, g.peak), (g.riseX + 0.04, g.peak))
-                    s.ext((g.right + 0.02, g.eaveTop), (g.riseX + 0.04, g.eaveTop))
-                    s.dimension((g.riseX, g.peak), (g.riseX, g.eaveTop))
-                }
-                .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-            } footer: {
-                Text("Run is the level distance. For a gable roof, use half the span.")
-            }
-            if let p {
-                Section("More") {
-                    ResultRow("Slope", store.number(p.percent, places: 1) + "%")
-                    ResultRow("Rise per metre", store.number(p.perMeter, places: 0) + " mm")
-                    ResultRow("Rise per foot", store.length(p.perTwelve))
-                }
-            }
-        }
-        .navigationTitle("Roof pitch")
-        .charcoalBackground()
-        .toolKeypad(order)
-        .onDisappear { store.toolEdit = nil }
-    }
-}
-
-/// Where everything goes in the roof drawing: a gable at your real pitch, sized to fit.
-struct Gable {
-    static let aspect = 1.65
-    let cx = 0.47, base = 0.74, thickness = 0.035
-    let eaveTop: Double, half: Double, peak: Double, left: Double, right: Double, dimY: Double, riseX: Double, degrees: Double
-
-    init(angle: Double) {
-        degrees = min(80, max(3, angle))
-        let a = degrees * .pi / 180
-        eaveTop = base - thickness
-        var half = 0.36
-        var rise = half * tan(a) * Self.aspect
-        if rise > 0.47 {
-            rise = 0.47
-            half = rise / (tan(a) * Self.aspect)
-        }
-        self.half = half
-        peak = eaveTop - rise
-        left = cx - half
-        right = cx + half
-        dimY = max(0.07, peak - 0.12)
-        riseX = right + 0.07
-    }
-}
-
 // MARK: - Diagonal / square
 
 struct DiagonalTool: View {
@@ -684,69 +587,6 @@ struct LayoutTool: View {
         .charcoalBackground()
         .toolKeypad(order)
         .onDisappear { store.toolEdit = nil }
-    }
-}
-
-// MARK: - Even spacing
-
-struct EvenSpacingTool: View {
-    @Environment(CalculatorStore.self) private var store
-    @State private var pieces: Int?
-
-    var body: some View {
-        let values = store.toolValues
-        let order = [ToolField(key: "even.length", title: "Between posts"), ToolField(key: "even.width", title: "Width"),
-                     ToolField(key: "even.gap", title: "Max gap")]
-        let r: Tools.EvenSpacing? = {
-            guard let length = values["even.length"]?.value, let width = values["even.width"]?.value,
-                  let gap = values["even.gap"]?.value else { return nil }
-            return Tools.evenSpacing(length: length, pieceWidth: width, maxGap: gap, pieces: pieces)
-        }()
-        Form {
-            Section {
-                SystemPicker()
-                ToolDiagram(aspect: 1.6, labels: [
-                    store.inputLabel("even.length", "Between posts", 0.5, 0.93),
-                    store.resultLabel("gap", "Gap", 0.154, 0.065, r.map { store.length($0.gap) }, bare: true),
-                ]) { s in
-                    s.rect(0.04, 0.2, 0.04, 0.64, fill: s.mid)
-                    s.rect(0.92, 0.2, 0.04, 0.64, fill: s.mid)
-                    s.rect(0.08, 0.26, 0.84, 0.035, fill: s.light)
-                    s.rect(0.08, 0.725, 0.84, 0.035, fill: s.light)
-                    for x in [0.228, 0.401, 0.574, 0.747] { s.rect(x, 0.295, 0.025, 0.43, fill: s.light) }
-                    s.ext((0.08, 0.11), (0.08, 0.25))
-                    s.ext((0.228, 0.11), (0.228, 0.25))
-                    s.dimension((0.08, 0.14), (0.228, 0.14))
-                    s.ext((0.08, 0.86), (0.08, 0.97))
-                    s.ext((0.92, 0.86), (0.92, 0.97))
-                    s.dimension((0.08, 0.93), (0.92, 0.93))
-                }
-                .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-                MeasureField(title: "Width of each piece", key: "even.width")
-                MeasureField(title: "Max gap", key: "even.gap")
-            } footer: {
-                Text("Equal gaps between every piece and at both ends. For balusters, use your code's max opening.")
-            }
-            if let r {
-                Section("Result") {
-                    CountStepper(title: "Pieces", value: r.pieces, range: 0...500) { pieces = $0 }
-                    if r.overMaxGap {
-                        Text("Gap is over your max. Add a piece.").font(.footnote).foregroundStyle(.red)
-                    }
-                    ResultRow("On center", store.length(r.onCenter))
-                }
-                if !r.marks.isEmpty {
-                    MarksSection(title: "Edge of each piece from the start", marks: r.marks)
-                }
-            }
-        }
-        .navigationTitle("Even spacing")
-        .charcoalBackground()
-        .toolKeypad(order)
-        .onDisappear { store.toolEdit = nil }
-        .onChange(of: values["even.length"]) { pieces = nil }
-        .onChange(of: values["even.width"]) { pieces = nil }
-        .onChange(of: values["even.gap"]) { pieces = nil }
     }
 }
 

@@ -52,14 +52,15 @@ shot export -trimDemo export
 shot details -trimDemo material
 shot editor-fr -trimDemo cap -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot export-fr -trimDemo export -AppleLanguages "(fr)" -AppleLocale fr_CA
-shot wall-asym -trimDemo wall-asym
 shot concrete-stairs -trimDemo concrete-stairs
-shot concrete-mono -trimDemo concrete-mono
-shot concrete-post -trimDemo concrete-post
 shot concrete-pour -trimDemo concrete-pour
 shot panels-frames -trimDemo panels-frames
 shot panels-grid -trimDemo panels-grid
 shot panels-batten -trimDemo panels-batten
 shot panels-slats -trimDemo panels-slats
+shot roof-span -trimDemo roof-span
+shot roof-rise -trimDemo roof-rise
+shot even-level -trimDemo even-level
+shot even-stairs -trimDemo even-stairs
 shot home-again -trimDemo home
 xcrun simctl shutdown "$DEV" || true

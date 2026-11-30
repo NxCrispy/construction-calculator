@@ -210,3 +210,63 @@ struct PanelsDemoRoot: View {
         }
     }
 }
+
+/// Roof pitch screenshots: the spec's 24' span 6/12 with an overhang, and 480 in run with 336 in rise.
+struct RoofDemoRoot: View {
+    @Environment(CalculatorStore.self) private var store
+    let screen: String
+    @State private var ready = false
+
+    var body: some View {
+        NavigationStack {
+            if ready { PitchTool() } else { ProgressView() }
+        }
+        .onAppear {
+            guard !ready else { return }
+            let d = UserDefaults.standard
+            store.isMetric = false
+            if screen == "roof-span" {
+                d.set(RoofMode.pitchRun.rawValue, forKey: "roof.mode"); d.set(true, forKey: "roof.span")
+                d.set(true, forKey: "roof.overhang"); d.set(true, forKey: "roof.ridge")
+                store.toolValues["pitch.p"] = Quantity(value: 6, dimension: 0)
+                store.toolValues["pitch.span"] = Quantity(value: 288, dimension: 1)
+                store.toolValues["pitch.over"] = Quantity(value: 18, dimension: 1)
+                store.toolValues["pitch.ridge"] = Quantity(value: 1.5, dimension: 1)
+            } else {
+                d.set(RoofMode.riseRun.rawValue, forKey: "roof.mode"); d.set(false, forKey: "roof.span")
+                d.set(false, forKey: "roof.overhang"); d.set(false, forKey: "roof.ridge")
+                store.toolValues["pitch.rise"] = Quantity(value: 336, dimension: 1)
+                store.toolValues["pitch.run"] = Quantity(value: 480, dimension: 1)
+            }
+            ready = true
+        }
+    }
+}
+
+/// Even spacing screenshots: the spec's level railing (test A) and stair railing (test B).
+struct EvenDemoRoot: View {
+    @Environment(CalculatorStore.self) private var store
+    let screen: String
+    @State private var ready = false
+
+    var body: some View {
+        NavigationStack {
+            if ready { EvenSpacingTool() } else { ProgressView() }
+        }
+        .onAppear {
+            guard !ready else { return }
+            let d = UserDefaults.standard
+            func set(_ k: String, _ v: Double) { store.toolValues[k] = Quantity(value: v, dimension: 1) }
+            store.isMetric = false
+            d.set(false, forKey: "even.fixed"); d.set(false, forKey: "even.flush")
+            set("even.width", 1.5); set("even.gap", 4)
+            if screen == "even-stairs" {
+                d.set(true, forKey: "even.stairs"); d.set(StairRail.Given.runRise.rawValue, forKey: "even.given"); d.set(true, forKey: "even.along")
+                set("even.run", 48); set("even.rise", 36)
+            } else {
+                d.set(false, forKey: "even.stairs"); set("even.length", 60)
+            }
+            ready = true
+        }
+    }
+}
