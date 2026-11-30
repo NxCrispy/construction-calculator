@@ -382,7 +382,7 @@ struct StairSideDiagram: View {
         labels.append(fit ? store.inputLabel("stairs.run", tx("Available run"), runAt.0, runAt.1)
                       : store.resultLabel("run", tx("Total run"), runAt.0, runAt.1, real ? store.length(r.totalRun) : nil, bare: true))
         let f0 = r.flights[0]
-        let tAt = p(f0.unitRun * 0.5, f0.riser * 1 + H * 0.06)
+        let tAt = p(f0.unitRun * 1.2, f0.riser * 2 + H * 0.12)
         if !fit { labels.append(store.inputLabel("stairs.tread", tx("Unit run"), tAt.0, tAt.1)) }
         let rAt = p(-ext * 0.35, f0.riser * 0.5)
         labels.append(store.resultLabel("riser", "", rAt.0, rAt.1, real ? store.length(r.riser) : nil, bare: true))
@@ -390,7 +390,7 @@ struct StairSideDiagram: View {
         labels.append(store.resultLabel("head", "", head.0, min(head.1, 0.08), real ? tx("{0} risers · {1} treads · {2} / {3}", "\(r.risers)", "\(r.treads)",
                                                                                             store.length(r.riser), store.length(r.unitRun)) : nil, bare: true))
         if r.flights.count == 2 {
-            let l = p(r.flights[0].run + r.input.landingDepth / 2, r.flights[0].rise + H * 0.05)
+            let l = p(r.flights[0].run + r.input.landingDepth / 2, r.flights[0].rise - H * 0.1)
             labels.append(store.inputLabel("stairs.landing", tx("Landing depth"), l.0, l.1))
         }
         return ToolDiagram(aspect: aspect, labels: labels) { sk in
