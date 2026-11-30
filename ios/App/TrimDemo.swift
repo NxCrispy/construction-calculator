@@ -152,6 +152,9 @@ struct ConcreteDemoRoot: View {
                 d.set(ConcreteKind.wallStraight.rawValue, forKey: "cc.kind")
                 d.set(2, forKey: "cc.openings")
                 set("cc.wlen", 393.7); set("cc.whei", 98.43); set("cc.wthk", 7.874); set("cc.owid", 39.37); set("cc.ohei", 39.37)
+            case "concrete-pad":
+                d.set(ConcreteKind.pierOnPad.rawValue, forKey: "cc.kind")
+                set("cc.ca", 12); set("cc.phei", 48); set("cc.pad", 30); set("cc.padt", 10)
             case "concrete-run":
                 d.set(ConcreteKind.wallRun.rawValue, forKey: "cc.kind"); d.set(3, forKey: "cc.wallCount"); d.set("outside", forKey: "cc.reference")
                 set("cc.wl0", 96); set("cc.wl1", 240); set("cc.wl2", 96); set("cc.whei", 48); set("cc.wthk", 8)

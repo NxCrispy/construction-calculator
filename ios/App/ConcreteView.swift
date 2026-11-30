@@ -35,7 +35,7 @@ enum ConcreteKind: String, CaseIterable, Identifiable {
     case wallStraight, wallFoundation, wallTapered, wallRun
     case stairSolid, stairFill, stairSuspended
     case mono
-    case pierRound, pierSquare, pierBelled, postHole
+    case pierRound, pierSquare, pierBelled, pierOnPad, postHole
     var id: String { rawValue }
 
     var category: ConcreteCategory {
@@ -45,7 +45,7 @@ enum ConcreteKind: String, CaseIterable, Identifiable {
         case .wallStraight, .wallFoundation, .wallTapered, .wallRun: return .walls
         case .stairSolid, .stairFill, .stairSuspended: return .stairs
         case .mono: return .monolithic
-        case .pierRound, .pierSquare, .pierBelled, .postHole: return .piers
+        case .pierRound, .pierSquare, .pierBelled, .pierOnPad, .postHole: return .piers
         }
     }
 
@@ -73,6 +73,7 @@ enum ConcreteKind: String, CaseIterable, Identifiable {
         case .pierRound: return tx("Round pier")
         case .pierSquare: return tx("Column")
         case .pierBelled: return tx("Belled pier")
+        case .pierOnPad: return tx("Column on a pad")
         case .postHole: return tx("Post hole")
         }
     }
@@ -164,6 +165,8 @@ struct ConcreteSetup {
                             f("cc.ewid", "Footing width", 16), f("cc.edep", "Footing depth (total)", 20)]
         case .pierRound: return [f("cc.dia2", "Diameter", 12), f("cc.phei", "Height", 48)]
         case .pierSquare: return [f("cc.ca", "Width", 16), f("cc.cb", "Depth", 16), f("cc.phei", "Height", 96)]
+        case .pierOnPad: return [f("cc.ca", "Column width", 12), f("cc.phei", "Column height", 48), f("cc.pad", "Pad size", 30),
+                                 f("cc.padt", "Pad thickness", 10)]
         case .pierBelled: return [f("cc.dia2", "Shaft diameter", 12), f("cc.phei", "Shaft height", 36), f("cc.bell", "Bell diameter", 30),
                                   f("cc.bellh", "Bell height", 12)]
         case .postHole:
@@ -257,6 +260,8 @@ struct ConcreteSetup {
                                                                           depth: v("cc.edep") ?? 0)), q)
         case .pierRound: return ConcreteCalc.cylinder(diameter: v("cc.dia2"), height: v("cc.phei"), quantity: q)
         case .pierSquare: return ConcreteCalc.column(width: v("cc.ca"), depth: v("cc.cb"), height: v("cc.phei"), quantity: q)
+        case .pierOnPad: return ConcreteCalc.columnOnPad(column: v("cc.ca"), columnHeight: v("cc.phei"), pad: v("cc.pad"),
+                                                         padThickness: v("cc.padt"), quantity: q)
         case .pierBelled: return ConcreteCalc.belledPier(shaft: v("cc.dia2"), shaftHeight: v("cc.phei"), bell: v("cc.bell"),
                                                          bellHeight: v("cc.bellh"), quantity: q)
         case .postHole:
@@ -536,6 +541,16 @@ struct ConcreteSetup {
                 }
             }
             sc.resultAt = V3(l / 2, w / 2, t)
+        case .pierOnPad:
+            let c = min(d("cc.ca"), d("cc.pad")), hc = d("cc.phei"), f = d("cc.pad"), tf = d("cc.padt")
+            let o = (f - c) / 2
+            sc.solids = [.box(0, 0, 0, f, f, tf), .box(o, o, tf, o + c, o + c, tf + hc)]
+            let g = max(f, hc) * 0.14
+            dim(V3(0, f, 0), V3(f, f, 0), V3(0, g, 0), "cc.pad")
+            dim(V3(f, 0, 0), V3(f, 0, tf), V3(g * 0.8, 0, 0), "cc.padt")
+            dim(V3(o, o + c, tf + hc), V3(o + c, o + c, tf + hc), V3(0, g * 0.6, 0), "cc.ca")
+            dim(V3(o + c, o, tf), V3(o + c, o, tf + hc), V3(g, 0, 0), "cc.phei")
+            sc.resultAt = V3(f / 2, f / 2, tf)
         case .pierBelled:
             let ds = d("cc.dia2"), hs = d("cc.phei"), db = max(d("cc.bell"), ds), hb = d("cc.bellh"), r = db / 2
             sc.solids = [.frustum(r, r, bottom: db, top: ds, z0: 0, z1: hb), .cylinder(r, r, ds, z0: hb, z1: hb + hs)]

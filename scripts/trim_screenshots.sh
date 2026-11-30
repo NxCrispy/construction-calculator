@@ -52,9 +52,6 @@ shot export -trimDemo export
 shot details -trimDemo material
 shot editor-fr -trimDemo cap -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot export-fr -trimDemo export -AppleLanguages "(fr)" -AppleLocale fr_CA
-shot stairs-landing -trimDemo stairs-landing
-shot concrete-run -trimDemo concrete-run
-shot concrete-stepped -trimDemo concrete-stepped
-shot concrete-strips -trimDemo concrete-strips
+shot concrete-pad -trimDemo concrete-pad
 shot home-again -trimDemo home
 xcrun simctl shutdown "$DEV" || true

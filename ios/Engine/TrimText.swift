@@ -137,6 +137,11 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Column on a pad": "Colonne sur empattement",
+        "Column width": "Largeur de la colonne",
+        "Column height": "Hauteur de la colonne",
+        "Pad size": "Taille de l'empattement",
+        "Pad thickness": "Épaisseur de l'empattement",
         // Concrete extras
         "Stepped": "En gradins",
         "Connected walls": "Murs reliés",
