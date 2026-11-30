@@ -175,6 +175,8 @@ struct TrimEditor: View {
     @State private var userMoved = false
     /// Measurement text size on the canvas: Fit sets it so the drawing reads exactly like its order-sheet box, scaled up.
     @State private var textSize: CGFloat = 15
+    /// The order-sheet box area as of the last Fit (drawing units), so the colour label is kept where it would print.
+    @State private var paperArea: (min: Vec2, max: Vec2)?
     @State private var mode: TrimEditorMode = .select
     @State private var selection: TrimHit?
     @State private var drag: TrimDrag = .none
@@ -268,6 +270,10 @@ struct TrimEditor: View {
         o.issues = issues
         o.showHidden = true
         o.paperLabels = true
+        if let a = paperArea {
+            let p0 = view.point(a.min), p1 = view.point(a.max)
+            o.labelArea = CGRect(x: min(p0.x, p1.x), y: min(p0.y, p1.y), width: abs(p1.x - p0.x), height: abs(p1.y - p0.y))
+        }
         return o
     }
 
@@ -895,9 +901,14 @@ struct TrimEditor: View {
             let target = rect.insetBy(dx: 10, dy: 10)
             let k = min(target.width / box.width, target.height / box.height)
             textSize = paper.fontSize * k
+            let area = TrimOrderForm.boxArea(item, drawing: CGRect(origin: .zero, size: box))
+            func onScreen(_ p: CGPoint) -> CGPoint {
+                CGPoint(x: target.midX + (p.x - box.width / 2) * k, y: target.midY + (p.y - box.height / 2) * k)
+            }
             view = TrimViewTransform(scale: paper.view.scale * k,
                                      offset: CGPoint(x: target.midX + (paper.view.offset.x - box.width / 2) * k,
                                                      y: target.midY + (paper.view.offset.y - box.height / 2) * k))
+            paperArea = (view.world(onScreen(CGPoint(x: area.minX, y: area.maxY))), view.world(onScreen(CGPoint(x: area.maxX, y: area.minY))))
         }
         userMoved = false
     }

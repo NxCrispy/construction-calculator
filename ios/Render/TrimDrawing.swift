@@ -76,6 +76,8 @@ struct TrimDrawOptions {
     /// on paper overlaps here too. Drawn in the editor's style.
     var paperLabels = false
     var levelLayout: Bool { clean || paperLabels }
+    /// Keep the colour label inside this area (the order-sheet box) when there's room.
+    var labelArea: CGRect?
 }
 
 struct TrimDimensionMark {
@@ -142,6 +144,15 @@ struct TrimLayout {
         return CGPoint(x: (x0 + x1) / 2, y: (y0 + y1) / 2)
     }
 
+    /// The metal and its measurements, without the colour label.
+    var contentBounds: CGRect {
+        var r = CGRect.null
+        for p in main + startHem + endHem + sheet { r = r.union(CGRect(x: p.x, y: p.y, width: 0, height: 0)) }
+        for d in dimensions { r = r.union(d.textRect).union(CGRect(origin: d.a, size: .zero)).union(CGRect(origin: d.b, size: .zero)) }
+        for a in angles { r = r.union(a.textRect) }
+        return r
+    }
+
     var drawnBounds: CGRect {
         var r = CGRect.null
         for p in main + startHem + endHem + sheet { r = r.union(CGRect(x: p.x, y: p.y, width: 0, height: 0)) }
@@ -169,38 +180,47 @@ struct TrimLayout {
         let base = TrimGeometry(item.profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius)
         let b = base.bounds
         let pad: CGFloat = options.legLabels ? fontSize * 2.2 : (options.dimensions ? fontSize * 4.5 : 6)
-        var view = TrimViewTransform.fit(b, in: rect, padding: pad)
-        var layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
-        // Labels keep their size; only the drawing grows or shrinks until everything fits. In a small box the
-        // labels take most of the room, so this can take several steps.
-        let firstScale = view.scale
-        for _ in 0..<24 {
-            let d = layout.drawnBounds
-            guard !d.isNull, d.width > 1, d.height > 1 else { break }
-            var factor = min(rect.width / d.width, rect.height / d.height) * 0.98
-            if options.centreShape, let c = layout.shapeCenter {
-                // Room needed on the wider side of the shape, each way, so it still fits once centred.
-                let hw = max(c.x - d.minX, d.maxX - c.x), hh = max(c.y - d.minY, d.maxY - c.y)
-                guard hw > 0.5, hh > 0.5 else { break }
-                factor = min(rect.width / 2 / hw, rect.height / 2 / hh) * 0.98
+        let start = TrimViewTransform.fit(b, in: rect, padding: pad)
+
+        // Grows or shrinks the drawing until what `measure` covers just fits (labels keep their size, so in a small
+        // box this takes a few steps), then places it.
+        func fit(_ options: TrimDrawOptions, measure: (TrimLayout) -> CGRect) -> TrimLayout {
+            var view = start
+            var layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
+            for _ in 0..<24 {
+                let d = measure(layout)
+                guard !d.isNull, d.width > 1, d.height > 1 else { break }
+                let factor = min(rect.width / d.width, rect.height / d.height) * 0.98
+                if factor > 0.99 && factor < 1.03 { break }
+                let next = max(view.scale * min(max(factor, 0.5), 1.6), start.scale * 0.05)
+                if abs(next - view.scale) < 1e-6 { break }
+                view = view.withScale(next, in: rect, bounds: b)
+                layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
             }
-            if factor > 0.99 && factor < 1.05 { break }
-            let next = max(view.scale * min(max(factor, 0.5), 1.6), firstScale * 0.05)
-            if abs(next - view.scale) < 1e-6 { break }
-            view = view.withScale(next, in: rect, bounds: b)
-            layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
+            let d = measure(layout)
+            guard !d.isNull else { return layout }
+            var shift = CGPoint(x: rect.midX - d.midX, y: rect.midY - d.midY)
+            if options.centreShape, let c = layout.shapeCenter {
+                // The metal in the middle, as far as the measurements allow without leaving the box.
+                func clamp(_ v: CGFloat, _ lo: CGFloat, _ hi: CGFloat, _ fallback: CGFloat) -> CGFloat {
+                    lo > hi ? fallback : min(max(v, lo), hi)
+                }
+                shift.x = clamp(rect.midX - c.x, rect.minX - d.minX, rect.maxX - d.maxX, shift.x)
+                shift.y = clamp(rect.midY - c.y, rect.minY - d.minY, rect.maxY - d.maxY, shift.y)
+            }
+            view.offset.x += shift.x
+            view.offset.y += shift.y
+            return TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
         }
-        let d = layout.drawnBounds
-        if options.centreShape, let c = layout.shapeCenter {
-            view.offset.x += rect.midX - c.x
-            view.offset.y += rect.midY - c.y
-            layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
-        } else if !d.isNull {
-            view.offset.x += rect.midX - d.midX
-            view.offset.y += rect.midY - d.midY
-            layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
-        }
-        return layout
+
+        guard options.centreShape else { return fit(options, measure: \.drawnBounds) }
+        // Order sheet: size by the metal and its measurements; the colour label goes in the room that's left.
+        // Only if there's no room for it anywhere does it make the drawing smaller.
+        var inBox = options
+        inBox.labelArea = rect
+        let big = fit(inBox, measure: \.contentBounds)
+        if big.finishText == nil || rect.insetBy(dx: -1, dy: -1).contains(big.finishLabelRect) { return big }
+        return fit(inBox, measure: \.drawnBounds)
     }
 
     init(_ item: TrimItem, view: TrimViewTransform, format: TrimFormat, language: TrimLanguage, fontSize: CGFloat,
@@ -419,6 +439,7 @@ struct TrimLayout {
                             var score = dist / fontSize * 0.3 + CGFloat(rank) * 0.4 + abs(turn) + abs(t - 0.5)
                             // Worst: the label on top of something. An arrow crossing a thin measurement line is minor.
                             if blocked(rect) { score += 30 }
+                            if let area = options.labelArea, !area.insetBy(dx: -1, dy: -1).contains(rect) { score += 40 }
                             if dimLines.contains(where: { Self.segment($0.0, $0.1, hits: rect) }) { score += 25 }
                             if occupied.contains(where: { Self.segment(edge, end, hits: $0) }) { score += 20 }
                             if dimLines.contains(where: { Self.linesCross(edge, end, $0.0, $0.1) }) { score += 4 }

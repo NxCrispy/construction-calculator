@@ -291,12 +291,17 @@ enum TrimOrderForm {
         return CGSize(width: cellW * (1 - 0.243), height: cellH * (1 - (column[0] + column[1]) / column.reduce(0, +)))
     }
 
+    /// Where the trim may go in a box's drawing area: clear of the box lines, the name along the top and the note at the bottom.
+    static func boxArea(_ item: TrimItem, drawing: CGRect) -> CGRect {
+        let footH: CGFloat = item.profile.reference != .outside ? 10 : 0
+        return CGRect(x: drawing.minX + 6, y: drawing.minY + 12, width: drawing.width - 12, height: drawing.height - 17 - footH)
+    }
+
     /// How a trim is laid out in a box's drawing area: as big as fits, the metal centred, with a little room
     /// from the box lines (the name sits along the top).
     static func boxLayout(_ item: TrimItem, drawing: CGRect, format f: TrimFormat, language l: TrimLanguage, textSize: CGFloat = 6,
                           legLabels: Bool = false) -> (TrimLayout, TrimDrawOptions) {
-        let footH: CGFloat = item.profile.reference != .outside ? 10 : 0
-        let area = CGRect(x: drawing.minX + 6, y: drawing.minY + 12, width: drawing.width - 12, height: drawing.height - 17 - footH)
+        let area = boxArea(item, drawing: drawing)
         var opts = TrimDrawOptions()
         opts.dimensions = true
         opts.clean = true

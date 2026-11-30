@@ -171,7 +171,11 @@ for t in TrimTemplate.allCases where t != .custom {
                                    fontSize: 6, options: clean)
     check(box.insetBy(dx: -1.5, dy: -1.5).contains(layout.drawnBounds), "form box: \(t.rawValue) fits")
     if let c = layout.shapeCenter {
-        check(abs(c.x - box.midX) < 0.5 && abs(c.y - box.midY) < 0.5, "form box: \(t.rawValue) metal centred (\(c))")
+        // Centred each way, unless the measurements already reach the box on the side it would move toward.
+        let d0 = layout.drawnBounds
+        let okX = abs(c.x - box.midX) < 0.5 || d0.minX - box.minX < 1.5 || box.maxX - d0.maxX < 1.5
+        let okY = abs(c.y - box.midY) < 0.5 || d0.minY - box.minY < 1.5 || box.maxY - d0.maxY < 1.5
+        check(okX && okY, "form box: \(t.rawValue) metal centred as far as fits (\(c))")
     }
     // As big as it can be: the text reaches close to the box on at least one side.
     let d = layout.drawnBounds
