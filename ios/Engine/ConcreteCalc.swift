@@ -239,6 +239,28 @@ enum ConcreteCalc {
         return .one(tr("Foundation walls", .device), a * h)
     }
 
+    /// Walls joined end to end with square corners (an open run: L, U, zigzag). Corners are counted once:
+    /// lengths on the outside lose one thickness per corner, inside gain one, centreline is exact as is.
+    static func connectedWalls(_ lengths: [Double], reference ref: Reference, height: Double?, thickness: Double?) -> ConcreteResult {
+        guard let h = height, let t = thickness, !lengths.isEmpty else { return .fail(.missing) }
+        guard ok(h, t), lengths.allSatisfy({ $0 > 0 }) else { return .fail(.notPositive) }
+        let corners = Double(lengths.count - 1)
+        let sum = lengths.reduce(0, +)
+        let centre: Double
+        switch ref {
+        case .outside: centre = sum - corners * t
+        case .inside: centre = sum + corners * t
+        case .centreline: centre = sum
+        }
+        // Every piece must still be longer than the corner it shares.
+        for (i, l) in lengths.enumerated() {
+            let ends = Double((i > 0 ? 1 : 0) + (i < lengths.count - 1 ? 1 : 0))
+            let c = ref == .outside ? l - ends * t / 2 : (ref == .inside ? l + ends * t / 2 : l)
+            guard c > t / 2 else { return .fail(.perimeterTooSmall) }
+        }
+        return .one(tr("Walls", .device), centre * t * h)
+    }
+
     /// Thickness changing evenly from bottom to top, constant height.
     static func taperedWall(length: Double?, height: Double?, topThickness: Double?, bottomThickness: Double?) -> ConcreteResult {
         guard let l = length, let h = height, let a = topThickness, let b = bottomThickness else { return .fail(.missing) }

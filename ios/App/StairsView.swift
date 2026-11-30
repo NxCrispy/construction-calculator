@@ -302,7 +302,7 @@ struct StairsTool: View {
             } label: { Text(tx("Advanced measurements")) }
         } footer: {
             if showAdvanced {
-                Text(tx("Limits are yours to set: check the code where you build. Headroom is measured straight up from the nosing line (straight stairs)."))
+                Text(tx("Limits are yours to set: check the code where you build. Headroom is measured straight up from the nosing line of the top flight, with the opening running back from the top riser."))
             }
         }
     }

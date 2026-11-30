@@ -80,4 +80,12 @@ func runStairTests() {
     hi.structure = 12; hi.opening = 100; hi.minHeadroom = 80
     let hr = StairCalc.solve(hi).0!
     check(n(hr.headroom, (105 - 12) - (7 + 0.7 * 40)) && hr.warnings.contains(.headroom) == ((hr.headroom ?? 0) < 80), "stairs: headroom at the opening edge")
+
+    // Headroom on a landing stair: checked over the top flight.
+    var lh = StairInput(kind: .landing, rise: 105, unitRun: 10, risers: 15, landingDepth: 36)
+    lh.structure = 12; lh.opening = 40; lh.minHeadroom = 80
+    let lr = StairCalc.solve(lh).0!
+    let top = lr.flights[1]
+    check(n(lr.headroom, (105 - 12) - (top.base + 7 + 0.7 * (top.run - 40))), "stairs: landing headroom on the top flight")
+    check(n(lr.openingNeeded, top.run - ((105 - 12 - 80) - top.base - 7) / 0.7), "stairs: landing opening needed")
 }

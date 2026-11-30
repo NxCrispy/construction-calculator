@@ -137,6 +137,25 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        // Concrete extras
+        "Stepped": "En gradins",
+        "Connected walls": "Murs reliés",
+        "Straight, connected, foundation": "Droit, relié, fondation",
+        "Opening length": "Longueur de l'ouverture",
+        "Step {0} length": "Longueur du gradin {0}",
+        "Step {0} depth": "Profondeur du gradin {0}",
+        "Wall {0} length": "Longueur du mur {0}",
+        "Full-depth openings, spread along the slab.": "Ouvertures sur toute l'épaisseur, réparties le long de la dalle.",
+        "Steps: {0}": "Gradins : {0}",
+        "Each step: its own length and depth. Changes in height add no concrete.": "Chaque gradin a sa longueur et sa profondeur. Les changements de hauteur n'ajoutent pas de béton.",
+        "Walls: {0}": "Murs : {0}",
+        "Square corners, joined end to end. Corners are counted once.": "Coins d'équerre, bout à bout. Les coins sont comptés une seule fois.",
+        "Interior footings: {0}": "Semelles intérieures : {0}",
+        "Only the concrete below the slab is added for each footing; corners count once. Interior footings run across the width, same size as the edges.": "Seul le béton sous la dalle est ajouté pour chaque semelle; les coins comptent une fois. Les semelles intérieures traversent la largeur, de même taille que les rives.",
+        "Share the pour (PDF)": "Partager la coulée (PDF)",
+        "Make a PDF": "Créer un PDF",
+        "Update the PDF": "Mettre à jour le PDF",
+        "Limits are yours to set: check the code where you build. Headroom is measured straight up from the nosing line of the top flight, with the opening running back from the top riser.": "Les limites sont à vous : vérifiez le code de votre région. L'échappée se mesure à la verticale depuis la ligne des nez de la volée du haut, la trémie partant de la contremarche du haut.",
         // Trim eraser
         "Tap a measurement to hide it": "Touchez une mesure pour la cacher",
         "Hide": "Cacher",

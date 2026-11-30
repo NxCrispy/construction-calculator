@@ -226,19 +226,31 @@ struct StairResult: Equatable {
     }
 
     /// Vertical clearance from the nosing line to the underside of the structure at the edge of the opening (straight).
+    /// Checked on the flight that reaches the upper floor; the opening runs back from its top riser.
     var headroom: Double? {
-        guard input.kind == .straight, let s = input.structure, let o = input.opening, s >= 0, o >= 0 else { return nil }
-        let f = flights[0]
+        guard let s = input.structure, let o = input.opening, s >= 0, o >= 0 else { return nil }
+        let f = flights[flights.count - 1]
         let edge = f.run - o
-        guard edge > 0 else { return .infinity }
-        let nosing = f.riser + f.riser / f.unitRun * edge
+        guard edge > 0 else {
+            // The opening is longer than the top flight: with two flights the lower one can be under the floor too.
+            if flights.count == 2, input.kind == .landing {
+                let back = edge + input.landingDepth          // ≤ 0 means past the landing as well
+                if back > 0 { return (finishedRise - s) - f.base }
+                let f1 = flights[0]
+                let x = f1.run + back
+                guard x > 0 else { return .infinity }
+                return (finishedRise - s) - (f1.riser + f1.riser / f1.unitRun * x)
+            }
+            return .infinity
+        }
+        let nosing = f.base + f.riser + f.riser / f.unitRun * edge
         return (finishedRise - s) - nosing
     }
-    /// Shortest opening (from the top riser back) that gives the minimum headroom.
+    /// Shortest opening (from the top riser back, along the top flight) that gives the minimum headroom.
     var openingNeeded: Double? {
-        guard input.kind == .straight, let s = input.structure else { return nil }
-        let f = flights[0]
-        let x = ((finishedRise - s - input.minHeadroom) - f.riser) * f.unitRun / f.riser
+        guard let s = input.structure else { return nil }
+        let f = flights[flights.count - 1]
+        let x = ((finishedRise - s - input.minHeadroom) - f.base - f.riser) * f.unitRun / f.riser
         return max(0, f.run - x)
     }
 }

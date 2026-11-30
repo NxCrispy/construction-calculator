@@ -20,7 +20,7 @@ enum ConcreteCategory: String, CaseIterable, Identifiable {
         switch self {
         case .slabs: return tx("Flat pours of any shape")
         case .footings: return tx("Strip, perimeter, pads")
-        case .walls: return tx("Straight or foundation")
+        case .walls: return tx("Straight, connected, foundation")
         case .stairs: return tx("Solid, on fill, suspended")
         case .monolithic: return tx("Slab with thickened edges")
         case .piers: return tx("Piers, columns, post holes")
@@ -31,8 +31,8 @@ enum ConcreteCategory: String, CaseIterable, Identifiable {
 
 enum ConcreteKind: String, CaseIterable, Identifiable {
     case slabRect, slabRound, slabTriangle, slabL, slabSloped
-    case footStrip, footPerimeter, footPad, footPadRound, footTapered
-    case wallStraight, wallFoundation, wallTapered
+    case footStrip, footPerimeter, footPad, footPadRound, footTapered, footStepped
+    case wallStraight, wallFoundation, wallTapered, wallRun
     case stairSolid, stairFill, stairSuspended
     case mono
     case pierRound, pierSquare, pierBelled, postHole
@@ -41,8 +41,8 @@ enum ConcreteKind: String, CaseIterable, Identifiable {
     var category: ConcreteCategory {
         switch self {
         case .slabRect, .slabRound, .slabTriangle, .slabL, .slabSloped: return .slabs
-        case .footStrip, .footPerimeter, .footPad, .footPadRound, .footTapered: return .footings
-        case .wallStraight, .wallFoundation, .wallTapered: return .walls
+        case .footStrip, .footPerimeter, .footPad, .footPadRound, .footTapered, .footStepped: return .footings
+        case .wallStraight, .wallFoundation, .wallTapered, .wallRun: return .walls
         case .stairSolid, .stairFill, .stairSuspended: return .stairs
         case .mono: return .monolithic
         case .pierRound, .pierSquare, .pierBelled, .postHole: return .piers
@@ -61,6 +61,8 @@ enum ConcreteKind: String, CaseIterable, Identifiable {
         case .footPad: return tx("Square pad")
         case .footPadRound: return tx("Round pad")
         case .footTapered: return tx("Tapered pad")
+        case .footStepped: return tx("Stepped")
+        case .wallRun: return tx("Connected walls")
         case .wallStraight: return tx("Straight")
         case .wallFoundation: return tx("Foundation")
         case .wallTapered: return tx("Tapered")
@@ -96,6 +98,10 @@ struct ConcreteSetup {
     var openings = 0
     var edgesRaw = "NESW"
     var postRaw = 0
+    var stepCount = 2
+    var wallCount = 2
+    var slabOpenings = 0
+    var monoStrips = 0
 
     func v(_ key: String) -> Double? { values[key] }
     func title(_ key: String) -> String { fields.first { $0.key == key }?.title ?? "" }
@@ -107,7 +113,23 @@ struct ConcreteSetup {
             ConcreteField(key: key, title: tx(title), sample: sample, optional: optional)
         }
         switch kind {
-        case .slabRect: return [f("cc.len", "Length", 240), f("cc.wid", "Width", 144), f("cc.thick", "Thickness", 4)]
+        case .slabRect:
+            var list = [f("cc.len", "Length", 240), f("cc.wid", "Width", 144), f("cc.thick", "Thickness", 4)]
+            if slabOpenings > 0 { list += [f("cc.sol", "Opening length", 36), f("cc.sow", "Opening width", 24)] }
+            return list
+        case .footStepped:
+            var list = [f("cc.fwid", "Footing width", 20)]
+            for i in 0..<stepCount {
+                list.append(ConcreteField(key: "cc.sl\(i)", title: tx("Step {0} length", "\(i + 1)"), sample: 96))
+                list.append(ConcreteField(key: "cc.sd\(i)", title: tx("Step {0} depth", "\(i + 1)"), sample: 8))
+            }
+            return list
+        case .wallRun:
+            var list: [ConcreteField] = (0..<wallCount).map { i in
+                ConcreteField(key: "cc.wl\(i)", title: tx("Wall {0} length", "\(i + 1)"), sample: i % 2 == 0 ? 240 : 144)
+            }
+            list += [f("cc.whei", "Height", 96), f("cc.wthk", "Thickness", 8)]
+            return list
         case .slabRound: return [f("cc.dia", "Diameter", 144), f("cc.thick", "Thickness", 4)]
         case .slabTriangle: return [f("cc.base", "Base", 192), f("cc.height", "Height (square to the base)", 144), f("cc.thick", "Thickness", 4)]
         case .slabL: return [f("cc.len", "Length", 240), f("cc.wid", "Width", 144), f("cc.cutLen", "Cut-out length", 96),
@@ -164,7 +186,30 @@ struct ConcreteSetup {
     var result: ConcreteResult {
         let q = quantity
         switch kind {
-        case .slabRect: return ConcreteCalc.rectangularSlab(length: v("cc.len"), width: v("cc.wid"), thickness: v("cc.thick"), quantity: q)
+        case .slabRect:
+            guard slabOpenings > 0 else {
+                return ConcreteCalc.rectangularSlab(length: v("cc.len"), width: v("cc.wid"), thickness: v("cc.thick"), quantity: q)
+            }
+            guard let l = v("cc.len"), let w = v("cc.wid"), let t = v("cc.thick") else { return .fail(.missing) }
+            guard let holes = slabHoles(length: l, width: w, thickness: t) else {
+                return .fail(v("cc.sol") == nil || v("cc.sow") == nil ? .missing : .openingOutside)
+            }
+            return times(ConcreteCalc.slabWithOpenings(length: l, width: w, thickness: t, openings: holes), q)
+        case .footStepped:
+            guard let w = v("cc.fwid") else { return .fail(.missing) }
+            var parts: [(length: Double, width: Double, depth: Double)] = []
+            for i in 0..<stepCount {
+                guard let l = v("cc.sl\(i)"), let dd = v("cc.sd\(i)") else { return .fail(.missing) }
+                parts.append((length: l, width: w, depth: dd))
+            }
+            return times(ConcreteCalc.steppedFooting(parts), q)
+        case .wallRun:
+            var lengths: [Double] = []
+            for i in 0..<wallCount {
+                guard let l = v("cc.wl\(i)") else { return .fail(.missing) }
+                lengths.append(l)
+            }
+            return times(ConcreteCalc.connectedWalls(lengths, reference: reference, height: v("cc.whei"), thickness: v("cc.wthk")), q)
         case .slabRound: return ConcreteCalc.circularSlab(diameter: v("cc.dia"), thickness: v("cc.thick"), quantity: q)
         case .slabTriangle: return ConcreteCalc.triangularSlab(base: v("cc.base"), height: v("cc.height"), thickness: v("cc.thick"), quantity: q)
         case .slabL: return times(ConcreteCalc.lShapedSlab(length: v("cc.len"), width: v("cc.wid"), cutLength: v("cc.cutLen"),
@@ -203,11 +248,13 @@ struct ConcreteSetup {
         case .stairSuspended: return times(ConcreteCalc.suspendedStairs(modules: steps, tread: v("cc.tread"), riser: v("cc.riser"),
                                                                         width: v("cc.swid"), waist: v("cc.waist")), q)
         case .mono:
-            guard !edges.isEmpty else {
+            guard !edges.isEmpty || monoStrips > 0 else {
                 return times(ConcreteCalc.rectangularSlab(length: v("cc.len"), width: v("cc.wid"), thickness: v("cc.thick")), q)
             }
             return times(ConcreteCalc.monolithic(length: v("cc.len"), width: v("cc.wid"), thickness: v("cc.thick"),
-                                                 edgeWidth: v("cc.ewid"), edgeDepth: v("cc.edep"), edges: edges), q)
+                                                 edgeWidth: v("cc.ewid"), edgeDepth: v("cc.edep"), edges: edges,
+                                                 interior: interiorStrips(length: v("cc.len") ?? 0, width: v("cc.wid") ?? 0, strip: v("cc.ewid") ?? 0,
+                                                                          depth: v("cc.edep") ?? 0)), q)
         case .pierRound: return ConcreteCalc.cylinder(diameter: v("cc.dia2"), height: v("cc.phei"), quantity: q)
         case .pierSquare: return ConcreteCalc.column(width: v("cc.ca"), depth: v("cc.cb"), height: v("cc.phei"), quantity: q)
         case .pierBelled: return ConcreteCalc.belledPier(shaft: v("cc.dia2"), shaftHeight: v("cc.phei"), bell: v("cc.bell"),
@@ -228,6 +275,24 @@ struct ConcreteSetup {
         var x = r
         x.parts = r.parts.map { ConcretePart(name: $0.name, volume: $0.volume * Double(q)) }
         return x
+    }
+
+    /// Slab openings spread evenly along the length, centred across the width, full depth.
+    func slabHoles(length l: Double, width w: Double, thickness t: Double) -> [DepthRect]? {
+        guard let ol = v("cc.sol"), let ow = v("cc.sow"), ol > 0, ow > 0, Double(slabOpenings) * ol < l, ow < w else { return nil }
+        return (0..<slabOpenings).map { i in
+            let cx = l * (Double(i) + 0.5) / Double(slabOpenings)
+            return DepthRect(x: cx - ol / 2, y: (w - ow) / 2, w: ol, h: ow, depth: t)
+        }
+    }
+
+    /// Interior thickened strips across the width, spread evenly along the length (same width and depth as the edges).
+    func interiorStrips(length l: Double, width w: Double, strip b: Double, depth: Double) -> [ConcreteCalc.Strip] {
+        guard monoStrips > 0, l > 0, w > 0, b > 0, depth > 0 else { return [] }
+        return (0..<monoStrips).map { i in
+            let cx = l * Double(i + 1) / Double(monoStrips + 1)
+            return ConcreteCalc.Strip(rect: DepthRect(x: cx - b / 2, y: 0, w: b, h: w, depth: depth))
+        }
     }
 
     /// Openings spread evenly along the wall, centred on its height.
@@ -269,6 +334,16 @@ struct ConcreteSetup {
                 let t = d("cc.thick")
                 sc.solids = [.box(0, 0, 0, l, w, t)]
                 dim(V3(l, 0, 0), V3(l, 0, t), V3(g, 0, 0), "cc.thick")
+                if slabOpenings > 0 {
+                    let ol = min(d("cc.sol"), l / Double(slabOpenings) * 0.8), ow = min(d("cc.sow"), w * 0.8)
+                    for i in 0..<slabOpenings {
+                        let cx = l * (Double(i) + 0.5) / Double(slabOpenings)
+                        sc.solids.append(.box(cx - ol / 2, (w - ow) / 2, 0, cx + ol / 2, (w + ow) / 2, t, .opening))
+                    }
+                    let cx = l * (Double(slabOpenings) - 0.5) / Double(slabOpenings)
+                    dim(V3(cx - ol / 2, (w + ow) / 2, t), V3(cx + ol / 2, (w + ow) / 2, t), V3(0, 0, 0), "cc.sol")
+                    dim(V3(cx + ol / 2, (w - ow) / 2, t), V3(cx + ol / 2, (w + ow) / 2, t), V3(0, 0, 0), "cc.sow")
+                }
             } else {
                 let a = d("cc.thick1"), b = d("cc.thick2")
                 sc.solids = [.profile([(0, 0), (l, 0), (l, a), (0, b)], width: w)]
@@ -326,6 +401,49 @@ struct ConcreteSetup {
             dim(V3(0, wo, h), V3(bb, wo, h), V3(0, g * 0.4, 0), foot ? "cc.fwid" : "cc.wthk")
             dim(V3(0, wo, 0), V3(0, wo, h), V3(-g * 0.5, 0, 0), foot ? "cc.fdep" : "cc.whei")
             sc.resultAt = V3(lo / 2, wo / 2, 0)
+        case .footStepped:
+            let w = d("cc.fwid")
+            var x = 0.0, top = 0.0
+            var total = 0.0
+            for i in 0..<stepCount { total += d("cc.sl\(i)") }
+            let g = max(total * 0.06, w * 0.6)
+            for i in 0..<stepCount {
+                let l = d("cc.sl\(i)"), dd = d("cc.sd\(i)")
+                // Each step sits a little lower (elevation changes add no concrete).
+                sc.solids.append(.box(x, 0, top - dd, x + l, w, top))
+                dim(V3(x, w, top - dd), V3(x + l, w, top - dd), V3(0, g, 0), "cc.sl\(i)")
+                if i == 0 { dim(V3(0, w, top - dd), V3(0, w, top), V3(-g, 0, 0), "cc.sd0") }
+                x += l
+                top -= dd * 0.6
+            }
+            dim(V3(x, 0, top + d("cc.sd\(stepCount - 1)") * 0.6), V3(x, w, top + d("cc.sd\(stepCount - 1)") * 0.6), V3(g, 0, 0), "cc.fwid")
+            sc.resultAt = V3(total / 2, w / 2, 0)
+        case .wallRun:
+            let t = d("cc.wthk"), h = d("cc.whei")
+            // Centreline from the measured lengths (same rule as the volume), each wall turning left.
+            var p = (0.0, 0.0)
+            var dir = (1.0, 0.0)
+            var total = 0.0
+            for i in 0..<wallCount { total += d("cc.wl\(i)") }
+            let g = total * 0.05
+            for i in 0..<wallCount {
+                let ends = Double((i > 0 ? 1 : 0) + (i < wallCount - 1 ? 1 : 0))
+                let measured = d("cc.wl\(i)")
+                let c = reference == .outside ? measured - ends * t / 2 : (reference == .inside ? measured + ends * t / 2 : measured)
+                let start = (p.0 - dir.0 * (i > 0 ? t / 2 : 0), p.1 - dir.1 * (i > 0 ? t / 2 : 0))
+                let q = (p.0 + dir.0 * c, p.1 + dir.1 * c)
+                let end = (q.0 + dir.0 * (i < wallCount - 1 ? t / 2 : 0), q.1 + dir.1 * (i < wallCount - 1 ? t / 2 : 0))
+                let side = (dir.1 * t / 2, -dir.0 * t / 2)        // right of travel: the outside of left turns
+                sc.solids.append(.box(min(start.0, end.0) - abs(side.0), min(start.1, end.1) - abs(side.1), 0,
+                                      max(start.0, end.0) + abs(side.0), max(start.1, end.1) + abs(side.1), h))
+                let off = V3(dir.1 * g * 1.6, -dir.0 * g * 1.6, 0)
+                dim(V3(start.0 + side.0, start.1 + side.1, 0), V3(end.0 + side.0, end.1 + side.1, 0), off, "cc.wl\(i)")
+                p = q
+                dir = (-dir.1, dir.0)
+            }
+            dim(V3(0, -t / 2, 0), V3(0, -t / 2, h), V3(-g, 0, 0), "cc.whei")
+            dim(V3(0, -t / 2, h), V3(0, t / 2, h), V3(-g * 0.6, 0, 0), "cc.wthk")
+            sc.resultAt = V3(d("cc.wl0") / 2, 0, h)
         case .footPad, .pierSquare:
             let pad = kind == .footPad
             let a = d(pad ? "cc.padA" : "cc.ca"), b = d(pad ? "cc.padB" : "cc.cb"), h = d(pad ? "cc.fdep" : "cc.phei")
@@ -397,6 +515,9 @@ struct ConcreteSetup {
             if e.contains(.north) { strips.append(.box(0, w - b, below, l, w, 0)) }
             if e.contains(.west) { strips.append(.box(0, y0, below, b, y1, 0)) }
             if e.contains(.east) { strips.append(.box(l - b, y0, below, l, y1, 0)) }
+            for s in interiorStrips(length: l, width: w, strip: b, depth: de) {
+                strips.append(.box(s.rect.x0, y0, below, s.rect.x1, y1, 0))
+            }
             for i in strips.indices { strips[i].hideTop = true; strips[i].showHidden = true }
             sc.solids = strips + sc.solids
             let g = max(l, w) * 0.1
@@ -536,6 +657,10 @@ struct ConcreteTool: View {
     @AppStorage("cc.openings") private var openings = 0
     @AppStorage("cc.edges") private var edgesRaw = "NESW"
     @AppStorage("cc.post") private var postRaw = 0          // 0 none, 1 round, 2 square
+    @AppStorage("cc.stepCount") private var stepCount = 2
+    @AppStorage("cc.wallCount") private var wallCount = 2
+    @AppStorage("cc.slabOpenings") private var slabOpenings = 0
+    @AppStorage("cc.monoStrips") private var monoStrips = 0
     @AppStorage("cc.answerMetric") private var answerMetric = false
     @AppStorage("cc.bag") private var bagName = ConcreteCalc.bagPresets[0].name
     @AppStorage("cc.migrated") private var migrated = false
@@ -552,7 +677,8 @@ struct ConcreteTool: View {
     private var setup: ConcreteSetup {
         ConcreteSetup(kind: kind, values: store.toolValues.filter { $0.key.hasPrefix("cc.") }.mapValues(\.value),
                       quantity: quantity, reference: ConcreteCalc.Reference(rawValue: referenceRaw) ?? .outside,
-                      risers: risers, stairTop: stairTop, openings: openings, edgesRaw: edgesRaw, postRaw: postRaw)
+                      risers: risers, stairTop: stairTop, openings: openings, edgesRaw: edgesRaw, postRaw: postRaw,
+                      stepCount: stepCount, wallCount: wallCount, slabOpenings: slabOpenings, monoStrips: monoStrips)
     }
     private var fields: [ConcreteField] { setup.fields }
     private var steps: Int { setup.steps }
@@ -698,6 +824,26 @@ struct ConcreteTool: View {
 
     @ViewBuilder private var optionsSection: some View {
         switch kind {
+        case .slabRect:
+            Section {
+                Stepper(tx("Openings: {0}", "\(slabOpenings)"), value: $slabOpenings, in: 0...12)
+            } footer: {
+                if slabOpenings > 0 { Text(tx("Full-depth openings, spread along the slab.")) }
+            }
+        case .footStepped:
+            Section {
+                Stepper(tx("Steps: {0}", "\(stepCount)"), value: $stepCount, in: 2...8)
+            } footer: { Text(tx("Each step: its own length and depth. Changes in height add no concrete.")) }
+        case .wallRun:
+            Section {
+                Stepper(tx("Walls: {0}", "\(wallCount)"), value: $wallCount, in: 2...8)
+                Picker(tx("Measured to"), selection: $referenceRaw) {
+                    Text(tx("Outside")).tag(ConcreteCalc.Reference.outside.rawValue)
+                    Text(tx("Inside")).tag(ConcreteCalc.Reference.inside.rawValue)
+                    Text(tx("Centre")).tag(ConcreteCalc.Reference.centreline.rawValue)
+                }
+                .pickerStyle(.segmented)
+            } footer: { Text(tx("Square corners, joined end to end. Corners are counted once.")) }
         case .footPerimeter, .wallFoundation:
             Section {
                 Picker(tx("Measured to"), selection: $referenceRaw) {
@@ -738,7 +884,8 @@ struct ConcreteTool: View {
                             edgesRaw = s
                         }))
                 }
-            } footer: { Text(tx("Only the concrete below the slab is added for each footing; corners count once.")) }
+                Stepper(tx("Interior footings: {0}", "\(monoStrips)"), value: $monoStrips, in: 0...6)
+            } footer: { Text(tx("Only the concrete below the slab is added for each footing; corners count once. Interior footings run across the width, same size as the edges.")) }
         case .postHole:
             Section {
                 Picker(tx("Post in the hole"), selection: $postRaw) {
@@ -854,6 +1001,7 @@ struct ConcretePourView: View {
     @AppStorage("cc.pour") private var pourData = Data()
     @AppStorage("cc.bag") private var bagName = ConcreteCalc.bagPresets[0].name
     @AppStorage("cc.pourName") private var pourName = ""
+    @State private var pdfURL: URL?
 
     private var items: [PourItem] { (try? JSONDecoder().decode([PourItem].self, from: pourData)) ?? [] }
     private func save(_ list: [PourItem]) { pourData = (try? JSONEncoder().encode(list)) ?? pourData }
@@ -908,6 +1056,13 @@ struct ConcretePourView: View {
                 Section {
                     ShareLink(item: summary(list, totals)) {
                         Label(tx("Share the pour"), systemImage: "square.and.arrow.up")
+                    }
+                    if let url = pdfURL {
+                        ShareLink(item: url) { Label(tx("Share the pour (PDF)"), systemImage: "doc.richtext") }
+                    }
+                    Button(pdfURL == nil ? tx("Make a PDF") : tx("Update the PDF"), systemImage: "printer") {
+                        store.endEdit()
+                        pdfURL = pdf(list, totals)
                     }
                     Button(tx("Clear the pour"), role: .destructive) { save([]) }
                 }
@@ -969,6 +1124,36 @@ struct ConcretePourView: View {
         }
     }
 
+    /// White, printable page of the pour (same numbers as the screen).
+    @MainActor private func pdf(_ list: [PourItem], _ t: ConcreteCalc.Totals) -> URL? {
+        let lines = summary(list, t).components(separatedBy: "\n")
+        let page = VStack(alignment: .leading, spacing: 5) {
+            Text(lines.first ?? "").font(.title2.bold())
+            ForEach(Array(lines.dropFirst().enumerated()), id: \.offset) { _, line in
+                Text(line).font(line.hasPrefix("•") ? .callout.bold() : .callout)
+            }
+        }
+        .padding(40)
+        .frame(width: 612, alignment: .leading)
+        .foregroundStyle(.black)
+        .background(.white)
+        let renderer = ImageRenderer(content: page)
+        renderer.proposedSize = ProposedViewSize(width: 612, height: nil)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(tx("Concrete pour") + ".pdf")
+        var ok = false
+        renderer.render { size, draw in
+            var box = CGRect(origin: .zero, size: CGSize(width: size.width, height: max(size.height, 792)))
+            guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return }
+            ctx.beginPDFPage(nil)
+            ctx.translateBy(x: 0, y: box.height - size.height)
+            draw(ctx)
+            ctx.endPDFPage()
+            ctx.closePDF()
+            ok = true
+        }
+        return ok ? url : nil
+    }
+
     private func summary(_ list: [PourItem], _ t: ConcreteCalc.Totals) -> String {
         var s = [tx("Concrete pour") + (pourName.isEmpty ? "" : " — " + pourName), ""]
         for i in list {
@@ -983,6 +1168,16 @@ struct ConcretePourView: View {
         s.append(tx("Concrete needed") + ": " + vol(t.required) + " (" + vol(t.required, answerMetric ? .cuYards : .cuMeters) + ")")
         if let o = ConcreteCalc.supplierOrder(required: toUnit(t.required), increment: v("cc.inc") ?? 0.25, minimum: v("cc.min") ?? 0) {
             s.append(tx("Order") + ": " + store.number(o, places: 2) + " " + unitName)
+            if let truck = v("cc.truck"), let l = ConcreteCalc.loads(order: o, truck: truck) {
+                s.append(tx("Truck loads") + ": " + (l.loads == 1 ? "1" : tx("{0} (last {1})", "\(l.loads)", store.number(l.last, places: 2) + " " + unitName)))
+            }
+            if let price = v("cc.price") { s.append(tx("Concrete cost") + ": $" + store.number(o * price, places: 2)) }
+        }
+        let bag: ConcreteCalc.BagPreset? = bagName == "custom"
+            ? v("cc.yield").map { ConcreteCalc.BagPreset(name: tx("Custom"), yieldLitres: $0, published: true) }
+            : ConcreteCalc.bagPresets.first { $0.name == bagName }
+        if let bag, let n = ConcreteCalc.bags(requiredCubicInches: t.required, yieldLitres: bag.yieldLitres) {
+            s.append(tx("Bags needed") + ": \(n) × " + bag.name)
         }
         s.append("")
         s.append(tx("Concrete quantities are estimates based on entered dimensions. Confirm construction dimensions, concrete specifications and structural requirements using project drawings and applicable professional guidance."))

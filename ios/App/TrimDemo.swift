@@ -152,6 +152,15 @@ struct ConcreteDemoRoot: View {
                 d.set(ConcreteKind.wallStraight.rawValue, forKey: "cc.kind")
                 d.set(2, forKey: "cc.openings")
                 set("cc.wlen", 393.7); set("cc.whei", 98.43); set("cc.wthk", 7.874); set("cc.owid", 39.37); set("cc.ohei", 39.37)
+            case "concrete-run":
+                d.set(ConcreteKind.wallRun.rawValue, forKey: "cc.kind"); d.set(3, forKey: "cc.wallCount"); d.set("outside", forKey: "cc.reference")
+                set("cc.wl0", 96); set("cc.wl1", 240); set("cc.wl2", 96); set("cc.whei", 48); set("cc.wthk", 8)
+            case "concrete-stepped":
+                d.set(ConcreteKind.footStepped.rawValue, forKey: "cc.kind"); d.set(3, forKey: "cc.stepCount")
+                set("cc.fwid", 20); set("cc.sl0", 120); set("cc.sd0", 8); set("cc.sl1", 96); set("cc.sd1", 8); set("cc.sl2", 72); set("cc.sd2", 10)
+            case "concrete-strips":
+                d.set(ConcreteKind.mono.rawValue, forKey: "cc.kind"); d.set("NESW", forKey: "cc.edges"); d.set(2, forKey: "cc.monoStrips")
+                set("cc.len", 360); set("cc.wid", 240); set("cc.thick", 4); set("cc.ewid", 16); set("cc.edep", 20)
             case "concrete-pour":
                 let items = [PourItem(name: "Footings · Perimeter", detail: "10 m × 8 m", net: ConcreteUnits.fromM3(5.1)),
                              PourItem(name: "Walls · Foundation", detail: "30 ft × 20 ft", net: 519.111111 * 1728),

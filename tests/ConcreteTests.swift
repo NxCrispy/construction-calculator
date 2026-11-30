@@ -100,4 +100,13 @@ func runConcreteTests() {
     check(n(ConcreteCalc.taperedWall(length: 100, height: 96, topThickness: 8, bottomThickness: 12).net, 96000), "concrete: tapered wall")
     let r = 1.2978554688
     check(n(ConcreteUnits.m3(ConcreteUnits.fromM3(r)), r, 1e-12) && n(ConcreteUnits.yd3(ConcreteUnits.fromYd3(2.5)), 2.5, 1e-12), "concrete: unit round trips")
+
+    // Connected walls: an L measured outside, inside and on the centreline gives the same concrete.
+    let lo = ConcreteCalc.connectedWalls([120, 96], reference: .outside, height: 96, thickness: 8)
+    let li = ConcreteCalc.connectedWalls([112, 88], reference: .inside, height: 96, thickness: 8)
+    let lc = ConcreteCalc.connectedWalls([116, 92], reference: .centreline, height: 96, thickness: 8)
+    check(n(lo.net, (120 + 96 - 8) * 8 * 96) && n(li.net, lo.net) && n(lc.net, lo.net), "concrete: L walls, corner once, any reference")
+    let u3 = ConcreteCalc.connectedWalls([96, 240, 96], reference: .outside, height: 48, thickness: 8)
+    check(n(u3.net, (96 + 240 + 96 - 16) * 8 * 48), "concrete: U walls, two corners")
+    check(ConcreteCalc.connectedWalls([4, 96], reference: .outside, height: 48, thickness: 8).issues == [.perimeterTooSmall], "concrete: wall shorter than its corner")
 }
