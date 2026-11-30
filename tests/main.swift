@@ -195,6 +195,12 @@ plain.press(.clear); plain.press(.ans)
 check(plain.tokens == [.answer(Quantity(value: 23, dimension: 1))], "ans brings back 23 in")
 plain.press(.op(.add)); plain.press(.digit(1)); plain.press(.unit(.foot)); plain.press(.equals)
 check(plain.result == Quantity(value: 35, dimension: 1), "23 in + 1 ft = 35 in")
+plain.press(.clear)
+for key: Key in [.digit(2), .digit(3), .op(.add), .digit(0), .equals, .unit(.inch), .unit(.inch)] { plain.press(key) }
+check(plain.result == Quantity(value: 23, dimension: 0), "tap in twice: 23 → 23 in → 23")
+plain.press(.clear)
+for key: Key in [.digit(8), .unit(.inch), .unit(.inch)] { plain.press(key) }
+check(plain.tokens == [.number("8")], "typing: 8 in, tap in again → 8")
 
 // ' and " option
 check(MeasureFormat.format(Quantity(value: 67.375, dimension: 1), as: .feetInches, precision: 16, marks: true).text == "5' 7 3/8\"", "marks: 5' 7 3/8\"")

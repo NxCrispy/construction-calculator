@@ -127,7 +127,11 @@ struct CalculatorState {
         if units.isEmpty || units.contains(where: { $0.isMetric != unit.isMetric }) {
             units = [unit]
         } else if units.contains(unit) {
-            guard units.count > 1 else { return }
+            guard units.count > 1 else {
+                // Tapping the only unit again takes it off: 23 in → 23.
+                if let r = result, r.dimension == 1 { replaceResult(Quantity(value: r.value / unit.inches, dimension: 0)) }
+                return
+            }
             units.remove(unit)
         } else {
             units.insert(unit)
@@ -230,6 +234,15 @@ struct CalculatorState {
         }
     }
 
+    /// Change the answer on screen (and the history entry it came from), e.g. when a unit is put on or taken off.
+    private mutating func replaceResult(_ q: Quantity) {
+        result = q
+        guard var item = currentItem else { return }
+        item.result = q
+        currentItem = item
+        if let i = history.firstIndex(where: { $0.id == item.id }) { history[i].result = q }
+    }
+
     /// Keep calculating with the answer on screen.
     private mutating func continueFromResult() {
         guard let result else { return }
@@ -314,14 +327,8 @@ struct CalculatorState {
             case 0?:
                 // A plain answer (5 + 4 + 6 + 8 = 23) takes the unit: 23 in.
                 guard let plain = result else { break }
-                let q = Quantity(value: plain.value * u.inches, dimension: 1)
-                result = q
+                replaceResult(Quantity(value: plain.value * u.inches, dimension: 1))
                 adopt(u)
-                if var item = currentItem {
-                    item.result = q
-                    currentItem = item
-                    if let i = history.firstIndex(where: { $0.id == item.id }) { history[i].result = q }
-                }
             case 1?: toggleAnswerUnit(u)
             case 2?: areaUnit = DisplayUnit.area(for: u)
             case 3?: volumeUnit = DisplayUnit.volume(for: u)
@@ -334,11 +341,17 @@ struct CalculatorState {
             guard s.last?.isNumber == true else { return }
             if !hasUnitToken && !hasAnswerToken { adopt(u) }
             tokens.append(.unit(u))
+        case .unit(let last)? where last == u:
+            // Tapping the same unit again takes it off: 8 in → 8.
+            tokens.removeLast()
         case .unit?:
             tokens[tokens.count - 1] = .unit(u)
             if tokens.filter({ if case .unit = $0 { return true }; return false }).count == 1 && !hasAnswerToken { adopt(u) }
         case .answer(let q)?:
-            if q.dimension == 0 {
+            if q.dimension == 1 && selectedUnits == [u] {
+                // ...and tapping it again takes it off.
+                tokens[tokens.count - 1] = .answer(Quantity(value: q.value / u.inches, dimension: 0))
+            } else if q.dimension == 0 {
                 // A plain answer you're building on takes the unit too.
                 tokens[tokens.count - 1] = .answer(Quantity(value: q.value * u.inches, dimension: 1))
                 adopt(u)
