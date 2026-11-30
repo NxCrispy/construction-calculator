@@ -21,9 +21,10 @@ enum TrimKeys {
                 item.profile.setLength(i, to: v, anchor: anchor, thickness: t, radius: r)
             }
         case "bend":
-            // 0 (or 180) means straight: the two sections join into one line when the keypad closes.
+            // 0 means straight: the two sections join into one line when the keypad closes.
+            // 180 means bent all the way: a fold back (the two layers side by side with a round end).
             if let i = int(2), let v, v >= 0, v <= 180, item.profile.segments.indices.contains(i), var b = item.profile.segments[i].bend {
-                b.included = v == 0 ? 180 : v
+                b.included = v == 0 ? 180 : (v == 180 ? 0 : v)
                 item.profile.setBend(i, b, anchor: anchor, thickness: t, radius: r)
             }
         case "hem":
