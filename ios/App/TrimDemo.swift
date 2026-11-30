@@ -123,7 +123,9 @@ struct ConcreteDemoRoot: View {
 
     var body: some View {
         NavigationStack {
-            if ready { ConcreteTool() } else { ProgressView() }
+            if ready && screen == "concrete-pour" {
+                ConcretePourView(answerMetric: .constant(true))
+            } else if ready { ConcreteTool() } else { ProgressView() }
         }
         .onAppear {
             guard !ready else { return }
@@ -150,6 +152,14 @@ struct ConcreteDemoRoot: View {
                 d.set(ConcreteKind.wallStraight.rawValue, forKey: "cc.kind")
                 d.set(2, forKey: "cc.openings")
                 set("cc.wlen", 393.7); set("cc.whei", 98.43); set("cc.wthk", 7.874); set("cc.owid", 39.37); set("cc.ohei", 39.37)
+            case "concrete-pour":
+                let items = [PourItem(name: "Footings · Perimeter", detail: "10 m × 8 m", net: ConcreteUnits.fromM3(5.1)),
+                             PourItem(name: "Walls · Foundation", detail: "30 ft × 20 ft", net: 519.111111 * 1728),
+                             PourItem(name: "Slabs · Rectangle", detail: "6 m × 4 m", net: ConcreteUnits.fromM3(3.6))]
+                d.set(try? JSONEncoder().encode(items), forKey: "cc.pour")
+                store.toolValues["cc.inc"] = Quantity(value: 0.25, dimension: 0)
+                store.toolValues["cc.truck"] = Quantity(value: 8, dimension: 0)
+                store.toolValues["cc.price"] = Quantity(value: 245, dimension: 0)
             case "concrete-post":
                 d.set(ConcreteKind.postHole.rawValue, forKey: "cc.kind")
                 d.set(2, forKey: "cc.post")
@@ -157,6 +167,44 @@ struct ConcreteDemoRoot: View {
             default:
                 d.set(ConcreteKind.slabRect.rawValue, forKey: "cc.kind")
                 set("cc.len", 90); set("cc.wid", 80); set("cc.thick", 10)
+            }
+            ready = true
+        }
+    }
+}
+
+/// Wall panel screenshots: the spec's tests A and B, plus battens and slats.
+struct PanelsDemoRoot: View {
+    @Environment(CalculatorStore.self) private var store
+    let screen: String
+    @State private var ready = false
+
+    var body: some View {
+        NavigationStack {
+            if ready { WallPanelsTool() } else { ProgressView() }
+        }
+        .onAppear {
+            guard !ready else { return }
+            let d = UserDefaults.standard
+            func set(_ k: String, _ v: Double) { store.toolValues[k] = Quantity(value: v, dimension: 1) }
+            store.isMetric = false
+            d.set(true, forKey: "wp.defaults")
+            set("wp.width", 144); set("wp.height", 96)
+            store.toolValues["wp.waste"] = Quantity(value: 10, dimension: 0)
+            set("wp.kerf", 0.125)
+            switch screen {
+            case "panels-grid":
+                d.set("grid", forKey: "wp.style"); d.set(3, forKey: "wp.gCols"); d.set(2, forKey: "wp.gRows")
+                d.set("equal", forKey: "wp.gPreset"); set("wp.trim", 3); d.set(1, forKey: "wp.view")
+            case "panels-batten":
+                d.set("batten", forKey: "wp.style"); set("wp.batten", 3); set("wp.space", 16); set("wp.trail", 3.5); set("wp.brail", 5.5)
+                d.set(1, forKey: "wp.view")
+            case "panels-slats":
+                d.set("slats", forKey: "wp.style"); set("wp.slat", 1.5); set("wp.sgap", 0.75); d.set(2, forKey: "wp.view")
+            default:
+                d.set("frames", forKey: "wp.style"); d.set(3, forKey: "wp.cols"); d.set(1, forKey: "wp.rows")
+                d.set("custom", forKey: "wp.preset"); d.set("1 3 1", forKey: "wp.colRatios"); set("wp.hgap", 3); set("wp.edge", 12)
+                set("wp.mould", 1.75); d.set(1, forKey: "wp.view")
             }
             ready = true
         }
