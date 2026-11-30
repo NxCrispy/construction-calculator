@@ -88,52 +88,6 @@ struct ToolsView: View {
     }
 }
 
-// MARK: - Layout marks
-
-struct LayoutTool: View {
-    @Environment(CalculatorStore.self) private var store
-
-    var body: some View {
-        let values = store.toolValues
-        let order = [ToolField(key: "layout.length", title: "Length"), ToolField(key: "layout.spacing", title: "On center"),
-                     ToolField(key: "layout.width", title: "Width")]
-        let marks: [Double] = {
-            guard let length = values["layout.length"]?.value, let spacing = values["layout.spacing"]?.value else { return [] }
-            return Tools.layoutMarks(length: length, spacing: spacing, pieceWidth: values["layout.width"]?.value)
-        }()
-        Form {
-            Section {
-                SystemPicker()
-                ToolDiagram(aspect: 2.0, labels: [
-                    store.inputLabel("layout.length", "Length", 0.5, 0.89),
-                    store.inputLabel("layout.spacing", "On center", 0.495, 0.6),
-                    store.inputLabel("layout.width", "Width", 0.2, 0.3),
-                    store.resultLabel("pieces", "Pieces", 0.79, 0.43, marks.isEmpty ? nil : "\(marks.count)"),
-                ]) { s in
-                    s.rect(0.04, 0.1, 0.92, 0.05, fill: s.mid)
-                    s.rect(0.04, 0.72, 0.92, 0.05, fill: s.mid)
-                    for x in [0.04, 0.33, 0.62, 0.92] {
-                        s.rect(x, 0.15, 0.04, 0.57, fill: s.light)
-                    }
-                    s.dimension((0.35, 0.6), (0.64, 0.6))
-                    s.dimension((0.04, 0.89), (0.96, 0.89))
-                }
-                .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-                PresetRow(key: "layout.spacing")
-            } footer: {
-                Text("Width is optional (1 1/2 in, 38 mm): marks then go to the edge of each piece so centers land on spacing. Pieces at both ends are included.")
-            }
-            if !marks.isEmpty {
-                MarksSection(title: "Marks from the start", marks: marks)
-            }
-        }
-        .navigationTitle("Layout marks")
-        .charcoalBackground()
-        .toolKeypad(order)
-        .onDisappear { store.toolEdit = nil }
-    }
-}
-
 // MARK: - Rake wall
 
 struct RakeWallTool: View {

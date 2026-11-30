@@ -38,7 +38,7 @@ final class CalculatorStore {
     /// Whether each length was typed with feet. Typed in inches → it shows in inches (16 in, not 1 ft 4 in).
     var toolTypedFeet: [String: Bool] = [:]
     /// Spacings and small sizes show in inches unless you type feet.
-    static let inchKeys: Set<String> = ["layout.spacing", "rake.spacing", "layout.width", "even.width", "even.gap",
+    static let inchKeys: Set<String> = ["layout.spacing", "rake.spacing", "layout.width", "layout.first", "layout.sheet", "even.width", "even.gap",
                                         "stairs.tread", "stairs.max", "panels.gap", "panels.edge", "panels.moulding",
                                         "panels.trim", "rake.plates", "rake.width",
                                         "wall.spacing", "wall.width", "wall.depth", "wall.tthick", "wall.bthick", "wall.offset",

@@ -92,6 +92,8 @@ struct WallDemoRoot: View {
             d.set(0, forKey: "wall.rakeMode")
             d.set(0, forKey: "wall.gableMode")
             d.set(false, forKey: "wall.highLeft")
+            d.set(screen == "wall-lumber" ? LumberSize.custom.rawValue : LumberSize.x4.rawValue, forKey: "wall.lumber")
+            if screen == "wall-lumber" { set("wall.width", 1.75); set("wall.depth", 5.5) }
             switch screen {
             case "wall-gable":
                 d.set(WallKind.gable.rawValue, forKey: "wall.kind")
@@ -341,6 +343,29 @@ struct StairsDemoRoot: View {
                 d.set("straight", forKey: "st.kind"); d.set(7, forKey: "st.risers"); set("stairs.rise", 49)
                 set("stairs.tt", 1); d.set(11.25, forKey: "st.board"); d.set("floorIsTread", forKey: "st.top")
             }
+            ready = true
+        }
+    }
+}
+
+/// Layout marks screenshot: 12 ft plate, 16 in on centre, carried over first centre, 4 ft sheets.
+struct LayoutDemoRoot: View {
+    @Environment(CalculatorStore.self) private var store
+    let screen: String
+    @State private var ready = false
+
+    var body: some View {
+        NavigationStack {
+            if ready { LayoutTool() } else { ProgressView() }
+        }
+        .onAppear {
+            guard !ready else { return }
+            let d = UserDefaults.standard
+            func set(_ k: String, _ v: Double) { store.toolValues[k] = Quantity(value: v, dimension: 1) }
+            store.isMetric = false
+            d.set(false, forKey: "layout.fromRight"); d.set(1, forKey: "layout.ends"); d.set(true, forKey: "layout.checkSheets")
+            set("layout.length", 144); set("layout.spacing", 16)
+            if screen == "layout-miss" { set("layout.spacing", 19.2) }
             ready = true
         }
     }
