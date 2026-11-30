@@ -63,4 +63,6 @@ let trimCatalog: [(name: String, profile: TrimProfile)] = [
     ("Door jamb, hemmed", cat(0, [(4, 0, l), (3.5, 90, l)], start: closed(), end: closed())),
     ("Corner with kick lip", cat(0, [(4, 0, l), (4, 90, l), (0.5, 135, r)])),
     ("Hat channel", TrimTemplate.hatChannel.profile),
+    // Drawn on a phone (two fold backs): its measurements used to pile up on the order form.
+    ("Phone sample, 2 folds", cat(0, [(2.25, 0, l), (1.5, 90, l), (1.25, 90, l), (3.5, 0, r), (3.5, 90, r), (1.25, 0, r), (1.5, 90, l), (2.25, 90, l)])),
 ]

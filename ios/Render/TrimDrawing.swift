@@ -208,6 +208,24 @@ struct TrimLayout {
             finishLine = TrimGeometry.offset(g.path, by: d).map(view.point)
         }
 
+        // Measurement lines already placed, so the next ones keep clear of them.
+        var dimLines: [(CGPoint, CGPoint)] = []
+        /// How badly a measurement would collide: its text over other text, the sheet or other lines; its lines through text,
+        /// across other measurement lines or across the sheet.
+        func conflicts(_ m: TrimDimensionMark) -> Int {
+            var c = 0
+            let r = m.textRect.insetBy(dx: 1, dy: 1)
+            if occupied.contains(where: { $0.intersects(r) }) { c += 3 }
+            if drawnSegments.contains(where: { Self.segment($0.0, $0.1, hits: r) }) { c += 3 }
+            if dimLines.contains(where: { Self.segment($0.0, $0.1, hits: r) }) { c += 2 }
+            for (p, q) in [(m.a, m.b)] + m.extensions {
+                if occupied.contains(where: { Self.segment(p, q, hits: $0.insetBy(dx: 1, dy: 1)) }) { c += 2 }
+                if dimLines.contains(where: { Self.linesCross(p, q, $0.0, $0.1) }) { c += 1 }
+            }
+            if drawnSegments.contains(where: { Self.linesCross(m.a, m.b, $0.0, $0.1) }) { c += 1 }
+            return c
+        }
+
         if options.dimensions {
             // Sections: aligned dimensions on the outside of the shape.
             for (i, seg) in profile.segments.enumerated() {
@@ -217,25 +235,29 @@ struct TrimLayout {
                 let text = format.short(seg.length)
                 let size = TrimText.size(text, font)
                 let worldLeft = Self.worldLeft(p0, p1)
-                var side: CGFloat
-                var distance: CGFloat = fontSize * 1.4
+                var mark: TrimDimensionMark
                 if let manual = seg.dimensionOffset {
-                    side = manual >= 0 ? 1 : -1
-                    distance = max(8, CGFloat(abs(manual)))
+                    mark = Self.aligned(p0, p1, normal: worldLeft * (manual >= 0 ? 1 : -1), distance: max(8, CGFloat(abs(manual))),
+                                        text: text, size: size, target: .dimension(i), fontSize: fontSize, level: options.clean)
                 } else {
+                    // Try both sides at a few distances; keep the spot that overlaps the least (outside the shape first).
                     let mid = CGPoint(x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2)
-                    side = (mid.x - centroid.x) * worldLeft.x + (mid.y - centroid.y) * worldLeft.y >= 0 ? 1 : -1
-                }
-                var mark = Self.aligned(p0, p1, normal: worldLeft * side, distance: distance, text: text, size: size,
-                                        target: .dimension(i), fontSize: fontSize, level: options.clean)
-                if seg.dimensionOffset == nil {
-                    for _ in 0..<5 where blocked(mark.textRect) {
-                        distance += fontSize * 1.2
-                        mark = Self.aligned(p0, p1, normal: worldLeft * side, distance: distance, text: text, size: size,
-                                            target: .dimension(i), fontSize: fontSize, level: options.clean)
+                    let outside: CGFloat = (mid.x - centroid.x) * worldLeft.x + (mid.y - centroid.y) * worldLeft.y >= 0 ? 1 : -1
+                    var best: (TrimDimensionMark, CGFloat)?
+                    for side in [outside, -outside] {
+                        for step in 0..<5 {
+                            let distance = fontSize * (1.4 + 1.2 * CGFloat(step))
+                            let m = Self.aligned(p0, p1, normal: worldLeft * side, distance: distance, text: text, size: size,
+                                                 target: .dimension(i), fontSize: fontSize, level: options.clean)
+                            let score = CGFloat(conflicts(m)) * 100 + CGFloat(step) + (side == outside ? 0 : 0.5)
+                            if score < (best?.1 ?? .infinity) { best = (m, score) }
+                        }
                     }
+                    mark = best!.0
                 }
                 occupied.append(mark.textRect)
+                dimLines.append((mark.a, mark.b))
+                dimLines += mark.extensions
                 dimensions.append(mark)
             }
 
@@ -303,6 +325,24 @@ struct TrimLayout {
                         occupied.append(mark.textRect)
                         angles.append(mark)
                     }
+                }
+                // Fold backs: marked 180° just past the round end, so the shop sees the fold.
+                for i in profile.segments.indices.dropFirst() {
+                    guard let bend = profile.segments[i].bend, bend.included < 0.5, i < sections.count else { continue }
+                    let (a, b) = sections[i - 1]
+                    let l = max(hypot(b.x - a.x, b.y - a.y), 0.001)
+                    let u = CGPoint(x: (b.x - a.x) / l, y: (b.y - a.y) / l)
+                    let text = format.angle(180)
+                    let size = TrimText.size(text, font)
+                    let tip = main[i]
+                    var mark = TrimAngleMark(bend: i, center: tip, arc: [], text: text, textCenter: .zero, textSize: size)
+                    for k in [0.0, 0.8, 1.6] as [CGFloat] {
+                        let d = fontSize * (0.7 + k) + max(size.width * abs(u.x), size.height * abs(u.y)) / 2
+                        mark.textCenter = CGPoint(x: tip.x + u.x * d, y: tip.y + u.y * d)
+                        if !blocked(mark.textRect) { break }
+                    }
+                    occupied.append(mark.textRect)
+                    angles.append(mark)
                 }
             }
 
@@ -724,8 +764,10 @@ enum TrimRenderer {
             let color = selected ? style.selection : style.dimension
             ctx.setStrokeColor(color)
             ctx.setLineWidth(options.clean ? 0.45 : 0.7)
-            ctx.addLines(between: a.arc)
-            ctx.strokePath()
+            if a.arc.count > 1 {
+                ctx.addLines(between: a.arc)
+                ctx.strokePath()
+            }
             TrimText.draw(a.text, center: a.textCenter, font: font, color: selected ? style.selection : style.text, in: ctx)
         }
 

@@ -206,6 +206,18 @@ for entry in trimCatalog {
     let layout = TrimLayout.fitted(it, in: box, format: TrimFormat(precision: 16, marks: true, language: .en), language: .en,
                                    fontSize: 6.5, options: clean)
     check(box.insetBy(dx: -1.5, dy: -1.5).contains(layout.drawnBounds), "catalog: \(entry.name) fits a form box")
+    // Measurements and angles don't sit on top of each other.
+    let labels = layout.dimensions.map { $0.textRect.insetBy(dx: 0.5, dy: 0.5) } + layout.angles.map { $0.textRect.insetBy(dx: 0.5, dy: 0.5) }
+    var piled = 0
+    for x in labels.indices { for y in labels.indices where y > x && labels[x].intersects(labels[y]) { piled += 1 } }
+    if piled > 0 { print("     \(entry.name): \(piled) overlapping label(s)") }
+    if entry.name.hasPrefix("Phone sample") || entry.name.contains("fins") {
+        check(piled == 0, "catalog: \(entry.name) labels don't overlap")
+    }
+    let folds = entry.profile.segments.filter { ($0.bend?.included ?? 90) < 0.5 }.count
+    if folds > 0 {
+        check(layout.angles.filter { $0.text.hasPrefix("180") }.count == folds, "catalog: \(entry.name) marks its \(folds) fold(s) 180°")
+    }
     catalogLayouts.append((entry.name, layout, clean))
 }
 png("catalog.png", size: sheet) { ctx in
