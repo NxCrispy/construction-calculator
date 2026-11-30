@@ -332,7 +332,6 @@ enum TrimL10n {
         "Minimum flange": "Rebord minimum",
         "Mirror": "Miroir",
         "Missing: {0}": "Manquant : {0}",
-        "More": "Plus",
         "My trim": "Ma moulure",
         "Name": "Nom",
         "Needs shop data": "Données d'atelier requises",
