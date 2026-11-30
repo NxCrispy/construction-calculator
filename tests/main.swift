@@ -272,6 +272,7 @@ check(Tools.pattern("1 2 1") == [1, 2, 1] && Tools.pattern("2,1") == [2, 1] && T
 
 runTrimTests()
 runWallTests()
+runConcreteTests()
 
 print(failures == 0 ? "All engine tests passed." : "\(failures) engine test(s) failed.")
 exit(failures == 0 ? 0 : 1)
