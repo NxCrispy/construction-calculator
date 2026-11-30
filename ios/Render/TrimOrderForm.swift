@@ -249,8 +249,9 @@ enum TrimOrderForm {
         // Gauge (24 ga, 26 ga…), worked out from the thickness when it matches the material's chart.
         let gauge = TrimGauge.label(item.material) ?? item.material.thickness.map { f.thickness($0) } ?? ""
         fit(gauge, in: valueRects[2], size: 8, minSize: 5.5, color: black, ctx: ctx)
-        if let width = TrimFabrication.estimate(item).width {
-            fit("≈ " + f.short(width), in: valueRects[3], size: 8, minSize: 5.5, color: black, ctx: ctx)
+        // Flat: the total width of sheet the trim uses (every section and fold added up).
+        if !item.profile.segments.isEmpty {
+            fit(f.short(item.profile.flatLength), in: valueRects[3], size: 8, minSize: 5.5, color: black, ctx: ctx)
         }
         var colour = TrimNames.colour(item.material, l)
         if !item.material.colourCode.isEmpty { colour += " · " + item.material.colourCode }
@@ -262,7 +263,7 @@ enum TrimOrderForm {
         let name = item.description.isEmpty ? (item.template.map { TrimNames.template($0, l) } ?? "") : item.description
         var tag = "#\(number)" + (name.isEmpty ? "" : " " + name)
         if item.revision > 0 { tag += " · " + tr("Rev. {0}", l, "\(item.revision)") }
-        let tagFont = font(6.5, bold: true)
+        let tagFont = font(6, bold: true)
         TrimText.draw(tag, topLeft: CGPoint(x: drawing.minX + 4, y: drawing.minY + 3), font: tagFont, color: black, in: ctx)
         // Only what the shop needs: no location or notes in the box.
         var foot: [String] = []
@@ -273,14 +274,15 @@ enum TrimOrderForm {
                 size: 6, minSize: 5, color: TrimStyle.rgb(0.3, 0.3, 0.3), ctx: ctx, alignLeft: true)
         }
         guard !item.profile.segments.isEmpty else { return }
-        let area = CGRect(x: drawing.minX + 5, y: drawing.minY + 12, width: drawing.width - 10, height: drawing.height - 16 - footH)
+        // As big as the box allows, with smaller numbers, so the measurements have room.
+        let area = CGRect(x: drawing.minX + 2, y: drawing.minY + 9, width: drawing.width - 4, height: drawing.height - 10 - footH)
         var opts = TrimDrawOptions()
         opts.dimensions = true
         opts.clean = true
         // The section lengths and angles are what gets bent: overall sizes would only crowd the small box.
         var drawn = item
         drawn.profile.showOverall = false
-        let layout = TrimLayout.fitted(drawn, in: area, format: f, language: l, fontSize: 6.5, options: opts)
+        let layout = TrimLayout.fitted(drawn, in: area, format: f, language: l, fontSize: 5.4, options: opts)
         var style = TrimStyle.paper(colour: false)
         style.lineWidth = 1.2
         ctx.saveGState()

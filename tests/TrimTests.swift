@@ -324,4 +324,20 @@ func runTrimTests() {
     let oldOrder = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","projectName":"Old","items":[]}"#
     let decodedOld = try? JSONDecoder().decode(TrimOrder.self, from: Data(oldOrder.utf8))
     check(decodedOld?.projectName == "Old" && decodedOld?.phone == "" && decodedOld?.deliveryDate == nil, "trim save: old orders open")
+
+    // Flat length: every section and folded edge added up; hiding a measurement doesn't change it.
+    var flat = TrimProfile()
+    flat.segments = [TrimSegment(length: 2.5), TrimSegment(length: 3, bend: TrimBend(included: 95, turn: .right)),
+                     TrimSegment(length: 0.375, bend: TrimBend(included: 90, turn: .right))]
+    flat.endHem = TrimHem(type: .closed, length: 0.5, toward: .a)
+    check(abs(flat.flatLength - 6.375) < 1e-9, "trim: flat length adds the sections and the hem")
+    flat.segments[1].hideLength = true
+    flat.segments[1].hideAngle = true
+    check(abs(flat.flatLength - 6.375) < 1e-9, "trim: hiding a measurement keeps the flat length")
+    // Trims saved before the eraser still open, with nothing hidden.
+    let oldSeg = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","length":3}"#
+    let seg = try? JSONDecoder().decode(TrimSegment.self, from: Data(oldSeg.utf8))
+    check(seg?.length == 3 && seg?.hideLength == false && seg?.hideAngle == false, "trim save: old sections open")
+    let roundTrip = try? JSONDecoder().decode(TrimProfile.self, from: JSONEncoder().encode(flat))
+    check(roundTrip?.segments[1].hideLength == true && roundTrip?.endHem?.hideLength == false, "trim save: hidden measurements are kept")
 }

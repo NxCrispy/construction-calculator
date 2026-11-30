@@ -153,7 +153,7 @@ struct TrimItemScreen: View {
 
 // MARK: - The drawing editor
 
-enum TrimEditorMode { case draw, select, face, fold }
+enum TrimEditorMode { case draw, select, face, fold, erase }
 
 private enum TrimDrag {
     case none, pan(CGPoint), dimension(Int), finish(Vec2), draw(fromStart: Bool), swing(Int), rotate(Int, aroundEnd: Bool)
@@ -251,6 +251,7 @@ struct TrimEditor: View {
         case .select: return tx("Select")
         case .face: return tx("Tap the finished side")
         case .fold: return tx("Tap a corner")
+        case .erase: return tx("Tap a measurement to hide it")
         }
     }
 
@@ -258,6 +259,7 @@ struct TrimEditor: View {
         var o = TrimDrawOptions()
         o.selection = selection
         o.issues = issues
+        o.showHidden = true
         return o
     }
 
@@ -383,6 +385,7 @@ struct TrimEditor: View {
             .disabled(item.profile.segments.isEmpty)
             tool(tx("Fold"), "arrow.uturn.down", active: mode == .fold, enabled: item.profile.segments.count > 1) { foldTool() }
             tool(tx("Face"), "paintbrush.pointed", active: mode == .face, enabled: !item.profile.segments.isEmpty) { calc.endEdit(); mode = .face; selection = nil }
+            tool(tx("Hide"), "eraser", active: mode == .erase, enabled: !item.profile.segments.isEmpty) { calc.endEdit(); mode = .erase; selection = nil }
             tool(tx("Fit"), "arrow.up.left.and.arrow.down.right", enabled: !item.profile.segments.isEmpty) { fit() }
         }
         }
@@ -436,8 +439,6 @@ struct TrimEditor: View {
 
     private func summary(_ current: TrimItem) -> some View {
         let p = current.profile
-        let g = TrimGeometry(p, thickness: current.material.thickness)
-        let o = g.overall
         return VStack(alignment: .leading, spacing: 8) {
             switch mode {
             case .draw:
@@ -448,6 +449,8 @@ struct TrimEditor: View {
                     .font(.footnote).foregroundStyle(.secondary)
             case .fold:
                 Text(tx("Tap a corner to fold it back (tap it again to unfold).")).font(.footnote).foregroundStyle(.secondary)
+            case .erase:
+                Text(tx("Tap a measurement or an angle to hide it on the order sheet; tap a faded one to bring it back. The flat length doesn't change.")).font(.footnote).foregroundStyle(.secondary)
             case .face:
                 Text(tx("Tap the side of the drawing that is finished (painted). Delete removes it.")).font(.footnote).foregroundStyle(.secondary)
             case .select:
@@ -457,7 +460,7 @@ struct TrimEditor: View {
                 HStack {
                     Text(tx("{0} sections", "\(p.segments.count)"))
                     Spacer()
-                    Text(format.short(o.max.x - o.min.x) + " × " + format.short(o.max.y - o.min.y)).foregroundStyle(.brand)
+                    Text(tx("Flat {0}", format.short(p.flatLength))).foregroundStyle(.brand)
                 }
                 .font(.subheadline)
             }
@@ -921,9 +924,26 @@ struct TrimEditor: View {
             chooseFace(at: p)
         case .fold:
             if case .bend(let i)? = currentLayout().hitTest(p) { toggleFold(i) }
+        case .erase:
+            erase(at: p)
         case .select:
             select(at: p)
         }
+    }
+
+    /// Hides (or brings back) the measurement under the finger. Only what's printed changes, never the shape.
+    private func erase(at p: CGPoint) {
+        switch currentLayout().hitTest(p) {
+        case .dimension(let i)?, .segment(let i)?:
+            change { if $0.profile.segments.indices.contains(i) { $0.profile.segments[i].hideLength.toggle() } }
+        case .hemDimension(let e)?, .hem(let e)?:
+            change { var h = $0.profile.hem(e); h?.hideLength.toggle(); $0.profile.setHem(e, h) }
+        case .bend(let i)?:
+            change { if $0.profile.segments.indices.contains(i) { $0.profile.segments[i].hideAngle.toggle() } }
+        default:
+            break
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     private func select(at p: CGPoint) {
@@ -996,7 +1016,7 @@ struct TrimEditor: View {
                 default:
                     drag = .pan(view.offset)
                 }
-            case .face, .fold:
+            case .face, .fold, .erase:
                 drag = .pan(view.offset)
             }
             dragged(.changed, p, t)
@@ -1447,7 +1467,6 @@ struct TrimSettingsSheet: View {
                         }
                     }
                     Toggle(tx("Show angles"), isOn: binding(item.profile.showAngles) { $0.profile.showAngles = $1 })
-                    Toggle(tx("Show overall width and height"), isOn: binding(item.profile.showOverall) { $0.profile.showOverall = $1 })
                 }
                 Section {
                     Picker(tx("Lengths are measured to"), selection: binding(item.profile.reference) { $0.profile.reference = $1 }) {

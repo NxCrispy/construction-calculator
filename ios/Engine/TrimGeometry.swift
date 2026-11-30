@@ -240,6 +240,11 @@ extension Vec2 {
 // MARK: - Editing
 
 extension TrimProfile {
+    /// Total flat material: every section and folded edge added up, as entered (hidden measurements included).
+    var flatLength: Double {
+        segments.reduce(0) { $0 + $1.length } + [startHem, endHem].compactMap { $0?.length }.reduce(0, +)
+    }
+
     func geometry(_ spec: MaterialSpec, _ fab: FabricationProfile, visualGap: Double = 0) -> TrimGeometry {
         TrimGeometry(self, thickness: spec.thickness, radius: fab.insideRadius, visualGap: visualGap)
     }

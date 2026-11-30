@@ -65,6 +65,8 @@ struct TrimDrawOptions {
     var thumbnail = false
     /// Paper: level text, short hem callouts, no corner dots. 90° bends and fold backs aren't labelled; every other angle is.
     var clean = false
+    /// Editor: measurements hidden with the eraser show faded (so they can be brought back). Paper leaves them out.
+    var showHidden = false
 }
 
 struct TrimDimensionMark {
@@ -77,6 +79,7 @@ struct TrimDimensionMark {
     var textCenter: CGPoint
     var angle: CGFloat
     var textSize: CGSize
+    var faded = false
     /// Box around the text as drawn (turned text takes its turned footprint).
     var textRect: CGRect {
         let c = abs(cos(angle)), s = abs(sin(angle))
@@ -92,6 +95,7 @@ struct TrimAngleMark {
     var text: String
     var textCenter: CGPoint
     var textSize: CGSize
+    var faded = false
     var textRect: CGRect { CGRect(x: textCenter.x - textSize.width / 2, y: textCenter.y - textSize.height / 2,
                                   width: textSize.width, height: textSize.height) }
 }
@@ -231,6 +235,7 @@ struct TrimLayout {
             for (i, seg) in profile.segments.enumerated() {
                 // The folded-back layer of a fin is the same length as the one before it: one measurement is enough.
                 if i > 0, let b = seg.bend, b.included < 0.5, abs(seg.length - profile.segments[i - 1].length) < 1e-6 { continue }
+                if seg.hideLength && !options.showHidden { continue }
                 let (p0, p1) = sections[i]
                 let text = format.short(seg.length)
                 let size = TrimText.size(text, font)
@@ -255,15 +260,19 @@ struct TrimLayout {
                     }
                     mark = best!.0
                 }
-                occupied.append(mark.textRect)
-                dimLines.append((mark.a, mark.b))
-                dimLines += mark.extensions
+                if seg.hideLength {
+                    mark.faded = true
+                } else {
+                    occupied.append(mark.textRect)
+                    dimLines.append((mark.a, mark.b))
+                    dimLines += mark.extensions
+                }
                 dimensions.append(mark)
             }
 
             // Folded edges: one dimension for the whole fold.
             for end in TrimEnd.allCases {
-                guard let hem = profile.hem(end) else { continue }
+                guard let hem = profile.hem(end), !hem.hideLength || options.showHidden else { continue }
                 let path = end == .start ? startHem : endHem
                 guard path.count >= 2, let e = path.first, let tip = path.last else { continue }
                 let text = format.short(hem.length)
@@ -276,6 +285,7 @@ struct TrimLayout {
                     var mark = Self.aligned(e, tip, normal: normal * side, distance: fontSize * 1.4, text: text, size: size,
                                             target: .hemDimension(end), fontSize: fontSize, level: options.clean)
                     mark.subtext = options.clean ? nil : sub
+                    mark.faded = hem.hideLength
                     occupied.append(mark.textRect)
                     dimensions.append(mark)
                     // Fold angle between the flange and the fold.
@@ -305,6 +315,7 @@ struct TrimLayout {
                     var mark = Self.aligned(back, e, normal: normal, distance: gapPoints + fontSize * 1.3, text: text, size: size,
                                             target: .hemDimension(end), fontSize: fontSize, level: options.clean)
                     mark.subtext = options.clean ? nil : sub
+                    mark.faded = hem.hideLength
                     occupied.append(mark.textRect)
                     dimensions.append(mark)
                 }
@@ -315,6 +326,7 @@ struct TrimLayout {
                 for i in profile.segments.indices.dropFirst() {
                     guard let bend = profile.segments[i].bend, bend.included < 179.5, bend.included > 0.5 else { continue }
                     if options.clean && abs(bend.included - 90) < 0.01 { continue }
+                    if profile.segments[i].hideAngle && !options.showHidden { continue }
                     if let a = Self.angleMark(at: main[i], toward: main[i - 1], and: main[i + 1], degrees: bend.included,
                                               format: format, font: font, fontSize: fontSize, bend: i) {
                         var mark = a
@@ -322,46 +334,13 @@ struct TrimLayout {
                         for k in [1.5, 2.0, 2.6, 3.2] as [CGFloat] where blocked(mark.textRect) {
                             mark.textCenter = CGPoint(x: a.center.x + dir.x * k, y: a.center.y + dir.y * k)
                         }
-                        occupied.append(mark.textRect)
+                        mark.faded = profile.segments[i].hideAngle
+                        if !mark.faded { occupied.append(mark.textRect) }
                         angles.append(mark)
                     }
                 }
             }
 
-            // Overall width and height, outermost, unless a section already gives the same number.
-            if profile.showOverall && profile.segments.count >= 2 {
-                let o = g.overall
-                let lo = view.point(Vec2(x: o.min.x, y: o.max.y)), hi = view.point(Vec2(x: o.max.x, y: o.min.y))
-                let width = o.max.x - o.min.x, height = o.max.y - o.min.y
-                let shown = profile.segments.map { $0.length }
-                var everything = CGRect.null
-                for p in allPoints { everything = everything.union(CGRect(origin: p, size: .zero)) }
-                for r in occupied { everything = everything.union(r) }
-                if width > 0.01 && !shown.contains(where: { abs($0 - width) < 1e-6 }) {
-                    let text = format.short(width)
-                    let y = everything.maxY + fontSize * 1.1
-                    let a = CGPoint(x: lo.x, y: y), b = CGPoint(x: hi.x, y: y)
-                    let size = TrimText.size(text, font)
-                    dimensions.append(TrimDimensionMark(target: .dimension(-1), a: a, b: b,
-                                                        extensions: [(CGPoint(x: lo.x, y: hi.y + 3), CGPoint(x: lo.x, y: y + 3)),
-                                                                     (CGPoint(x: hi.x, y: hi.y + 3), CGPoint(x: hi.x, y: y + 3))],
-                                                        text: text, subtext: tr("overall", language),
-                                                        textCenter: CGPoint(x: (a.x + b.x) / 2, y: y + size.height / 2 + 3),
-                                                        angle: 0, textSize: size))
-                }
-                if height > 0.01 && !shown.contains(where: { abs($0 - height) < 1e-6 }) {
-                    let text = format.short(height)
-                    let size = TrimText.size(text, font)
-                    let x = everything.maxX + fontSize * 1.1
-                    let a = CGPoint(x: x, y: lo.y), b = CGPoint(x: x, y: hi.y)
-                    dimensions.append(TrimDimensionMark(target: .dimension(-2), a: a, b: b,
-                                                        extensions: [(CGPoint(x: hi.x + 3, y: lo.y), CGPoint(x: x + 3, y: lo.y)),
-                                                                     (CGPoint(x: hi.x + 3, y: hi.y), CGPoint(x: x + 3, y: hi.y))],
-                                                        text: text, subtext: tr("overall", language),
-                                                        textCenter: CGPoint(x: x + size.height / 2 + 3, y: (a.y + b.y) / 2),
-                                                        angle: -.pi / 2, textSize: size))
-                }
-            }
         }
 
         // Finish label with a leader to the finished side, placed where it's clear.
@@ -689,6 +668,9 @@ enum TrimRenderer {
 
         // Dimensions: thin lines, extension lines with a gap at the part, filled arrowheads.
         for d in layout.dimensions {
+            ctx.saveGState()
+            defer { ctx.restoreGState() }
+            if d.faded { ctx.setAlpha(0.28) }
             let selected = options.selection == d.target || {
                 if case .dimension(let i) = d.target { return options.selection == .segment(i) }
                 if case .hemDimension(let e) = d.target { return options.selection == .hem(e) }
@@ -742,6 +724,9 @@ enum TrimRenderer {
 
         // Angles.
         for a in layout.angles {
+            ctx.saveGState()
+            defer { ctx.restoreGState() }
+            if a.faded { ctx.setAlpha(0.28) }
             let selected = a.bend.map { options.selection == .bend($0) } ?? false
             let color = selected ? style.selection : style.dimension
             ctx.setStrokeColor(color)

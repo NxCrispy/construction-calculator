@@ -223,6 +223,7 @@ enum TrimPDF {
             }
         }
         out += quantityLines(item.quantity, format: f, l)
+        if !item.profile.segments.isEmpty { out.append((tr("Flat length", l), f.short(item.profile.flatLength))) }
         if let width = TrimFabrication.estimate(item).width {
             out.append((tr("Flat width", l), "≈ " + f.short(width) + " " + tr("(estimate — confirm with your shop)", l)))
         }

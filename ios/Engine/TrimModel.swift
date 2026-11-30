@@ -64,6 +64,22 @@ struct TrimSegment: Codable, Equatable, Identifiable {
     var bend: TrimBend?
     /// Manual dimension placement: distance from the profile in points, + on the left of travel. Nil = automatic.
     var dimensionOffset: Double?
+    /// Hidden with the eraser: not printed (still part of the flat length).
+    var hideLength = false
+    var hideAngle = false
+}
+
+extension TrimSegment {
+    /// Reads trims saved before the eraser existed.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        length = try c.decode(Double.self, forKey: .length)
+        bend = try c.decodeIfPresent(TrimBend.self, forKey: .bend)
+        dimensionOffset = try c.decodeIfPresent(Double.self, forKey: .dimensionOffset)
+        hideLength = try c.decodeIfPresent(Bool.self, forKey: .hideLength) ?? false
+        hideAngle = try c.decodeIfPresent(Bool.self, forKey: .hideAngle) ?? false
+    }
 }
 
 enum HemType: String, Codable, CaseIterable, Identifiable {
@@ -96,6 +112,20 @@ struct TrimHem: Codable, Equatable {
     /// The face of the sheet the fold turns toward.
     var toward: TrimFace
     var dimensionOffset: Double?
+    var hideLength = false
+}
+
+extension TrimHem {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        type = try c.decode(HemType.self, forKey: .type)
+        length = try c.decode(Double.self, forKey: .length)
+        gap = try c.decodeIfPresent(Double.self, forKey: .gap) ?? 0
+        included = try c.decodeIfPresent(Double.self, forKey: .included) ?? 90
+        toward = try c.decode(TrimFace.self, forKey: .toward)
+        dimensionOffset = try c.decodeIfPresent(Double.self, forKey: .dimensionOffset)
+        hideLength = try c.decodeIfPresent(Bool.self, forKey: .hideLength) ?? false
+    }
 }
 
 /// What a section length is measured to.
@@ -116,7 +146,8 @@ struct TrimProfile: Codable, Equatable {
     var endHem: TrimHem?
     var finishedFace: TrimFace?
     var reference: MeasurementReference = .outside
-    var showOverall = true
+    /// No longer drawn: the flat length (sum of the sections) is what the order needs.
+    var showOverall = false
     var showAngles = true
     /// Manual position of the finished-face label, in points from its automatic spot.
     var finishLabelOffset: Vec2?

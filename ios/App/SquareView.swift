@@ -289,7 +289,7 @@ struct DiagonalTool: View {
                 s.arrowHead(at: to, from: from, color: .green)
             }
         }
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: .topTrailing) {
             if exaggerated { Text(tx("Angle drawn larger to be seen")).font(.caption2).foregroundStyle(.secondary).padding(8) }
         }
     }

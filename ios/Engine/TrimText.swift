@@ -137,6 +137,12 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        // Trim eraser
+        "Tap a measurement to hide it": "Touchez une mesure pour la cacher",
+        "Hide": "Cacher",
+        "Tap a measurement or an angle to hide it on the order sheet; tap a faded one to bring it back. The flat length doesn't change.": "Touchez une mesure ou un angle pour le cacher sur la feuille de commande; touchez-en un pâle pour le remettre. La longueur à plat ne change pas.",
+        "Flat {0}": "À plat {0}",
+        "Flat length": "Longueur à plat",
         // Stairs
         "Across": "Horizontal",
         "Across: from the face of the bottom riser. Heights: up from where the stringer bears. Each line from the exact layout.": "Horizontal : depuis la face de la contremarche du bas. Hauteurs : depuis l'appui du limon. Chaque ligne vient du plan exact.",
