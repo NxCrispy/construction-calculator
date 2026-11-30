@@ -274,16 +274,16 @@ enum TrimOrderForm {
                 size: 6, minSize: 5, color: TrimStyle.rgb(0.3, 0.3, 0.3), ctx: ctx, alignLeft: true)
         }
         guard !item.profile.segments.isEmpty else { return }
-        // As big as the box allows, with smaller numbers, so the measurements have room.
-        let area = CGRect(x: drawing.minX + 2, y: drawing.minY + 9, width: drawing.width - 4, height: drawing.height - 10 - footH)
+        // As big as the box allows, centred, with a little room from the box lines.
+        let area = CGRect(x: drawing.minX + 6, y: drawing.minY + 12, width: drawing.width - 12, height: drawing.height - 17 - footH)
         var opts = TrimDrawOptions()
         opts.dimensions = true
         opts.clean = true
-        opts.legLabels = true
+        opts.legLabels = options.formLegLabels
         // The section lengths and angles are what gets bent: overall sizes would only crowd the small box.
         var drawn = item
         drawn.profile.showOverall = false
-        let layout = TrimLayout.fitted(drawn, in: area, format: f, language: l, fontSize: 6, options: opts)
+        let layout = TrimLayout.fitted(drawn, in: area, format: f, language: l, fontSize: options.formTextSize, options: opts)
         var style = TrimStyle.paper(colour: false)
         style.lineWidth = 1.2
         ctx.saveGState()

@@ -33,6 +33,10 @@ struct TrimPDFOptions: Equatable {
     var precision = 16
     var marks = true
     var layout: Layout = .form
+    /// Order form: size of the measurement text in each trim box (points), and lengths written beside the sections
+    /// instead of on dimension lines.
+    var formTextSize: CGFloat = 6
+    var formLegLabels = false
 
     var pageSize: CGSize { landscape ? CGSize(width: paper.size.height, height: paper.size.width) : paper.size }
 

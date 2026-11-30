@@ -116,6 +116,16 @@ for (name, options) in setups {
     let size = doc?.page(at: 0)?.bounds(for: .mediaBox).size ?? .zero
     check(abs(size.width - options.pageSize.width) < 1 && abs(size.height - options.pageSize.height) < 1, "pdf: \(name) page size")
 }
+// Order form previews: the same nine trims with measurement text at a few sizes, to pick the one that reads best.
+var preview = order
+preview.items = [TrimTemplate.windowSill, .jChannel, .windowHead, .fascia, .hatChannel, .dripEdge, .zFlashing, .parapetCap, .outsideCorner]
+    .enumerated().map { k, t in item(t, ["Window drip edge", "J channel", "Window head flashing", "Fascia", "Hat channel", "Drip edge",
+                                          "Z flashing", "Parapet cap", "Outside corner"][k]) }
+for size in [5, 6, 7, 8] {
+    var o = TrimPDFOptions(paper: .letter, language: .en, colour: true, layout: .form)
+    o.formTextSize = CGFloat(size)
+    try? TrimPDF.make(preview, options: o).write(to: outDir.appendingPathComponent("preview-text\(size).pdf"))
+}
 let en = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .en, layout: .detailed)))
 let fr = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .fr, layout: .detailed)))
 for needle in ["TRIM INSTALLATION", "A-1024", "Trim #1", "Base flashing", "Bottom of all walls", "12 pcs × 10'", "120 lin. ft", "BLACK",
@@ -156,7 +166,6 @@ for t in TrimTemplate.allCases where t != .custom {
     let box = CGRect(x: 0, y: 0, width: 131, height: 118)
     var clean = TrimDrawOptions()
     clean.clean = true
-    clean.legLabels = true
     let layout = TrimLayout.fitted(it, in: box, format: TrimFormat(precision: 16, marks: true, language: .en), language: .en,
                                    fontSize: 6, options: clean)
     check(box.insetBy(dx: -1.5, dy: -1.5).contains(layout.drawnBounds), "form box: \(t.rawValue) fits")
@@ -203,7 +212,6 @@ for entry in trimCatalog {
     check(!TrimValidation.crossings(g), "catalog: \(entry.name) doesn't cross itself")
     var clean = TrimDrawOptions()
     clean.clean = true
-    clean.legLabels = true
     let box = CGRect(x: 0, y: 0, width: 131, height: 118)
     let layout = TrimLayout.fitted(it, in: box, format: TrimFormat(precision: 16, marks: true, language: .en), language: .en,
                                    fontSize: 6, options: clean)
