@@ -269,7 +269,7 @@ struct RoofDiagram: View {
             labels.append(res("angle", tx("Angle"), angleAt, roof.map { store.number($0.angle, places: 2) + "°" }))
         }
         if real { labels.append(res("rafter", tx("Rafter"), rafterAt, roof?.rafter.map { store.length($0) })) }
-        if g.over > 0 { labels.append(lab("pitch.over", tx("Overhang"), g.p(-g.over / 2, -g.over * ratio - g.d * 0.75))) }
+        if g.over > 0 { labels.append(lab("pitch.over", tx("Overhang"), g.p(-g.over / 2, -g.over * ratio - g.d * 0.4))) }
 
         return ToolDiagram(aspect: aspect, labels: labels) { s in
             let grey = Color.white.opacity(0.4)
@@ -306,7 +306,7 @@ struct RoofDiagram: View {
             s.ext(g.p((span ? far : run) + g.d * 0.1, 0), g.p(rx + g.d * 0.15, 0))
             s.dimension(g.p(rx, 0), g.p(rx, rise))
             if g.over > 0 {
-                let y = -g.over * ratio - g.d * 0.75
+                let y = -g.over * ratio - g.d * 0.4
                 s.ext(g.p(-g.over, -g.over * ratio - g.d * 0.1), g.p(-g.over, y - g.d * 0.1))
                 s.dimension(g.p(-g.over, y), g.p(0, y))
             }

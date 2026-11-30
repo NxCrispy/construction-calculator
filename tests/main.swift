@@ -277,6 +277,7 @@ runPanelTests()
 runRoofTests()
 runSpacingTests()
 runSquareTests()
+runStairTests()
 
 print(failures == 0 ? "All engine tests passed." : "\(failures) engine test(s) failed.")
 exit(failures == 0 ? 0 : 1)

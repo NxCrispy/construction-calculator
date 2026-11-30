@@ -299,3 +299,37 @@ struct DiagDemoRoot: View {
         }
     }
 }
+
+/// Stairs screenshots: the spec's 49 in example, the 7/8 landing, an L in plan and the stringer layout.
+struct StairsDemoRoot: View {
+    @Environment(CalculatorStore.self) private var store
+    let screen: String
+    @State private var ready = false
+
+    var body: some View {
+        NavigationStack {
+            if ready {
+                if screen == "stairs-stringer" { StringerLayoutView() } else { StairsTool() }
+            } else { ProgressView() }
+        }
+        .onAppear {
+            guard !ready else { return }
+            let d = UserDefaults.standard
+            func set(_ k: String, _ v: Double) { store.toolValues[k] = Quantity(value: v, dimension: 1) }
+            store.isMetric = false
+            d.set(false, forKey: "st.fit"); d.set(0, forKey: "st.shift"); d.set(false, forKey: "st.rough")
+            set("stairs.tread", 10)
+            switch screen {
+            case "stairs-landing":
+                d.set("landing", forKey: "st.kind"); d.set(15, forKey: "st.risers"); set("stairs.rise", 105); set("stairs.landing", 36)
+            case "stairs-l":
+                d.set("lShaped", forKey: "st.kind"); d.set(15, forKey: "st.risers"); set("stairs.rise", 105); set("stairs.landing", 36)
+                set("stairs.width", 36); d.set(true, forKey: "st.plan"); d.set(true, forKey: "st.right")
+            default:
+                d.set("straight", forKey: "st.kind"); d.set(7, forKey: "st.risers"); set("stairs.rise", 49)
+                set("stairs.tt", 1); d.set(11.25, forKey: "st.board"); d.set("floorIsTread", forKey: "st.top")
+            }
+            ready = true
+        }
+    }
+}

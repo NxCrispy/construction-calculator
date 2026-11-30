@@ -47,7 +47,10 @@ final class CalculatorStore {
                                         "cc.sthk", "cc.waist", "cc.ewid", "cc.edep", "cc.dia2", "cc.ca", "cc.cb", "cc.bell", "cc.bellh",
                                         "cc.hdia", "cc.grav", "cc.post", "cc.embed", "cc.owid", "cc.ohei",
                                         "pitch.over", "pitch.ridge", "wp.hgap", "wp.vgap", "wp.edge", "wp.el", "wp.er", "wp.et", "wp.eb",
-                                        "wp.mould", "wp.trim", "wp.rail", "wp.batten", "wp.space", "wp.trail", "wp.brail", "wp.slat", "wp.sgap", "wp.kerf"]
+                                        "wp.mould", "wp.trim", "wp.rail", "wp.batten", "wp.space", "wp.trail", "wp.brail", "wp.slat", "wp.sgap", "wp.kerf",
+                                        "stairs.tt", "stairs.nosing", "stairs.board", "stairs.subfloor", "stairs.seatdrop", "stairs.seatlen",
+                                        "stairs.lf", "stairs.uf", "stairs.minthroat", "stairs.gap", "stairs.spacing", "stairs.target", "stairs.minrun",
+                                        "even.angle", "diag.tolc"]
     var toolText: [String: String] = [:]
 
     /// False for the keypad used to fill in a tool field: it doesn't save history or units.
