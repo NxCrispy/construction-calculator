@@ -346,6 +346,7 @@ struct TrimEditor: View {
                         fit()
                     }
                     Menu {
+                        Button(tx("90° clockwise")) { rotate(-90) }
                         Button(tx("90° counter-clockwise")) { rotate(90) }
                         Button(tx("180°")) { rotate(180) }
                         Button(tx("45° clockwise")) { rotate(-45) }
@@ -375,7 +376,7 @@ struct TrimEditor: View {
             .disabled(item.profile.segments.isEmpty)
             tool(tx("Fold"), "arrow.uturn.down", active: mode == .fold, enabled: item.profile.segments.count > 1) { foldTool() }
             tool(tx("Face"), "paintbrush.pointed", active: mode == .face, enabled: !item.profile.segments.isEmpty) { calc.endEdit(); mode = .face; selection = nil }
-            tool(tx("Rotate 90°"), "rotate.right", enabled: !item.profile.segments.isEmpty) { rotate(-90) }
+            tool(tx("Fit"), "arrow.up.left.and.arrow.down.right", enabled: !item.profile.segments.isEmpty) { fit() }
         }
         }
         .padding(.horizontal, 8)
