@@ -354,7 +354,7 @@ struct TrimLayout {
                     dimensions.append(mark)
                     // Fold angle between the flange and the fold.
                     let flangeBack = end == .start ? main[1] : main[main.count - 2]
-                    if !(options.levelLayout && abs(hem.included - 90) < 0.01),
+                    if !(options.clean && abs(hem.included - 90) < 0.01),
                        let a = Self.angleMark(at: e, toward: flangeBack, and: tip, degrees: hem.included, format: format,
                                               font: font, fontSize: fontSize, bend: nil) {
                         occupied.append(a.textRect)
@@ -389,7 +389,7 @@ struct TrimLayout {
             if profile.showAngles {
                 for i in profile.segments.indices.dropFirst() {
                     guard let bend = profile.segments[i].bend, bend.included < 179.5, bend.included > 0.5 else { continue }
-                    if options.levelLayout && abs(bend.included - 90) < 0.01 { continue }
+                    if options.clean && abs(bend.included - 90) < 0.01 { continue }  // paper only: "all bends 90° unless marked"
                     if profile.segments[i].hideAngle && !options.showHidden { continue }
                     if let a = Self.angleMark(at: main[i], toward: main[i - 1], and: main[i + 1], degrees: bend.included,
                                               format: format, font: font, fontSize: fontSize, bend: i) {
