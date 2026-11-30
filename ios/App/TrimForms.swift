@@ -47,6 +47,13 @@ struct TrimDetailsForm: View {
         .scrollDismissesKeyboard(.interactively)
         // Scrolling the page puts the number keypad away too.
         .simultaneousGesture(DragGesture(minimumDistance: 24).onChanged { _ in if calc.toolEdit != nil { calc.endEdit() } })
+        // A tap anywhere that isn't a number box closes the keypad.
+        .simultaneousGesture(TapGesture().onEnded {
+            guard calc.toolEdit != nil else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                if Date().timeIntervalSince(calc.lastFieldTap) > 0.3 { calc.endEdit() }
+            }
+        })
         .charcoalBackground()
     }
 }

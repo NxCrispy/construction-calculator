@@ -5,6 +5,8 @@ import UIKit
 /// Connects the calculator to the screen: settings, saving, haptics and text formatting.
 @Observable
 final class CalculatorStore {
+    /// When a number box was last tapped (so a tap elsewhere on the page can close the keypad without closing that one).
+    @ObservationIgnored var lastFieldTap = Date.distantPast
     private static let historyKey = "history.v1"
     private static let unitsKey = "displayUnits.v1"
 

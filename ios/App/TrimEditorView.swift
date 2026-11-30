@@ -210,6 +210,13 @@ struct TrimEditor: View {
                 .background(Color.charcoal)
             }
         }
+        .onAppear {
+            // Bends drawn nearly flat (5° or less) are fold backs.
+            let flat = current.profile.segments.indices.filter { i in current.profile.segments[i].bend.map { $0.included > 0.5 && $0.included <= 5 } ?? false }
+            if !flat.isEmpty {
+                trims.updateItem(orderID, itemID, undoable: false) { item in for i in flat { item.profile.segments[i].bend?.included = 0 } }
+            }
+        }
         .onChange(of: current.profile.segments.count) { old, new in
             // Sections were joined or removed: the old selection may point somewhere else now.
             if new < old { selection = nil }
@@ -1276,7 +1283,10 @@ struct TrimEditor: View {
     }
 
     static func bend(from a: Double, to b: Double) -> TrimBend {
-        let t = max(-179, min(179, turn(from: a, to: b)))
+        let raw = turn(from: a, to: b)
+        // Going back within 5° of the line before it: that's a fold back, not a 1° bend.
+        if abs(raw) >= 175 { return TrimBend(included: 0, turn: raw > 0 ? .left : .right) }
+        let t = max(-179, min(179, raw))
         return abs(t) < 0.01 ? TrimBend(included: 180, turn: .left) : TrimBend(included: 180 - abs(t), turn: t > 0 ? .left : .right)
     }
 

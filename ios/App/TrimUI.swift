@@ -78,6 +78,7 @@ struct TrimValueRow: View {
         Button {
             calc.toolValues[key] = current.map { Quantity(value: $0, dimension: kind == .length ? 1 : 0) }
             onBegin()
+            calc.lastFieldTap = Date()
             calc.beginEdit(key, title: title, kind: kind)
         } label: {
             HStack {
