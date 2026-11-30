@@ -882,10 +882,15 @@ struct TrimEditor: View {
             view = TrimViewTransform(scale: 36, offset: CGPoint(x: rect.midX - CGFloat(item.profile.start.x) * 36,
                                                                  y: rect.midY + CGFloat(item.profile.start.y) * 36))
         } else {
-            // Fit the whole drawing, dimensions and labels included.
+            // Frame it exactly as it prints in its order-sheet box: same size and position in the box, scaled up.
             _ = g
-            view = TrimLayout.fitted(item, in: rect.insetBy(dx: 10, dy: 10), format: format, language: .device, fontSize: 12,
-                                     options: options(TrimValidation.check(item))).view
+            let box = TrimOrderForm.boxDrawingSize
+            let (paper, _) = TrimOrderForm.boxLayout(item, drawing: CGRect(origin: .zero, size: box), format: format, language: .device)
+            let target = rect.insetBy(dx: 10, dy: 10)
+            let k = min(target.width / box.width, target.height / box.height)
+            view = TrimViewTransform(scale: paper.view.scale * k,
+                                     offset: CGPoint(x: target.midX + (paper.view.offset.x - box.width / 2) * k,
+                                                     y: target.midY + (paper.view.offset.y - box.height / 2) * k))
         }
         userMoved = false
     }

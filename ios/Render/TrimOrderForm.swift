@@ -274,23 +274,38 @@ enum TrimOrderForm {
                 size: 6, minSize: 5, color: TrimStyle.rgb(0.3, 0.3, 0.3), ctx: ctx, alignLeft: true)
         }
         guard !item.profile.segments.isEmpty else { return }
-        // As big as the box allows, centred, with a little room from the box lines.
-        let area = CGRect(x: drawing.minX + 6, y: drawing.minY + 12, width: drawing.width - 12, height: drawing.height - 17 - footH)
-        var opts = TrimDrawOptions()
-        opts.dimensions = true
-        opts.clean = true
-        opts.legLabels = options.formLegLabels
-        opts.centreShape = true
-        // The section lengths and angles are what gets bent: overall sizes would only crowd the small box.
-        var drawn = item
-        drawn.profile.showOverall = false
-        let layout = TrimLayout.fitted(drawn, in: area, format: f, language: l, fontSize: options.formTextSize, options: opts)
+        let (layout, opts) = boxLayout(item, drawing: drawing, format: f, language: l, textSize: options.formTextSize,
+                                       legLabels: options.formLegLabels)
         var style = TrimStyle.paper(colour: false)
         style.lineWidth = 1.2
         ctx.saveGState()
         ctx.clip(to: drawing.insetBy(dx: 1, dy: 1))
         TrimRenderer.draw(layout, style: style, options: opts, in: ctx)
         ctx.restoreGState()
+    }
+
+    /// Size of the area a trim is drawn in, in one box of a letter page (the editor's Fit frames the drawing the same way).
+    static var boxDrawingSize: CGSize {
+        let page = TrimPDFOptions.Paper.letter.size
+        let cellW = page.width * 0.92 / 3, cellH = page.height * (0.935 - 0.251) / 3
+        return CGSize(width: cellW * (1 - 0.243), height: cellH * (1 - (column[0] + column[1]) / column.reduce(0, +)))
+    }
+
+    /// How a trim is laid out in a box's drawing area: as big as fits, the metal centred, with a little room
+    /// from the box lines (the name sits along the top).
+    static func boxLayout(_ item: TrimItem, drawing: CGRect, format f: TrimFormat, language l: TrimLanguage, textSize: CGFloat = 6,
+                          legLabels: Bool = false) -> (TrimLayout, TrimDrawOptions) {
+        let footH: CGFloat = item.profile.reference != .outside ? 10 : 0
+        let area = CGRect(x: drawing.minX + 6, y: drawing.minY + 12, width: drawing.width - 12, height: drawing.height - 17 - footH)
+        var opts = TrimDrawOptions()
+        opts.dimensions = true
+        opts.clean = true
+        opts.legLabels = legLabels
+        opts.centreShape = true
+        // The section lengths and angles are what gets bent: overall sizes would only crowd the small box.
+        var drawn = item
+        drawn.profile.showOverall = false
+        return (TrimLayout.fitted(drawn, in: area, format: f, language: l, fontSize: textSize, options: opts), opts)
     }
 
     /// What goes in the QTY box: the total length to bend, e.g. 120' (waste allowance included).
