@@ -194,22 +194,35 @@ struct TrimLayout {
                 guard !d.isNull, d.width > 1, d.height > 1 else { return 0 }
                 return min(rect.width / d.width, rect.height / d.height)
             }
-            // Try sizes from small to large and keep the biggest that fits. When short sections are crowded, a
-            // smaller drawing pushes the measurements further out, so shrinking to make room can run away; this can't.
-            var fits: CGFloat?
-            var best: (scale: CGFloat, fill: CGFloat) = (start.scale, -1)
-            for k in 0..<21 {
-                let s = start.scale * 0.3 * pow(1.18, CGFloat(k))
-                let f = fill(make(s))
-                if f >= 0.98 { fits = s }
-                if f > best.fill { best = (s, f) }
+            // Quick way first: grow or shrink until it just fits (labels keep their size, so this takes a few steps).
+            var quick = start.scale
+            var quickFill = fill(make(quick))
+            for _ in 0..<12 {
+                if quickFill > 0.98 && quickFill < 1.03 { break }
+                let next = max(quick * min(max(quickFill * 0.98, 0.5), 1.6), start.scale * 0.05)
+                if abs(next - quick) < 1e-6 { break }
+                quick = next
+                quickFill = fill(make(quick))
+            }
+            // When short sections are crowded, a smaller drawing pushes the measurements further out, so shrinking
+            // can run away to a dot. Then try sizes from small to large and keep the biggest that fits.
+            let collapsed = quickFill < 0.98 || quick < start.scale * 0.5
+            var fits: CGFloat? = collapsed ? nil : quick
+            var best: (scale: CGFloat, fill: CGFloat) = (quick, quickFill)
+            if collapsed {
+                for k in 0..<12 {
+                    let s = start.scale * 0.3 * pow(1.35, CGFloat(k))
+                    let f = fill(make(s))
+                    if f >= 0.98 { fits = s }
+                    if f > best.fill { best = (s, f) }
+                }
             }
             var scale = best.scale
-            if let s = fits {
-                var lo = s, hi = s * 1.18
+            if collapsed, let s = fits {
+                var lo = s, hi = s * 1.35
                 for _ in 0..<5 { let m = (lo + hi) / 2; if fill(make(m)) >= 0.98 { lo = m } else { hi = m } }
                 scale = lo
-            }
+            } else if let s = fits { scale = s }
             var view = start.withScale(scale, in: rect, bounds: b)
             let layout = make(scale)
             let d = measure(layout)
