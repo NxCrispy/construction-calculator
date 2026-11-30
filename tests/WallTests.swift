@@ -52,7 +52,11 @@ func runWallTests() {
     check(n(d.length, 288) && d.sections.count == 3 && n(d.points[1].x, 72) && n(d.points[2].x, 168), "wall D: 288 long, transitions at 72 and 168")
     check(n(d.sections[0].pitch, 8) && n(d.sections[1].pitch, 0) && n(d.sections[2].pitch, -3.6), "wall D: 8:12, flat, 3.6:12 down")
     check(d.studs.filter { $0.section == 1 && $0.cut != .special }.allSatisfy { $0.cut == .square && $0.angleFromSquare == 0 }, "wall D: flat-section studs are square cut")
-    check(d.studs.contains { $0.cut == .special && $0.x < 168 && $0.x + 1.5 > 167 }, "wall D: the stud at the second slope change is a special cut")
+    check(d.specialStuds.isEmpty, "wall D: at 16 in OC no stud sits on a slope change")
+    var shifted = s
+    shifted.firstOffset = 8   // puts a stud centre at 168, right on the second slope change
+    let d8 = WallFraming.frame(dp, settings: shifted)
+    check(d8.studs.contains { $0.cut == .special && $0.x < 168 && $0.x + 1.5 > 167 } && d8.issues.contains(.specialCuts), "wall D: a stud on a slope change is a special cut")
     check(d.joints.count == 2 && d.joints[0] > 72 && d.joints[0] < 73.5, "wall D: plate joint sits past the profile point (offset lines meet at 72.9)")
     check(n(d.area, 72 * 120 + 96 * 144 + 120 * 126), "wall D: area by trapezoids")
 
