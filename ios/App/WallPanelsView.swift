@@ -303,7 +303,7 @@ struct WallPanelsTool: View {
         ]
         if real { labels += viewLabels(l, f) }
         let sel = selected
-        return ToolDiagram(aspect: aspect, labels: labels) { s in
+        return ToolDiagram(aspect: aspect, labels: labels, onTap: { u in select(at: u, l, f) }) { s in
             // Wall outline: neutral, so it doesn't read as trim.
             let wall: [Sketch.P] = [f.p(0, 0), f.p(l.width, 0), f.p(l.width, l.height), f.p(0, l.height)]
             s.fill(wall, color: Color.white.opacity(0.03))
@@ -339,13 +339,13 @@ struct WallPanelsTool: View {
         .background(GeometryReader { g in
             Color.clear.onAppear { drawingSize = g.size }.onChange(of: g.size) { _, n in drawingSize = n }
         })
-        .simultaneousGesture(SpatialTapGesture().onEnded { tap in select(at: tap.location, l, f) })
         .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
     }
 
-    private func select(at loc: CGPoint, _ l: PanelLayout, _ f: Frame) {
+    /// `unit`: where the drawing was tapped, as a fraction of its width and height (zoom already taken out).
+    private func select(at unit: CGPoint, _ l: PanelLayout, _ f: Frame) {
         guard drawingSize.width > 0 else { return }
-        let fx = loc.x / drawingSize.width * f.aspect, fy = loc.y / drawingSize.height
+        let fx = unit.x * f.aspect, fy = unit.y
         let x = (fx - f.ox) / f.s, y = f.h - (fy - f.oy) / f.s
         func inside(_ a: Double, _ b: Double, _ w: Double, _ h: Double, pad: Double) -> Bool {
             x >= a - pad && x <= a + w + pad && y >= b - pad && y <= b + h + pad

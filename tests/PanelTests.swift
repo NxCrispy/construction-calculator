@@ -62,6 +62,14 @@ func runPanelTests() {
     check(plan.count == 6 && plan.tooLong.isEmpty, "stock: 3 rails + 8 stiles on 12 ft boards = 6")
     let short = PanelCalc.stock(cuts: b.cuts, stockLength: 96)!
     check(short.tooLong.count == 3, "stock: rails longer than 8 ft are flagged")
+    // Longest-first packing needs 4 boards here (5+5, 4+4, 3+3+3, 3); the fewest is 3 (5+5, 4+3+3, 4+3+3).
+    let tricky = [5.0, 4, 3].map { PanelCut(letter: "A", name: "Piece", length: $0, count: $0 == 3 ? 4 : 2, joint: "") }
+    let best = PanelCalc.stock(cuts: tricky, stockLength: 10, kerf: 0)!
+    check(best.count == 3 && best.boards.allSatisfy { $0.reduce(0, +) <= 10 + 1e-9 }, "stock: fewest boards, not just longest first")
+    check(best.boards.flatMap { $0 }.count == 8, "stock: every cut placed once")
+    // With a kerf, two 48" pieces don't come out of one 96" board.
+    check(PanelCalc.stock(cuts: [PanelCut(letter: "A", name: "P", length: 48, count: 2, joint: "")], stockLength: 96)!.count == 2,
+          "stock: the saw kerf counts")
     // Positions come from exact numbers (no rounding build-up).
     let many = PanelCalc.pictureFrames(width: 145, height: 96, columns: Array(repeating: 1, count: 7), rows: [1], hGap: 3, vGap: 3, margins: .all(5))
     check(n((many.openings.last?.x ?? 0) + (many.openings.last?.w ?? 0), 140, 1e-9), "panels: seven frames close exactly at the margin")

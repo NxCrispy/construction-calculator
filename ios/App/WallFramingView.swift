@@ -301,6 +301,11 @@ struct WallFramingTool: View {
             Picker(tx("Lumber size"), selection: $lumberRaw) {
                 ForEach(LumberSize.allCases) { Text($0.title).tag($0.rawValue) }
             }
+            if lumber == .custom {
+                // Typed right here: a custom size is no use without its numbers.
+                MeasureField(title: tx("Stud thickness"), key: "wall.width", placeholder: "1 1/2 in")
+                MeasureField(title: tx("Stud depth"), key: "wall.depth", placeholder: "3 1/2 in")
+            }
             Picker(tx("Top plates"), selection: $topPlates) {
                 Text(tx("None")).tag(0)
                 Text(tx("Single")).tag(1)
@@ -431,10 +436,6 @@ struct WallFramingTool: View {
     private var advancedSection: some View {
         Section {
             DisclosureGroup(tx("Advanced settings"), isExpanded: $showAdvanced) {
-                if lumber == .custom {
-                    MeasureField(title: tx("Stud thickness"), key: "wall.width", placeholder: "1 1/2 in")
-                    MeasureField(title: tx("Stud depth"), key: "wall.depth", placeholder: "3 1/2 in")
-                }
                 MeasureField(title: tx("Top plate thickness"), key: "wall.tthick", placeholder: store.length(settings.studWidth))
                 MeasureField(title: tx("Bottom plate thickness"), key: "wall.bthick", placeholder: store.length(settings.studWidth))
                 Picker(tx("Heights are"), selection: $clearHeights) {
@@ -489,6 +490,9 @@ struct WallFramingTool: View {
             }
         }
         keys.append(("wall.spacing", tx("On centre"), .length))
+        if lumber == .custom {
+            keys += [("wall.width", tx("Stud thickness"), .length), ("wall.depth", tx("Stud depth"), .length)]
+        }
         return keys.map { ToolField(key: $0.0, title: $0.1, kind: $0.2) }
     }
 
@@ -693,7 +697,7 @@ struct WallDiagram: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
+        ZoomableDrawing { GeometryReader { geo in
             let f = frame(geo.size)
             Canvas { ctx, size in draw(ctx, size, f) }
                 .contentShape(Rectangle())
@@ -704,7 +708,7 @@ struct WallDiagram: View {
                     if let st = wall.studs.min(by: { abs($0.centre - x) < abs($1.centre - x) }),
                        abs(st.centre - x) <= w / 2 + slack { onTap(st.number) }
                 }
-        }
+        } }
         .background(Color.black.opacity(0.25))
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
@@ -909,7 +913,7 @@ struct StudCutDrawing: View {
     let store: CalculatorStore
 
     var body: some View {
-        Canvas { ctx, size in
+        ZoomableDrawing { Canvas { ctx, size in
             let amber = Color.brand
             let maxL = stud.long, minL = stud.short
             // Exaggerate only the drawing's height difference so the cut reads; the numbers stay exact.
@@ -937,7 +941,7 @@ struct StudCutDrawing: View {
             let top = stud.cut == .special ? tx("Special cut") : (stud.cut == .square ? "0°" : store.number(stud.angleFromSquare, places: 2) + "° " + tx("from square"))
             ctx.draw(Text(top).font(font).foregroundColor(amber), at: CGPoint(x: size.width / 2, y: 12))
             ctx.draw(Text(store.length(width)).font(.system(size: 10)).foregroundColor(.gray), at: CGPoint(x: size.width / 2, y: yb + 10))
-        }
+        } }
         .background(Color.black.opacity(0.25))
     }
 }

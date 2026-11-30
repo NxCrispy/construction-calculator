@@ -37,14 +37,91 @@ extension CalculatorStore {
     }
 }
 
+/// Pinch to zoom a drawing (up to 6×), drag to move around once zoomed, tap the 1× button to go back.
+/// The content is laid out bigger rather than magnified, so lines stay sharp and labels keep their size and spread
+/// apart — like the trim editor.
+struct ZoomableDrawing<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @State private var zoom: CGFloat = 1
+    @State private var pan: CGSize = .zero
+    @GestureState private var pinch: CGFloat = 1
+    @GestureState private var drag: CGSize = .zero
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let z = min(max(zoom * pinch, 1), 6)
+            // Keep the drawing covering the box: no panning past its edges.
+            let maxX = (w * z - w) / 2, maxY = (h * z - h) / 2
+            let dx = min(max(pan.width * z / zoom + drag.width, -maxX), maxX)
+            let dy = min(max(pan.height * z / zoom + drag.height, -maxY), maxY)
+            content()
+                .frame(width: w * z, height: h * z)
+                .position(x: w / 2 + dx, y: h / 2 + dy)
+                .frame(width: w, height: h)
+                .clipped()
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    MagnifyGesture()
+                        .updating($pinch) { v, state, _ in state = v.magnification }
+                        .onEnded { v in
+                            let nz = min(max(zoom * v.magnification, 1), 6)
+                            pan = CGSize(width: pan.width * nz / zoom, height: pan.height * nz / zoom)
+                            zoom = nz
+                            if nz == 1 { pan = .zero }
+                        })
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 8)
+                        .updating($drag) { v, state, _ in state = v.translation }
+                        .onEnded { v in
+                            pan = CGSize(width: min(max(pan.width + v.translation.width, -maxX), maxX),
+                                         height: min(max(pan.height + v.translation.height, -maxY), maxY))
+                        },
+                    // Not zoomed: leave drags to the page so it still scrolls.
+                    including: zoom > 1 ? .all : .subviews)
+                .overlay(alignment: .topTrailing) {
+                    if z > 1.01 {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.2)) { zoom = 1; pan = .zero }
+                        } label: {
+                            Text("1×").font(.caption.bold()).monospacedDigit()
+                                .padding(.horizontal, 9).padding(.vertical, 5)
+                                .background(.ultraThinMaterial, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(8)
+                        .accessibilityLabel(tx("Reset zoom"))
+                    }
+                }
+        }
+    }
+}
+
 /// A tool drawing with measurement tags on it. Tap an input tag to type it with the keypad below.
 struct ToolDiagram: View {
     @Environment(CalculatorStore.self) private var store
     let aspect: CGFloat
     let labels: [DiagramLabel]
     let draw: (Sketch) -> Void
+    /// A tap on the drawing (not on a tag), as a fraction of the drawing's width and height (0...1), zoom included.
+    var onTap: ((CGPoint) -> Void)?
+
+    init(aspect: CGFloat, labels: [DiagramLabel], onTap: ((CGPoint) -> Void)? = nil, draw: @escaping (Sketch) -> Void) {
+        self.aspect = aspect
+        self.labels = labels
+        self.onTap = onTap
+        self.draw = draw
+    }
 
     var body: some View {
+        ZoomableDrawing { content }
+            .aspectRatio(aspect, contentMode: .fit)
+            .background(Color.drawing, in: RoundedRectangle(cornerRadius: 14))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.08), lineWidth: 1))
+    }
+
+    private var content: some View {
         GeometryReader { geo in
             let points = Self.arrange(labels, in: geo.size, lines: lines(in: geo.size))
             ZStack(alignment: .topLeading) {
@@ -53,6 +130,9 @@ struct ToolDiagram: View {
                     sketch.grid()
                     draw(sketch)
                 }
+                .gesture(SpatialTapGesture().onEnded { tap in
+                    onTap?(CGPoint(x: tap.location.x / max(geo.size.width, 1), y: tap.location.y / max(geo.size.height, 1)))
+                }, including: onTap == nil ? .none : .all)
                 ForEach(Array(labels.enumerated()), id: \.element.id) { index, label in
                     let editing = label.editKey != nil && store.toolEdit?.key == label.editKey
                     Button {
@@ -71,9 +151,6 @@ struct ToolDiagram: View {
                 }
             }
         }
-        .aspectRatio(aspect, contentMode: .fit)
-        .background(Color.drawing, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.08), lineWidth: 1))
     }
 
     private func lines(in size: CGSize) -> [(Sketch.P, Sketch.P)] {

@@ -320,7 +320,7 @@ struct RoofDiagram: View {
 struct CutAnglesDrawing: View {
     let angle: Double
     var body: some View {
-        Canvas { c, size in
+        ZoomableDrawing { Canvas { c, size in
             let a = min(80, max(2, angle)) * .pi / 180
             let w = size.width, h = size.height
             let len = min(w * 0.8, (h * 0.8) / max(sin(a), 0.05))
@@ -345,6 +345,6 @@ struct CutAnglesDrawing: View {
             c.stroke(level, with: .color(.white), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
             c.draw(Text(tx("Plumb")).font(.caption2).foregroundStyle(.white), at: CGPoint(x: top.x + 22, y: top.y + depth / 2))
             c.draw(Text(tx("Level")).font(.caption2).foregroundStyle(.white), at: CGPoint(x: low.x - 6, y: low.y + 10))
-        }
+        } }
     }
 }

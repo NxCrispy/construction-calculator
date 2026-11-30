@@ -327,23 +327,34 @@ enum PanelCalc {
         var count: Int { boards.count }
     }
 
-    /// Packs cut lengths into stock boards (longest first, first board that fits), leaving a saw kerf between cuts.
+    /// Packs cut lengths into stock boards with the fewest boards possible, leaving a saw kerf between cuts.
+    /// Quick packing first (longest first, into the fullest board it fits); if that might not be the minimum, a search
+    /// tries for fewer boards. With the same count, the leftovers end up in as few boards as possible (bigger offcuts).
     /// Pieces longer than the stock are listed instead of being silently joined.
     static func stock(cuts: [PanelCut], stockLength L: Double, kerf: Double = 0.125, wastePercent: Double = 0) -> StockPlan? {
         guard L > 0, kerf >= 0 else { return nil }
         var pieces = cuts.flatMap { Array(repeating: $0.length, count: $0.count) }.sorted(by: >)
         let tooLong = pieces.filter { $0 > L + 1e-9 }
         pieces.removeAll { $0 > L + 1e-9 }
+        // Each cut uses its length plus a kerf; a board holds L plus one kerf (the last cut needs none past the end).
+        let cap = L + kerf
         var boards: [[Double]] = []
         var left: [Double] = []
         for p in pieces {
-            if let i = left.firstIndex(where: { $0 >= p - 1e-9 }) {
+            let need = p + kerf
+            // Best fit: the board with the least room that still takes it, so big leftovers stay usable.
+            if let i = left.indices.filter({ left[$0] >= need - 1e-9 }).min(by: { left[$0] < left[$1] }) {
                 boards[i].append(p)
-                left[i] -= p + kerf
+                left[i] -= need
             } else {
                 boards.append([p])
-                left.append(L - p - kerf)
+                left.append(cap - need)
             }
+        }
+        let total = pieces.reduce(0) { $0 + $1 + kerf }
+        let lowest = Int((total / cap - 1e-9).rounded(.up))
+        if boards.count > lowest, pieces.count <= 60, let better = fewestBoards(pieces, kerf: kerf, cap: cap, below: boards.count, atLeast: lowest) {
+            boards = better
         }
         // Waste allowance: extra boards for the extra footage, rounded up.
         if wastePercent > 0, !boards.isEmpty {
@@ -351,5 +362,46 @@ enum PanelCalc {
             boards += Array(repeating: [], count: max(0, extra))
         }
         return StockPlan(boards: boards, tooLong: tooLong)
+    }
+
+    /// Depth-first search for a packing with fewer boards than `below` (pieces sorted longest first). Gives up after a
+    /// fixed amount of work, so a big job keeps the quick answer.
+    private static func fewestBoards(_ pieces: [Double], kerf: Double, cap: Double, below: Int, atLeast: Int) -> [[Double]]? {
+        var best: [[Double]]?
+        var limit = below - 1
+        var budget = 400_000
+        while limit >= atLeast {
+            var bins: [[Double]] = []
+            var room: [Double] = []
+            var found = false
+            func place(_ k: Int) {
+                if found || budget <= 0 { return }
+                budget -= 1
+                if k == pieces.count { found = true; return }
+                let need = pieces[k] + kerf
+                var tried = Set<Int>()
+                for i in room.indices where room[i] >= need - 1e-9 {
+                    // Boards with the same room left are interchangeable: try one of them.
+                    let key = Int((room[i] * 1000).rounded())
+                    if tried.contains(key) { continue }
+                    tried.insert(key)
+                    room[i] -= need; bins[i].append(pieces[k])
+                    place(k + 1)
+                    if found { return }
+                    room[i] += need; bins[i].removeLast()
+                }
+                if bins.count < limit {
+                    bins.append([pieces[k]]); room.append(cap - need)
+                    place(k + 1)
+                    if found { return }
+                    bins.removeLast(); room.removeLast()
+                }
+            }
+            place(0)
+            guard found else { break }
+            best = bins
+            limit -= 1
+        }
+        return best
     }
 }

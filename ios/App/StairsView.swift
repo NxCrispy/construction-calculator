@@ -501,7 +501,7 @@ struct StairPlanDiagram: View {
 /// Unit run vs tread depth: the nosing sticks out past the riser.
 struct NosingDetail: View {
     var body: some View {
-        Canvas { c, size in
+        ZoomableDrawing { Canvas { c, size in
             let w = size.width, h = size.height
             let u = w * 0.32, n = w * 0.05, t: CGFloat = 6
             let x0 = w * 0.18, y0 = h * 0.62
@@ -516,6 +516,6 @@ struct NosingDetail: View {
             c.draw(Text(tx("Unit run")).font(.caption2).foregroundStyle(.white), at: CGPoint(x: x0 + u / 2, y: y0 + 10))
             c.draw(Text(tx("Nosing")).font(.caption2).foregroundStyle(Color.brand), at: CGPoint(x: x0 - n - 22, y: y0 - t / 2))
             c.draw(Text(tx("Tread depth = unit run + nosing")).font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: w * 0.75, y: h * 0.5))
-        }
+        } }
     }
 }
