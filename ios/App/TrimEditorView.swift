@@ -153,7 +153,7 @@ struct TrimItemScreen: View {
 
 // MARK: - The drawing editor
 
-enum TrimEditorMode { case draw, select, face, angle }
+enum TrimEditorMode { case draw, select, face, fold }
 
 private enum TrimDrag {
     case none, pan(CGPoint), dimension(Int), finish(Vec2), draw(fromStart: Bool), swing(Int), rotate(Int, aroundEnd: Bool)
@@ -243,7 +243,7 @@ struct TrimEditor: View {
         case .draw: return freehand ? tx("Freehand") : tx("Draw")
         case .select: return tx("Select")
         case .face: return tx("Tap the finished side")
-        case .angle: return tx("Tap a corner")
+        case .fold: return tx("Tap a corner")
         }
     }
 
@@ -373,7 +373,7 @@ struct TrimEditor: View {
             } label: { toolLabel(tx("Hem"), "arrow.uturn.left.square") }
             .accessibilityLabel(tx("Hem"))
             .disabled(item.profile.segments.isEmpty)
-            tool(tx("Angle"), "angle", active: mode == .angle, enabled: item.profile.segments.count > 1) { angleTool() }
+            tool(tx("Fold"), "arrow.uturn.down", active: mode == .fold, enabled: item.profile.segments.count > 1) { foldTool() }
             tool(tx("Face"), "paintbrush.pointed", active: mode == .face, enabled: !item.profile.segments.isEmpty) { calc.endEdit(); mode = .face; selection = nil }
             tool(tx("Rotate 90°"), "rotate.right", enabled: !item.profile.segments.isEmpty) { rotate(-90) }
         }
@@ -438,8 +438,8 @@ struct TrimEditor: View {
                      : (p.segments.isEmpty && !startPlaced ? tx("Tap where the profile starts.")
                         : tx("Tap or drag to add a section, then type its exact length. Drag from the first point to add at the start.")))
                     .font(.footnote).foregroundStyle(.secondary)
-            case .angle:
-                Text(tx("Tap a corner to type its angle.")).font(.footnote).foregroundStyle(.secondary)
+            case .fold:
+                Text(tx("Tap a corner to fold it back (tap it again to unfold).")).font(.footnote).foregroundStyle(.secondary)
             case .face:
                 Text(tx("Tap the side of the drawing that is finished (painted). Delete removes it.")).font(.footnote).foregroundStyle(.secondary)
             case .select:
@@ -795,14 +795,24 @@ struct TrimEditor: View {
         if mode == .draw && freehand == f { mode = .select } else { mode = .draw; freehand = f }
     }
 
-    /// Angle: edits the selected corner, or waits for you to tap one.
-    private func angleTool() {
+    /// Fold: folds the selected corner back (180°), or unfolds it to 90°; with nothing selected, waits for you to tap one.
+    private func foldTool() {
         switch selection {
-        case .bend?, .segment?: editAngle()
+        case .bend(let i)?: toggleFold(i)
+        case .segment(let i)? where i > 0: toggleFold(i)
+        case .segment?: toggleFold(1)
         default:
-            calc.endEdit()
-            mode = mode == .angle ? .select : .angle
+            calc.toolEdit = nil
+            mode = mode == .fold ? .select : .fold
         }
+    }
+
+    private func toggleFold(_ i: Int) {
+        guard item.profile.segments.indices.contains(i), let b = item.profile.segments[i].bend else { return }
+        // Close the keypad without applying what's typed, so it doesn't undo the fold.
+        calc.toolEdit = nil
+        selection = .bend(i)
+        setBend(i) { $0.included = b.included < 0.5 ? 90 : 0 }
     }
 
     private func editAngle() {
@@ -901,11 +911,8 @@ struct TrimEditor: View {
             }
         case .face:
             chooseFace(at: p)
-        case .angle:
-            if case .bend(let i)? = currentLayout().hitTest(p) {
-                selection = .bend(i)
-                editAngle()
-            }
+        case .fold:
+            if case .bend(let i)? = currentLayout().hitTest(p) { toggleFold(i) }
         case .select:
             select(at: p)
         }
@@ -981,7 +988,7 @@ struct TrimEditor: View {
                 default:
                     drag = .pan(view.offset)
                 }
-            case .face, .angle:
+            case .face, .fold:
                 drag = .pan(view.offset)
             }
             dragged(.changed, p, t)

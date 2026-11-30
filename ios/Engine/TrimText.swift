@@ -265,6 +265,8 @@ enum TrimL10n {
         "Drag the label to move it. The finish itself doesn't move.": "Glissez l'étiquette pour la déplacer. Le fini lui-même ne bouge pas.",
         "Draw": "Dessiner",
         "Rotate 90°": "Pivoter 90°",
+        "Fold": "Replier",
+        "Tap a corner to fold it back (tap it again to unfold).": "Touchez un coin pour le replier (touchez-le encore pour le déplier).",
         "Feet needed": "Pieds nécessaires",
         "Pieces of 10'": "Pièces de 10'",
         "Trim is made in 10' pieces: 100' is 10 pieces. Anything else rounds up to whole pieces.": "Les moulures se font en pièces de 10' : 100' donne 10 pièces. Le reste est arrondi à la pièce entière.",
