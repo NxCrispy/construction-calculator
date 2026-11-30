@@ -329,6 +329,7 @@ struct CalculatorState {
                 guard let plain = result else { break }
                 replaceResult(Quantity(value: plain.value * u.inches, dimension: 1))
                 adopt(u)
+                lengthUnit = Self.display(for: [u]) ?? lengthUnit // shown in just that unit: 10 → ft → 10 ft
             case 1?: toggleAnswerUnit(u)
             case 2?: areaUnit = DisplayUnit.area(for: u)
             case 3?: volumeUnit = DisplayUnit.volume(for: u)
