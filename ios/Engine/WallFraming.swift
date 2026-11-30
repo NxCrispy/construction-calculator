@@ -333,25 +333,36 @@ enum WallFraming {
     }
 
     /// Plain-text cut list for sharing.
-    static func cutList(_ w: FramedWall, title: String, format: (Double) -> String, angle: (Double) -> String) -> String {
-        var lines = [title]
-        lines.append(tx("Length") + ": " + format(w.length) + " · " + tx("{0} studs", "\(w.studs.count)"))
+    static func cutList(_ w: FramedWall, title: String, language l: TrimLanguage,
+                        format: (Double) -> String, angle: (Double) -> String) -> String {
+        var lines: [String] = [title]
+        let count = tr("{0} studs", l, String(w.studs.count))
+        lines.append(tr("Length", l) + ": " + format(w.length) + " · " + count)
         for sec in w.sections {
-            lines.append(tx("Section {0}", "\(sec.index + 1)") + ": " + tx("run") + " " + format(sec.run) + ", "
-                         + angle(abs(sec.angle)) + ", " + String(format: "%.3f:12", abs(sec.pitch)))
+            let name = tr("Section {0}", l, String(sec.index + 1))
+            let pitch = String(format: "%.3f:12", abs(sec.pitch))
+            lines.append(name + ": " + tr("run", l) + " " + format(sec.run) + ", " + angle(abs(sec.angle)) + ", " + pitch)
         }
         lines.append("")
-        lines.append(tx("Stud") + " | " + tx("Mark") + " | " + tx("Long point") + " | " + tx("Short point"))
+        let header: [String] = [tr("Stud", l), tr("Mark", l), tr("Long point", l), tr("Short point", l)]
+        lines.append(header.joined(separator: " | "))
         for st in w.studs {
-            var row = "#\(st.number) | \(format(st.mark)) | \(format(st.long)) | \(format(st.short))"
-            if st.cut == .special { row += " | " + tx("Special cut") } else if st.angleFromSquare > 0.01 { row += " | " + angle(st.angleFromSquare) }
-            lines.append(row)
+            var cells: [String] = ["#" + String(st.number), format(st.mark), format(st.long), format(st.short)]
+            if st.cut == .special {
+                cells.append(tr("Special cut", l))
+            } else if st.angleFromSquare > 0.01 {
+                cells.append(angle(st.angleFromSquare))
+            }
+            lines.append(cells.joined(separator: " | "))
         }
         lines.append("")
-        for p in w.bottomPlates.prefix(1) { lines.append(tx("Bottom plate") + " × \(w.bottomPlates.count): " + format(p.long)) }
+        if let p = w.bottomPlates.first {
+            lines.append(tr("Bottom plate", l) + " × " + String(w.bottomPlates.count) + ": " + format(p.long))
+        }
         for p in w.topPlates {
-            lines.append(tx("Top plate {0}, section {1}", "\(p.layer)", "\((p.section ?? 0) + 1)") + ": "
-                         + format(p.long) + " / " + format(p.short) + (p.verify ? " (" + tx("verify") + ")" : ""))
+            let name = tr("Top plate {0}, section {1}", l, String(p.layer), String((p.section ?? 0) + 1))
+            let check = p.verify ? " (" + tr("verify", l) + ")" : ""
+            lines.append(name + ": " + format(p.long) + " / " + format(p.short) + check)
         }
         return lines.joined(separator: "\n")
     }
