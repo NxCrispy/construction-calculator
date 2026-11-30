@@ -127,7 +127,7 @@ struct WallFramingTool: View {
             Section {
                 SystemPicker()
                 WallKindPicker(kind: Binding(get: { kind }, set: { store.endEdit(); kindRaw = $0.rawValue }))
-                    .listRowInsets(EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8))
+                    .listRowInsets(EdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14))
             }
             inputs
             Section {
@@ -825,7 +825,10 @@ struct WallDiagram: View {
         // slope angles
         for sec in wall.sections where abs(sec.angle) > 0.01 {
             let mid = f.p((sec.start.x + sec.end.x) / 2, (sec.start.h + sec.end.h) / 2)
-            label(store.number(abs(sec.angle), places: 2) + "°", at: mid.applying(.init(translationX: 0, y: -12)), color: amber)
+            let a = f.p(sec.start.x, sec.start.h), e = f.p(sec.end.x, sec.end.h)
+            // Lift the label clear of the plate: half the text width rides up the slope.
+            let slope = abs(e.y - a.y) / max(abs(e.x - a.x), 1)
+            label(store.number(abs(sec.angle), places: 2) + "°", at: mid.applying(.init(translationX: 0, y: -(12 + 24 * min(slope, 3)))), color: amber)
         }
     }
 }
