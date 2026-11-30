@@ -178,10 +178,23 @@ var ansCheck = CalculatorState()
 for key: Key in [.digit(1), .digit(0), .unit(.foot), .equals, .clear, .digit(5), .ans] {
     ansCheck.press(key)
 }
-check(ansCheck.showingResult && ansCheck.result == Quantity(value: 120, dimension: 1), "ans clears and brings back the last answer")
+check(!ansCheck.showingResult && ansCheck.tokens == [.answer(Quantity(value: 120, dimension: 1))], "ans clears and puts in just the last answer")
 ansCheck.press(.op(.multiply)); ansCheck.press(.digit(2)); ansCheck.press(.equals)
 check(ansCheck.result == Quantity(value: 240, dimension: 1), "keep working from it: × 2 = 20 ft")
 check(ansCheck.history[0].steps.count == 1, "the working behind the answer is kept")
+ansCheck.press(.op(.add)); ansCheck.press(.ans)
+check(ansCheck.tokens.count == 3, "ans after + adds the last answer into the calculation")
+ansCheck.press(.equals)
+check(ansCheck.result == Quantity(value: 480, dimension: 1), "20 ft + ans = 40 ft")
+
+// A plain answer takes a unit: 5 + 4 + 6 + 8 = 23, then in → 23 in
+var plain = CalculatorState()
+for key: Key in [.digit(5), .op(.add), .digit(4), .op(.add), .digit(6), .op(.add), .digit(8), .equals, .unit(.inch)] { plain.press(key) }
+check(plain.result == Quantity(value: 23, dimension: 1), "23 then in → 23 in")
+plain.press(.clear); plain.press(.ans)
+check(plain.tokens == [.answer(Quantity(value: 23, dimension: 1))], "ans brings back 23 in")
+plain.press(.op(.add)); plain.press(.digit(1)); plain.press(.unit(.foot)); plain.press(.equals)
+check(plain.result == Quantity(value: 35, dimension: 1), "23 in + 1 ft = 35 in")
 
 // ' and " option
 check(MeasureFormat.format(Quantity(value: 67.375, dimension: 1), as: .feetInches, precision: 16, marks: true).text == "5' 7 3/8\"", "marks: 5' 7 3/8\"")

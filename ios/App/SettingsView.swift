@@ -41,7 +41,7 @@ struct SettingsView: View {
                     tip("Convert", "Tap the grey line under the answer to switch between imperial and metric. After =, tap unit keys to pick how the answer shows: in, then ft → feet and inches. Tap a lit key to turn it off.")
                     tip("Area & volume", "12 ft × 10 ft gives ft². Add × 4 in for yd³ of concrete.")
                     tip("Mix units", "100 mm + 2 in works. The first unit you type sets the answer's unit.")
-                    tip("ans", "Clears the screen and brings back your last answer, so you can keep working from it.")
+                    tip("ans", "Puts in your last answer, so you can keep building on it: after + it adds it in, otherwise it starts from it.")
                     tip("2nd key", "Brackets, √, x², xⁿ, π and %. √ of an area gives a length: √(12 ft × 10 ft).")
                     tip("Percent", "100 ft + 10% = 110 ft. 200 × 15% = 30.")
                 }

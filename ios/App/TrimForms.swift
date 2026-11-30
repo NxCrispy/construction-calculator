@@ -256,7 +256,7 @@ struct TrimQuantityForm: View {
                 }
             }
             Section {
-                total(tx("Total ordered"), f.linear(s.orderedWithWaste) + (s.orderedWithWaste > 0 ? "  (\(f.long(s.orderedWithWaste)))" : ""), bold: true)
+                total(tx("Total ordered"), f.long(s.orderedWithWaste), bold: true)
                 ForEach(Array(TrimValidation.quantityIssues(q, maxPiece: item.fabrication.maxPieceLength).enumerated()), id: \.offset) { _, issue in
                     Label(issue.text(.device), systemImage: issue.severity == .error ? "xmark.octagon.fill" : "exclamationmark.circle.fill")
                         .font(.footnote)

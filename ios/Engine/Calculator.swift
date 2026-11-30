@@ -311,6 +311,17 @@ struct CalculatorState {
         if showingResult {
             // After "=", a unit key converts the answer.
             switch result?.dimension {
+            case 0?:
+                // A plain answer (5 + 4 + 6 + 8 = 23) takes the unit: 23 in.
+                guard let plain = result else { break }
+                let q = Quantity(value: plain.value * u.inches, dimension: 1)
+                result = q
+                adopt(u)
+                if var item = currentItem {
+                    item.result = q
+                    currentItem = item
+                    if let i = history.firstIndex(where: { $0.id == item.id }) { history[i].result = q }
+                }
             case 1?: toggleAnswerUnit(u)
             case 2?: areaUnit = DisplayUnit.area(for: u)
             case 3?: volumeUnit = DisplayUnit.volume(for: u)
@@ -327,7 +338,13 @@ struct CalculatorState {
             tokens[tokens.count - 1] = .unit(u)
             if tokens.filter({ if case .unit = $0 { return true }; return false }).count == 1 && !hasAnswerToken { adopt(u) }
         case .answer(let q)?:
-            if q.dimension == 1 { adopt(u) }
+            if q.dimension == 0 {
+                // A plain answer you're building on takes the unit too.
+                tokens[tokens.count - 1] = .answer(Quantity(value: q.value * u.inches, dimension: 1))
+                adopt(u)
+            } else if q.dimension == 1 {
+                adopt(u)
+            }
         default:
             break
         }
@@ -417,14 +434,11 @@ struct CalculatorState {
 
     // MARK: History
 
-    /// ans: clear the screen and bring back the last answer, ready to keep working from it.
+    /// ans: puts just the last answer in, to keep building on it. After + − × ÷ it goes into the calculation
+    /// (23 + ans → 23 + 23); otherwise it starts a new one from the answer.
     private mutating func insertLastAnswer() {
         guard let item = history.first else { return }
-        tokens = item.tokens
-        chain = item.steps
-        result = item.result
-        currentItem = item
-        showingResult = true
+        useAnswer(from: item)
     }
 
     /// True when the next thing has to be a value (after + − × ÷, "(", √ or ^).
