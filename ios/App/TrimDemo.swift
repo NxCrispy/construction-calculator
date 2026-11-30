@@ -73,3 +73,44 @@ struct TrimDemoRoot: View {
         return url
     }
 }
+
+/// Wall Framing screenshots: the spec's example walls.
+struct WallDemoRoot: View {
+    @Environment(CalculatorStore.self) private var store
+    let screen: String
+    @State private var ready = false
+
+    var body: some View {
+        NavigationStack {
+            if ready { WallFramingTool() } else { ProgressView() }
+        }
+        .onAppear {
+            guard !ready else { return }
+            let d = UserDefaults.standard
+            func set(_ k: String, _ v: Double) { store.toolValues[k] = Quantity(value: v, dimension: 1) }
+            store.isMetric = false
+            d.set(0, forKey: "wall.rakeMode")
+            d.set(0, forKey: "wall.gableMode")
+            d.set(false, forKey: "wall.highLeft")
+            switch screen {
+            case "wall-gable":
+                d.set(WallKind.gable.rawValue, forKey: "wall.kind")
+                set("wall.length", 288); set("wall.end", 96); set("wall.peak", 168)
+            case "wall-asym":
+                d.set(WallKind.asymmetric.rawValue, forKey: "wall.kind")
+                set("wall.length", 288); set("wall.left", 96); set("wall.right", 120); set("wall.peak", 192); set("wall.peakAt", 192)
+            case "wall-custom":
+                d.set(WallKind.custom.rawValue, forKey: "wall.kind")
+                d.set(3, forKey: "wall.sections")
+                set("wall.start", 96)
+                set("wall.s.0.run", 72); set("wall.s.0.end", 144)
+                set("wall.s.1.run", 96); set("wall.s.1.end", 144)
+                set("wall.s.2.run", 120); set("wall.s.2.end", 108)
+            default:
+                d.set(WallKind.rake.rawValue, forKey: "wall.kind")
+                set("wall.length", 168); set("wall.low", 120); set("wall.high", 144)
+            }
+            ready = true
+        }
+    }
+}

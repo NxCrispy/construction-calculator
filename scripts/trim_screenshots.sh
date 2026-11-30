@@ -52,5 +52,9 @@ shot export -trimDemo export
 shot details -trimDemo material
 shot editor-fr -trimDemo cap -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot export-fr -trimDemo export -AppleLanguages "(fr)" -AppleLocale fr_CA
+shot wall-rake -trimDemo wall-rake
+shot wall-gable -trimDemo wall-gable
+shot wall-asym -trimDemo wall-asym
+shot wall-custom -trimDemo wall-custom
 shot home-again -trimDemo home
 xcrun simctl shutdown "$DEV" || true
