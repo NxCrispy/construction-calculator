@@ -132,7 +132,7 @@ for needle in ["TRIM", "Steel - Aluminum - Vinyl", "CONTACT :", "PHONE No. :", "
                "SUBMISSION DATE :", "CONTRACT No. :", "PROJECT MANAGER :", "QTY", "COLOR", "MATERIAL", "GAUGE", "FLAT", "OPERATOR",
                "418-555-0199", "Marc Tremblay", "Julie Roy", "Siding project", "A-1024", "Example Construction",
                "120'", "Black", "Aluminum", "0.032\"", "#1 Base flashing", "BLACK", "Charcoal · QC-8832", "40'", "66'",
-               "123 Main St", "Deliver Monday.", "26 ga", "1/2\"", "3/8\"", "All bends are 90° unless marked."] {
+               "123 Main St", "Deliver Monday.", "26 ga", "1/2\"", "3/8\""] {
     check(formEN.contains(needle), "form en: contains \(needle)")
 }
 for needle in ["PLIAGE", "Acier - Aluminium - Vinyle", "N° DE TÉL. :", "PRÉPARÉ PAR :", "NOM DU CONTRAT :", "DATE DE LIVRAISON :",
@@ -214,9 +214,9 @@ for entry in trimCatalog {
     if entry.name.hasPrefix("Phone sample") || entry.name.contains("fins") {
         check(piled == 0, "catalog: \(entry.name) labels don't overlap")
     }
-    let folds = entry.profile.segments.filter { ($0.bend?.included ?? 90) < 0.5 }.count
-    if folds > 0 {
-        check(layout.angles.filter { $0.text.hasPrefix("180") }.count == folds, "catalog: \(entry.name) marks its \(folds) fold(s) 180°")
+    let bends = entry.profile.segments.filter { b in b.bend.map { $0.included > 0.5 && $0.included < 179.5 } ?? false }.count
+    if entry.profile.showAngles {
+        check(layout.angles.count == bends, "catalog: \(entry.name) shows its \(bends) bend angle(s), not the folds")
     }
     catalogLayouts.append((entry.name, layout, clean))
 }

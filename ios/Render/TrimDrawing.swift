@@ -63,7 +63,7 @@ struct TrimDrawOptions {
     var finish = true
     /// Thumbnails: just the shape.
     var thumbnail = false
-    /// Paper: level text, short hem callouts, no 90° marks or corner dots (bends are 90° unless marked).
+    /// Paper: level text, short hem callouts, no corner dots. Every bend shows its angle; fold backs speak for themselves.
     var clean = false
 }
 
@@ -314,7 +314,6 @@ struct TrimLayout {
             if profile.showAngles {
                 for i in profile.segments.indices.dropFirst() {
                     guard let bend = profile.segments[i].bend, bend.included < 179.5, bend.included > 0.5 else { continue }
-                    if options.clean && abs(bend.included - 90) < 0.01 { continue }
                     if let a = Self.angleMark(at: main[i], toward: main[i - 1], and: main[i + 1], degrees: bend.included,
                                               format: format, font: font, fontSize: fontSize, bend: i) {
                         var mark = a
@@ -325,24 +324,6 @@ struct TrimLayout {
                         occupied.append(mark.textRect)
                         angles.append(mark)
                     }
-                }
-                // Fold backs: marked 180° just past the round end, so the shop sees the fold.
-                for i in profile.segments.indices.dropFirst() {
-                    guard let bend = profile.segments[i].bend, bend.included < 0.5, i < sections.count else { continue }
-                    let (a, b) = sections[i - 1]
-                    let l = max(hypot(b.x - a.x, b.y - a.y), 0.001)
-                    let u = CGPoint(x: (b.x - a.x) / l, y: (b.y - a.y) / l)
-                    let text = format.angle(180)
-                    let size = TrimText.size(text, font)
-                    let tip = main[i]
-                    var mark = TrimAngleMark(bend: i, center: tip, arc: [], text: text, textCenter: .zero, textSize: size)
-                    for k in [0.0, 0.8, 1.6] as [CGFloat] {
-                        let d = fontSize * (0.7 + k) + max(size.width * abs(u.x), size.height * abs(u.y)) / 2
-                        mark.textCenter = CGPoint(x: tip.x + u.x * d, y: tip.y + u.y * d)
-                        if !blocked(mark.textRect) { break }
-                    }
-                    occupied.append(mark.textRect)
-                    angles.append(mark)
                 }
             }
 
