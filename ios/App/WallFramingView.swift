@@ -651,7 +651,9 @@ struct WallKindIcon: View {
                 var s = Path()
                 s.move(to: CGPoint(x: x * w, y: 0.95 * h))
                 s.addLine(to: CGPoint(x: x * w, y: Self.top(profile, x) * h))
-                ctx.stroke(s, with: .foreground.opacity(0.6), lineWidth: 0.7)
+                var faint = ctx
+                faint.opacity = 0.6
+                faint.stroke(s, with: .foreground, lineWidth: 0.7)
             }
         }
     }
