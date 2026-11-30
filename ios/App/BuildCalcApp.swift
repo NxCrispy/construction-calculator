@@ -9,7 +9,9 @@ struct BuildCalcApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let demo = TrimDemo.screen, demo.hasPrefix("wall-") {
+                if let demo = TrimDemo.screen, demo.hasPrefix("concrete-") {
+                    ConcreteDemoRoot(screen: demo)
+                } else if let demo = TrimDemo.screen, demo.hasPrefix("wall-") {
                     WallDemoRoot(screen: demo)
                 } else if let demo = TrimDemo.screen {
                     TrimDemoRoot(screen: demo)

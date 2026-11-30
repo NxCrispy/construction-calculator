@@ -114,3 +114,51 @@ struct WallDemoRoot: View {
         }
     }
 }
+
+/// Concrete screenshots: the spec's test pours.
+struct ConcreteDemoRoot: View {
+    @Environment(CalculatorStore.self) private var store
+    let screen: String
+    @State private var ready = false
+
+    var body: some View {
+        NavigationStack {
+            if ready { ConcreteTool() } else { ProgressView() }
+        }
+        .onAppear {
+            guard !ready else { return }
+            let d = UserDefaults.standard
+            func set(_ k: String, _ v: Double) { store.toolValues[k] = Quantity(value: v, dimension: 1) }
+            d.set(true, forKey: "cc.migrated")
+            d.set(1, forKey: "cc.qty")
+            store.isMetric = false
+            set("cc.waste", 10)
+            switch screen {
+            case "concrete-stairs":
+                d.set(ConcreteKind.stairSolid.rawValue, forKey: "cc.kind")
+                d.set(4, forKey: "cc.risers"); d.set("tread", forKey: "cc.stairTop")
+                set("cc.tread", 10); set("cc.riser", 7.5); set("cc.swid", 48)
+            case "concrete-fill":
+                d.set(ConcreteKind.stairFill.rawValue, forKey: "cc.kind")
+                d.set(4, forKey: "cc.risers")
+                set("cc.tread", 10); set("cc.riser", 7.5); set("cc.swid", 48); set("cc.sthk", 4)
+            case "concrete-mono":
+                d.set(ConcreteKind.mono.rawValue, forKey: "cc.kind")
+                d.set("NESW", forKey: "cc.edges")
+                set("cc.len", 360); set("cc.wid", 240); set("cc.thick", 4); set("cc.ewid", 16); set("cc.edep", 20)
+            case "concrete-wall":
+                d.set(ConcreteKind.wallStraight.rawValue, forKey: "cc.kind")
+                d.set(2, forKey: "cc.openings")
+                set("cc.wlen", 393.7); set("cc.whei", 98.43); set("cc.wthk", 7.874); set("cc.owid", 39.37); set("cc.ohei", 39.37)
+            case "concrete-post":
+                d.set(ConcreteKind.postHole.rawValue, forKey: "cc.kind")
+                d.set(2, forKey: "cc.post")
+                set("cc.hdia", 12); set("cc.hdep", 48); set("cc.grav", 6); set("cc.post", 3.5); set("cc.embed", 36)
+            default:
+                d.set(ConcreteKind.slabRect.rawValue, forKey: "cc.kind")
+                set("cc.len", 90); set("cc.wid", 80); set("cc.thick", 10)
+            }
+            ready = true
+        }
+    }
+}

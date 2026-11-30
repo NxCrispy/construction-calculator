@@ -41,7 +41,11 @@ final class CalculatorStore {
     static let inchKeys: Set<String> = ["layout.spacing", "rake.spacing", "layout.width", "even.width", "even.gap",
                                         "stairs.tread", "stairs.max", "panels.gap", "panels.edge", "panels.moulding",
                                         "panels.trim", "rake.plates", "rake.width",
-                                        "wall.spacing", "wall.width", "wall.depth", "wall.tthick", "wall.bthick", "wall.offset"]
+                                        "wall.spacing", "wall.width", "wall.depth", "wall.tthick", "wall.bthick", "wall.offset",
+                                        "cc.thick", "cc.thick1", "cc.thick2", "cc.fwid", "cc.fdep", "cc.padA", "cc.padB", "cc.padD",
+                                        "cc.topA", "cc.topB", "cc.wthk", "cc.wtop", "cc.wbot", "cc.tread", "cc.riser", "cc.base",
+                                        "cc.sthk", "cc.waist", "cc.ewid", "cc.edep", "cc.dia2", "cc.ca", "cc.cb", "cc.bell", "cc.bellh",
+                                        "cc.hdia", "cc.grav", "cc.post", "cc.embed", "cc.owid", "cc.ohei"]
     var toolText: [String: String] = [:]
 
     /// False for the keypad used to fill in a tool field: it doesn't save history or units.
