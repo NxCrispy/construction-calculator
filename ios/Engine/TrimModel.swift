@@ -213,6 +213,22 @@ struct TrimQuantity: Codable, Equatable {
     var wastePercent: Double = 0
     /// Coverage method: stock piece length, in inches (10' sheets by default).
     var stockLength: Double? = 120
+
+    /// Trim is bent in 10' pieces from 10' sheets: the order is a number of 10' pieces.
+    static let pieceLength = 120.0
+
+    /// How many 10' pieces this order comes to (other ways of ordering are rounded up to whole pieces).
+    var tenFootPieces: Int {
+        let total = TrimOrderMath.summarize(self).orderedWithWaste
+        return Int((total / Self.pieceLength - 1e-9).rounded(.up))
+    }
+
+    mutating func setTenFootPieces(_ count: Int) {
+        method = .pieces
+        runs = [TrimRun(groups: [PieceGroup(count: max(0, count), length: Self.pieceLength)])]
+        wastePercent = 0
+        overlap = 0
+    }
 }
 
 // MARK: - Orders

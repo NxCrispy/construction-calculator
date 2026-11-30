@@ -38,10 +38,9 @@ struct TrimDetailsForm: View {
             Section {
                 Toggle(tx("More"), isOn: $more)
             } footer: {
-                if !more { Text(tx("Thickness, colour code, finish, shop data, several lengths, overlaps and waste.")) }
+                if !more { Text(tx("Thickness, colour code, finish, coating, shop data.")) }
             }
             if more {
-                TrimQuantityForm(orderID: orderID, itemID: itemID, part: .extra)
                 TrimMaterialForm(orderID: orderID, itemID: itemID, part: .extra)
             }
         }
@@ -214,97 +213,32 @@ struct TrimQuantityForm: View {
         let q = item.quantity
         let s = TrimOrderMath.summarize(q)
         let f = calc.trimFormat(trims.library.settings)
-        Group {
-          if part == .basic {
-            Section {
-                Picker(tx("Order by"), selection: Binding(get: { q.method }, set: { m in
-                    calc.endEdit()
-                    b.change { $0.quantity.method = m; Self.ensurePieces(&$0.quantity) }
-                })) {
-                    ForEach(OrderMethod.allCases.filter { more || q.method == .coverage || $0 != .coverage }) {
-                        Text(TrimNames.method($0, .device)).tag($0)
-                    }
-                }
-                .pickerStyle(.segmented)
-            } footer: {
-                if more { Text(methodHelp(q.method)) }
-            }
-            switch q.method {
-            case .linear:
-                Section {
-                    TrimValueRow(title: tx("Total length"), key: "trim.qty.linear", text: q.linearTotal.map { f.long($0) },
-                                 current: q.linearTotal, onBegin: b.checkpoint)
-                }
-            case .pieces:
-                ForEach(q.runs.indices, id: \.self) { r in
-                    runSection(b, q, r, f)
-                }
-                if more {
-                    Section {
-                        Button(tx("Add a separate run"), systemImage: "plus") { b.change { $0.quantity.runs.append(TrimRun()) } }
-                    } footer: {
-                        Text(tx("Overlaps are only taken off between pieces of the same run."))
-                    }
-                }
-            case .coverage:
-                Section {
-                    TrimValueRow(title: tx("Stock piece length"), key: "trim.qty.stock", text: q.stockLength.map { f.long($0) },
-                                 current: q.stockLength, onBegin: b.checkpoint)
-                    stockChips(f) { len in b.change { $0.quantity.stockLength = len } }
-                }
-                ForEach(q.runs.indices, id: \.self) { r in
-                    Section {
-                        TextField(tx("Run name (optional)"), text: b.bind(\.quantity.runs[r].name, undoable: false))
-                        TrimValueRow(title: tx("Installed length needed"), key: "trim.qty.r.\(r).req",
-                                     text: q.runs[r].required.map { f.long($0) }, current: q.runs[r].required, onBegin: b.checkpoint)
-                        if r < s.stockPieces.count, s.stockPieces[r] > 0 {
-                            Text(tx("{0} pcs × {1}", "\(s.stockPieces[r])", f.long(q.stockLength ?? 0))).foregroundStyle(.brand)
-                        }
-                        if q.runs.count > 1 {
-                            Button(tx("Remove run"), role: .destructive) { b.change { $0.quantity.runs.remove(at: r) } }
-                        }
-                    } header: {
-                        Text(q.runs[r].name.isEmpty ? tx("Run {0}", "\(r + 1)") : q.runs[r].name)
-                    }
-                }
-                Section {
-                    Button(tx("Add a separate run"), systemImage: "plus") { b.change { $0.quantity.runs.append(TrimRun()) } }
+        let pieces = q.tenFootPieces
+        Section {
+            TrimValueRow(title: tx("Feet needed"), key: "trim.qty.feet", text: pieces > 0 ? f.long(Double(pieces) * TrimQuantity.pieceLength) : nil,
+                         placeholder: tx("Enter"), kind: .number, current: pieces > 0 ? Double(pieces * 10) : nil, onBegin: b.checkpoint)
+            Stepper(value: Binding(get: { pieces }, set: { n in b.change { $0.quantity.setTenFootPieces(n) } }), in: 0...9999) {
+                HStack {
+                    Text(tx("Pieces of 10'"))
+                    Spacer()
+                    Text("\(pieces)").foregroundStyle(.brand).monospacedDigit()
                 }
             }
-            Section {
-                total(tx("Total ordered"), f.long(s.orderedWithWaste), bold: true)
-                ForEach(Array(TrimValidation.quantityIssues(q, maxPiece: item.fabrication.maxPieceLength).enumerated()), id: \.offset) { _, issue in
-                    Label(issue.text(.device), systemImage: issue.severity == .error ? "xmark.octagon.fill" : "exclamationmark.circle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(issue.severity == .error ? Color.red : Color.brand)
-                }
+            ForEach(Array(TrimValidation.quantityIssues(q, maxPiece: item.fabrication.maxPieceLength).enumerated()), id: \.offset) { _, issue in
+                Label(issue.text(.device), systemImage: issue.severity == .error ? "xmark.octagon.fill" : "exclamationmark.circle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(issue.severity == .error ? Color.red : Color.brand)
             }
-          }
-            if part == .extra {
-                Section(tx("Joints and waste")) {
-                    if q.method != .linear {
-                        TrimValueRow(title: tx("Overlap per joint"), key: "trim.qty.overlap", text: f.short(q.overlap),
-                                     current: q.overlap, onBegin: b.checkpoint)
-                    }
-                    TrimValueRow(title: tx("Waste allowance"), key: "trim.qty.waste", text: f.percent(q.wastePercent),
-                                 kind: .number, current: q.wastePercent, onBegin: b.checkpoint)
-                }
-                Section(tx("Totals")) {
-                    if q.method != .linear { total(tx("Total pieces"), "\(s.pieces)") }
-                    total(tx("Before waste"), f.linear(s.ordered))
-                    if q.method != .linear && s.joints > 0 {
-                        total(tx("Joints"), "\(s.joints) × \(f.short(q.overlap)) = \(f.short(s.overlapTotal))")
-                        total(tx("Installed coverage"), f.long(s.coverage))
-                    }
-                    if let excess = s.excess { total(tx("Extra over what's needed"), f.long(excess)) }
-                }
-            }
+        } header: {
+            Text(tx("Quantity"))
+        } footer: {
+            Text(tx("Trim is made in 10' pieces: 100' is 10 pieces. Anything else rounds up to whole pieces."))
         }
         .onAppear {
-            // Pieces always has a row to fill in (a trim could have been saved with none).
-            if q.method == .pieces, q.runs.first?.groups.isEmpty ?? true {
-                trims.updateItem(orderID, itemID, undoable: false) { Self.ensurePieces(&$0.quantity) }
-            }
+            // Older trims ordered another way become whole 10' pieces.
+            let simple = q.method == .pieces && q.runs.count == 1 && q.runs[0].groups.count == 1
+                && q.runs[0].groups[0].length == TrimQuantity.pieceLength && q.wastePercent == 0
+            if !simple { trims.updateItem(orderID, itemID, undoable: false) { $0.quantity.setTenFootPieces(pieces) } }
         }
     }
 
