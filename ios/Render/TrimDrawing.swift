@@ -67,6 +67,8 @@ struct TrimDrawOptions {
     var clean = false
     /// Editor: measurements hidden with the eraser show faded (so they can be brought back). Paper leaves them out.
     var showHidden = false
+    /// Order sheet: each length written right beside its section (no dimension lines), so the trim can be drawn big.
+    var legLabels = false
 }
 
 struct TrimDimensionMark {
@@ -151,7 +153,7 @@ struct TrimLayout {
                                    options: TrimDrawOptions) -> TrimLayout {
         let base = TrimGeometry(item.profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius)
         let b = base.bounds
-        let pad: CGFloat = options.dimensions ? fontSize * 4.5 : 6
+        let pad: CGFloat = options.legLabels ? fontSize * 2.2 : (options.dimensions ? fontSize * 4.5 : 6)
         var view = TrimViewTransform.fit(b, in: rect, padding: pad)
         var layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
         // Labels keep their size; only the drawing grows or shrinks until everything fits. In a small box the
@@ -241,7 +243,22 @@ struct TrimLayout {
                 let size = TrimText.size(text, font)
                 let worldLeft = Self.worldLeft(p0, p1)
                 var mark: TrimDimensionMark
-                if let manual = seg.dimensionOffset {
+                if options.legLabels {
+                    // Beside the section, outside first, as close as it fits.
+                    let mid = CGPoint(x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2)
+                    let outside: CGFloat = (mid.x - centroid.x) * worldLeft.x + (mid.y - centroid.y) * worldLeft.y >= 0 ? 1 : -1
+                    var best: (TrimDimensionMark, CGFloat)?
+                    for side in [outside, -outside] {
+                        for (step, distance) in [fontSize * 0.2, fontSize * 0.9, fontSize * 1.8, fontSize * 3].enumerated() {
+                            var m = Self.aligned(p0, p1, normal: worldLeft * side, distance: distance, text: text, size: size,
+                                                 target: .dimension(i), fontSize: fontSize, level: true)
+                            m.a = m.textCenter; m.b = m.textCenter; m.extensions = []
+                            let score = CGFloat(conflicts(m)) * 100 + CGFloat(step) + (side == outside ? 0 : 0.5)
+                            if score < (best?.1 ?? .infinity) { best = (m, score) }
+                        }
+                    }
+                    mark = best!.0
+                } else if let manual = seg.dimensionOffset {
                     mark = Self.aligned(p0, p1, normal: worldLeft * (manual >= 0 ? 1 : -1), distance: max(8, CGFloat(abs(manual))),
                                         text: text, size: size, target: .dimension(i), fontSize: fontSize, level: options.clean)
                 } else {

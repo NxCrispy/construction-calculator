@@ -53,5 +53,7 @@ shot details -trimDemo material
 shot editor-fr -trimDemo cap -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot export-fr -trimDemo export -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot concrete-pad -trimDemo concrete-pad
+shot concrete-run -trimDemo concrete-run
+shot concrete-strips -trimDemo concrete-strips
 shot home-again -trimDemo home
 xcrun simctl shutdown "$DEV" || true

@@ -45,15 +45,9 @@ struct TrimDetailsForm: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        // Scrolling the page puts the number keypad away too.
-        .simultaneousGesture(DragGesture(minimumDistance: 24).onChanged { _ in if calc.toolEdit != nil { calc.endEdit() } })
-        // A tap anywhere that isn't a number box closes the keypad.
-        .simultaneousGesture(TapGesture().onEnded {
-            guard calc.toolEdit != nil else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                if Date().timeIntervalSince(calc.lastFieldTap) > 0.3 { calc.endEdit() }
-            }
-        })
+        // Tapping the empty space between rows puts the number keypad away. (Rows keep their own taps: pickers,
+        // text boxes and number boxes all work normally.)
+        .background(Color.clear.contentShape(Rectangle()).onTapGesture { if calc.toolEdit != nil { calc.endEdit() } })
         .charcoalBackground()
     }
 }
@@ -224,12 +218,13 @@ struct TrimQuantityForm: View {
         Section {
             TrimValueRow(title: tx("Feet needed"), key: "trim.qty.feet", text: pieces > 0 ? f.long(Double(pieces) * TrimQuantity.pieceLength) : nil,
                          placeholder: tx("Enter"), kind: .number, current: pieces > 0 ? Double(pieces * 10) : nil, onBegin: b.checkpoint)
-            Stepper(value: Binding(get: { pieces }, set: { n in b.change { $0.quantity.setTenFootPieces(n) } }), in: 0...9999) {
-                HStack {
-                    Text(tx("Pieces of 10'"))
-                    Spacer()
-                    Text("\(pieces)").foregroundStyle(.brand).monospacedDigit()
-                }
+            HStack {
+                TrimValueRow(title: tx("Pieces of 10'"), key: "trim.qty.pieces", text: "\(pieces)", kind: .number,
+                             current: Double(pieces), onBegin: b.checkpoint)
+                    .buttonStyle(.borderless)      // two controls in one row: each keeps its own taps
+                Stepper("", value: Binding(get: { pieces }, set: { n in calc.endEdit(); b.change { $0.quantity.setTenFootPieces(n) } }), in: 0...9999)
+                    .labelsHidden()
+                    .fixedSize()
             }
             ForEach(Array(TrimValidation.quantityIssues(q, maxPiece: item.fabrication.maxPieceLength).enumerated()), id: \.offset) { _, issue in
                 Label(issue.text(.device), systemImage: issue.severity == .error ? "xmark.octagon.fill" : "exclamationmark.circle.fill")

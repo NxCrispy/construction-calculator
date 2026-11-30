@@ -279,10 +279,11 @@ enum TrimOrderForm {
         var opts = TrimDrawOptions()
         opts.dimensions = true
         opts.clean = true
+        opts.legLabels = true
         // The section lengths and angles are what gets bent: overall sizes would only crowd the small box.
         var drawn = item
         drawn.profile.showOverall = false
-        let layout = TrimLayout.fitted(drawn, in: area, format: f, language: l, fontSize: 5.4, options: opts)
+        let layout = TrimLayout.fitted(drawn, in: area, format: f, language: l, fontSize: 6, options: opts)
         var style = TrimStyle.paper(colour: false)
         style.lineWidth = 1.2
         ctx.saveGState()

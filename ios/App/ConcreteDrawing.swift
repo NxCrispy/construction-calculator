@@ -22,6 +22,8 @@ struct Solid {
     var hideTop = false
     /// Draw the edges you can't see as dashed lines.
     var showHidden = false
+    /// Drawn after lower layers whatever their depth (a slab over its footings).
+    var layer = 0
 
     static func prism(_ base: [V3], _ up: V3, _ style: Style = .concrete, smooth: Bool = false) -> Solid {
         Solid(bottom: base, top: base.map { $0 + up }, style: style, smooth: smooth)
@@ -192,7 +194,8 @@ struct ConcreteScene {
         // Ground and fill first, then concrete from back to front, then holes and posts on top.
         let order: [Solid.Style] = [.fill, .concrete, .opening, .post]
         for style in order {
-            for f in faces.filter({ solids[$0.solid].style == style }).sorted(by: { $0.depth < $1.depth }) {
+            for f in faces.filter({ solids[$0.solid].style == style })
+                .sorted(by: { (solids[$0.solid].layer, $0.depth) < (solids[$1.solid].layer, $1.depth) }) {
                 let pts = f.points.map(pr.p)
                 switch style {
                 case .concrete:

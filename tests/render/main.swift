@@ -156,8 +156,9 @@ for t in TrimTemplate.allCases where t != .custom {
     let box = CGRect(x: 0, y: 0, width: 131, height: 118)
     var clean = TrimDrawOptions()
     clean.clean = true
+    clean.legLabels = true
     let layout = TrimLayout.fitted(it, in: box, format: TrimFormat(precision: 16, marks: true, language: .en), language: .en,
-                                   fontSize: 5.4, options: clean)
+                                   fontSize: 6, options: clean)
     check(box.insetBy(dx: -1.5, dy: -1.5).contains(layout.drawnBounds), "form box: \(t.rawValue) fits")
     if layout.finishText != nil {
         let r = layout.finishLabelRect, end = layout.finishLeaderEnd
@@ -202,9 +203,10 @@ for entry in trimCatalog {
     check(!TrimValidation.crossings(g), "catalog: \(entry.name) doesn't cross itself")
     var clean = TrimDrawOptions()
     clean.clean = true
+    clean.legLabels = true
     let box = CGRect(x: 0, y: 0, width: 131, height: 118)
     let layout = TrimLayout.fitted(it, in: box, format: TrimFormat(precision: 16, marks: true, language: .en), language: .en,
-                                   fontSize: 5.4, options: clean)
+                                   fontSize: 6, options: clean)
     check(box.insetBy(dx: -1.5, dy: -1.5).contains(layout.drawnBounds), "catalog: \(entry.name) fits a form box")
     // Measurements and angles don't sit on top of each other.
     let labels = layout.dimensions.map { ($0.text, $0.textRect.insetBy(dx: 0.5, dy: 0.5)) } + layout.angles.map { ($0.text, $0.textRect.insetBy(dx: 0.5, dy: 0.5)) }

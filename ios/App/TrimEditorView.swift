@@ -56,7 +56,10 @@ enum TrimKeys {
             switch p[2] {
             case "feet":
                 // Trim comes in 10' pieces: the feet you need, rounded up to whole pieces (100' → 10, 95' → 10).
-                item.quantity.setTenFootPieces(Int(((v ?? 0) / 10).rounded(.up)))
+                item.quantity.setTenFootPieces(max(0, Int((((v ?? 0) - 1e-9) / 10).rounded(.up))))
+            case "pieces":
+                // Typed straight in: whole 10' pieces (the feet follow: 15 pieces → 150').
+                item.quantity.setTenFootPieces(max(0, Int(((v ?? 0) - 1e-9).rounded(.up))))
             case "linear": item.quantity.linearTotal = v
             case "overlap": item.quantity.overlap = max(0, v ?? 0)
             case "waste": item.quantity.wastePercent = max(0, v ?? 0)

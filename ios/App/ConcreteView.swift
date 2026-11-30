@@ -446,8 +446,8 @@ struct ConcreteSetup {
                 p = q
                 dir = (-dir.1, dir.0)
             }
-            dim(V3(0, -t / 2, 0), V3(0, -t / 2, h), V3(-g, 0, 0), "cc.whei")
-            dim(V3(0, -t / 2, h), V3(0, t / 2, h), V3(-g * 0.6, 0, 0), "cc.wthk")
+            dim(V3(0, -t / 2, 0), V3(0, -t / 2, h), V3(0, -g * 1.4, 0), "cc.whei")
+            dim(V3(0, -t / 2, h), V3(0, t / 2, h), V3(-g * 0.4, 0, g * 0.8), "cc.wthk")
             sc.resultAt = V3(d("cc.wl0") / 2, 0, h)
         case .footPad, .pierSquare:
             let pad = kind == .footPad
@@ -510,7 +510,9 @@ struct ConcreteSetup {
         case .mono:
             let l = d("cc.len"), w = d("cc.wid"), t = d("cc.thick")
             let b = min(d("cc.ewid"), min(l, w) * 0.4), de = max(d("cc.edep"), t * 1.2)
-            sc.solids = [.box(0, 0, 0, l, w, t)]
+            var slab = Solid.box(0, 0, 0, l, w, t)
+            slab.layer = 1
+            sc.solids = [slab]
             let below = t - de
             // Strips under the slab, split so the corners are drawn once (same rule as the volume).
             let e = edges
