@@ -36,6 +36,14 @@ enum TrimKeys {
             }
             item.profile.setHem(end, hem)
         case "thick": item.material.thickness = v.flatMap { $0 > 0 ? $0 : nil }
+        case "gauge":
+            if let v, v > 0 {
+                let g = Int(v.rounded())
+                item.material.gauge = TrimGauge.text(g)
+                if let t = TrimGauge.thickness(g, for: item.material.material) { item.material.thickness = t }
+            } else {
+                item.material.gauge = ""
+            }
         case "radius": item.fabrication.insideRadius = v.map { max(0, $0) }
         case "k": item.fabrication.kFactor = v
         case "hemallow": item.fabrication.hemAllowance = v
@@ -81,10 +89,9 @@ struct TrimItemScreen: View {
         Group {
             if let item = trims.item(orderID, itemID), let index = trims.order(orderID)?.items.firstIndex(where: { $0.id == itemID }) {
                 VStack(spacing: 0) {
-                    Picker("", selection: $tab) {
+                    Picker("", selection: Binding(get: { tab }, set: { calc.endEdit(); tab = $0 })) {
                         Text(tx("Drawing")).tag(0)
-                        Text(tx("Material")).tag(1)
-                        Text(tx("Quantity")).tag(2)
+                        Text(tx("Details")).tag(1)
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 12)
@@ -92,8 +99,7 @@ struct TrimItemScreen: View {
                     .onAppear { if startTab != 0 && tab == 0 { tab = startTab } }
                     switch tab {
                     case 0: TrimEditor(orderID: orderID, itemID: itemID, anchor: $anchor)
-                    case 1: TrimMaterialForm(orderID: orderID, itemID: itemID)
-                    default: TrimQuantityForm(orderID: orderID, itemID: itemID)
+                    default: TrimDetailsForm(orderID: orderID, itemID: itemID)
                     }
                 }
                 .navigationTitle(tx("Trim #{0}", "\(index + 1)") + (item.description.isEmpty ? "" : " — " + item.description))

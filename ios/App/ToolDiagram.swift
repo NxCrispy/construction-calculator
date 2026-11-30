@@ -226,7 +226,15 @@ struct ToolKeypad: View {
                     if let error = edit.state.errorMessage {
                         Text(error).font(.footnote).foregroundStyle(.red)
                     }
+                    // Hide the keypad (keeps what's typed). Swiping it down does the same.
+                    Button { store.endEdit() } label: {
+                        Image(systemName: "keyboard.chevron.compact.down").font(.body.weight(.semibold))
+                            .frame(width: 40, height: 28)
+                    }
+                    .accessibilityLabel(tx("Hide keypad"))
                 }
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height > 30 { store.endEdit() } })
                 if edit.kind == .length {
                     if showUnits {
                         HStack(spacing: 6) {

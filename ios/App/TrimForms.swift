@@ -18,13 +18,46 @@ private struct TrimBinder {
 
 // MARK: - Material
 
+/// Which part of a form to show: the details page shows the basics of both, then one "More" switch for the rest.
+enum TrimFormPart { case basic, notes, extra }
+
+// MARK: - Details (material and quantity on one page)
+
+struct TrimDetailsForm: View {
+    @Environment(CalculatorStore.self) private var calc
+    let orderID: UUID
+    let itemID: UUID
+    /// Only what goes on the order form is shown; everything else is under "More".
+    @AppStorage("trimDetailsMore") private var more = false
+
+    var body: some View {
+        Form {
+            TrimMaterialForm(orderID: orderID, itemID: itemID, part: .basic)
+            TrimQuantityForm(orderID: orderID, itemID: itemID, part: .basic)
+            TrimMaterialForm(orderID: orderID, itemID: itemID, part: .notes)
+            Section {
+                Toggle(tx("More"), isOn: $more)
+            } footer: {
+                if !more { Text(tx("Thickness, colour code, finish, shop data, several lengths, overlaps and waste.")) }
+            }
+            if more {
+                TrimQuantityForm(orderID: orderID, itemID: itemID, part: .extra)
+                TrimMaterialForm(orderID: orderID, itemID: itemID, part: .extra)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        // Scrolling the page puts the number keypad away too.
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onChanged { _ in if calc.toolEdit != nil { calc.endEdit() } })
+        .charcoalBackground()
+    }
+}
+
 struct TrimMaterialForm: View {
     @Environment(TrimStore.self) private var trims
     @Environment(CalculatorStore.self) private var calc
     let orderID: UUID
     let itemID: UUID
-    /// Only what goes on the order form is shown; everything else is under "More details".
-    @AppStorage("trimMaterialMore") private var more = false
+    var part: TrimFormPart = .basic
 
     var body: some View {
         let b = TrimBinder(trims: trims, orderID: orderID, itemID: itemID)
@@ -33,7 +66,8 @@ struct TrimMaterialForm: View {
         let fab = item.fabrication
         let f = calc.trimFormat(trims.library.settings)
         let presets = trims.library.thicknessPresets[m.material.rawValue] ?? []
-        Form {
+        Group {
+          if part == .basic {
             Section(tx("Trim")) {
                 TextField(tx("Description"), text: b.bind(\.description, undoable: false))
                 TextField(tx("Installation location"), text: b.bind(\.location, undoable: false))
@@ -45,29 +79,10 @@ struct TrimMaterialForm: View {
                 if m.material == .custom {
                     TextField(tx("Material name"), text: b.bind(\.material.customMaterial, undoable: false))
                 }
-                let gauges = TrimGauge.available(m.material)
-                if !gauges.isEmpty {
-                    // Tapping a gauge sets it and fills in the thickness from this material's chart.
-                    let current = TrimGauge.label(m)
-                    HStack {
-                        Text(tx("Gauge"))
-                        Spacer()
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack {
-                                ForEach(gauges, id: \.self) { g in
-                                    Button(TrimGauge.text(g)) {
-                                        b.change {
-                                            $0.material.gauge = TrimGauge.text(g)
-                                            $0.material.thickness = TrimGauge.thickness(g, for: $0.material.material)
-                                        }
-                                    }
-                                    .buttonStyle(.bordered)
-                                    .tint(current == TrimGauge.text(g) ? .brand : .gray)
-                                }
-                            }
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
+                if !TrimGauge.available(m.material).isEmpty {
+                    // Type the gauge (26 → 26 ga); the thickness comes from this material's chart.
+                    TrimValueRow(title: tx("Gauge"), key: "trim.gauge", text: TrimGauge.label(m), placeholder: tx("Enter"),
+                                 kind: .number, current: TrimGauge.label(m).flatMap { Double($0.filter(\.isNumber)) }, onBegin: b.checkpoint)
                 } else {
                     thicknessRow(b, m, f)
                 }
@@ -78,15 +93,13 @@ struct TrimMaterialForm: View {
                     TextField(tx("Colour name"), text: b.bind(\.material.customColour, undoable: false))
                 }
             }
+          }
+          if part == .notes {
             Section {
                 TextField(tx("Notes for this trim"), text: b.bind(\.notes, undoable: false), axis: .vertical)
             }
-            Section {
-                Toggle(tx("More details"), isOn: $more)
-            } footer: {
-                if !more { Text(tx("Thickness, colour code, finish, coating, shop data.")) }
-            }
-            if more {
+          }
+            if part == .extra {
                 Section {
                     if !TrimGauge.available(m.material).isEmpty { thicknessRow(b, m, f) }
                     if !presets.isEmpty || m.thickness != nil {
@@ -176,8 +189,6 @@ struct TrimMaterialForm: View {
                 }
             }
         }
-        .scrollDismissesKeyboard(.interactively)
-        .charcoalBackground()
     }
 
     private func thicknessRow(_ b: TrimBinder, _ m: MaterialSpec, _ f: TrimFormat) -> some View {
@@ -193,8 +204,9 @@ struct TrimQuantityForm: View {
     @Environment(CalculatorStore.self) private var calc
     let orderID: UUID
     let itemID: UUID
+    var part: TrimFormPart = .basic
     /// Simple by default: how many pieces of what length (or a total length). Runs, overlaps and waste are under "More".
-    @AppStorage("trimQuantityMore") private var more = false
+    @AppStorage("trimDetailsMore") private var more = false
 
     var body: some View {
         let b = TrimBinder(trims: trims, orderID: orderID, itemID: itemID)
@@ -202,9 +214,13 @@ struct TrimQuantityForm: View {
         let q = item.quantity
         let s = TrimOrderMath.summarize(q)
         let f = calc.trimFormat(trims.library.settings)
-        Form {
+        Group {
+          if part == .basic {
             Section {
-                Picker(tx("Order by"), selection: b.bind(\.quantity.method)) {
+                Picker(tx("Order by"), selection: Binding(get: { q.method }, set: { m in
+                    calc.endEdit()
+                    b.change { $0.quantity.method = m; Self.ensurePieces(&$0.quantity) }
+                })) {
                     ForEach(OrderMethod.allCases.filter { more || q.method == .coverage || $0 != .coverage }) {
                         Text(TrimNames.method($0, .device)).tag($0)
                     }
@@ -263,12 +279,8 @@ struct TrimQuantityForm: View {
                         .foregroundStyle(issue.severity == .error ? Color.red : Color.brand)
                 }
             }
-            Section {
-                Toggle(tx("More options"), isOn: $more)
-            } footer: {
-                if !more { Text(tx("Several lengths, separate runs, overlaps and waste.")) }
-            }
-            if more {
+          }
+            if part == .extra {
                 Section(tx("Joints and waste")) {
                     if q.method != .linear {
                         TrimValueRow(title: tx("Overlap per joint"), key: "trim.qty.overlap", text: f.short(q.overlap),
@@ -288,8 +300,19 @@ struct TrimQuantityForm: View {
                 }
             }
         }
-        .scrollDismissesKeyboard(.interactively)
-        .charcoalBackground()
+        .onAppear {
+            // Pieces always has a row to fill in (a trim could have been saved with none).
+            if q.method == .pieces, q.runs.first?.groups.isEmpty ?? true {
+                trims.updateItem(orderID, itemID, undoable: false) { Self.ensurePieces(&$0.quantity) }
+            }
+        }
+    }
+
+    /// Pieces always starts with one row: 0 pieces of 10' (sheets are 10' long).
+    static func ensurePieces(_ q: inout TrimQuantity) {
+        guard q.method == .pieces else { return }
+        if q.runs.isEmpty { q.runs = [TrimRun()] }
+        if q.runs[0].groups.isEmpty { q.runs[0].groups = [PieceGroup(count: 0, length: 120)] }
     }
 
     private func methodHelp(_ m: OrderMethod) -> String {
