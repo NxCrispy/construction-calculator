@@ -226,6 +226,9 @@ func runTrimTests() {
     let fg = TrimGeometry(fin.profile, thickness: 0.018)
     check(fg.points.allSatisfy { $0.x.isFinite && $0.y.isFinite }, "trim fold: points are finite")
     check(approx(fg.directions[2], -90) && fg.points[3].x > fg.points[1].x, "trim fold: second layer comes back down beside the first")
+    let up = fg.sections[1], down = fg.sections[2]
+    check(approx(up.0.x, up.1.x) && approx(down.0.x, down.1.x) && down.0.x > up.0.x, "trim fold: the two layers are parallel")
+    check(fg.path.count > fg.points.count, "trim fold: drawn with a round end")
     check(!TrimValidation.crossings(fg), "trim fold: doubled layers don't count as crossing")
     check(!TrimValidation.check(fin).contains { $0.severity == .error }, "trim fold: a 0° (folded) bend is valid")
     let fw = TrimFabrication.estimate(fin).width ?? .nan

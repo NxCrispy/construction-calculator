@@ -101,6 +101,9 @@ struct TrimLayout {
     let geometry: TrimGeometry
     let view: TrimViewTransform
     let main: [CGPoint]
+    /// Each section's own ends (they differ from the corners only at a fold back), and the sheet as drawn.
+    let sections: [(CGPoint, CGPoint)]
+    let sheet: [CGPoint]
     let startHem: [CGPoint]
     let endHem: [CGPoint]
     var dimensions: [TrimDimensionMark] = []
@@ -176,10 +179,15 @@ struct TrimLayout {
         // Closed folds get a hairline of separation on screen (never more than a few points) so both layers show.
         // On paper the fold opens a little more so you can see which way it turns.
         let visualGap = Double((options.clean ? 3.2 : 1.8) / max(view.scale, 0.01))
-        let g = TrimGeometry(profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius, visualGap: visualGap)
+        // A fold back is drawn as two layers you can tell apart at a glance.
+        let foldGap = Double((options.clean ? 4.2 : 5.5) / max(view.scale, 0.01))
+        let g = TrimGeometry(profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius, visualGap: visualGap,
+                             foldGap: foldGap)
         geometry = g
         self.view = view
         main = g.points.map(view.point)
+        sections = g.sections.map { (view.point($0.0), view.point($0.1)) }
+        sheet = g.path.map(view.point)
         startHem = g.startHem.map(view.point)
         endHem = g.endHem.map(view.point)
         guard !options.thumbnail else { return }
@@ -189,7 +197,7 @@ struct TrimLayout {
         let centroid = allPoints.isEmpty ? CGPoint.zero
             : CGPoint(x: allPoints.map(\.x).reduce(0, +) / CGFloat(allPoints.count), y: allPoints.map(\.y).reduce(0, +) / CGFloat(allPoints.count))
         var occupied: [CGRect] = []
-        let drawnSegments: [(CGPoint, CGPoint)] = Self.pairs(main) + Self.pairs(startHem) + Self.pairs(endHem)
+        let drawnSegments: [(CGPoint, CGPoint)] = Self.pairs(sheet) + Self.pairs(startHem) + Self.pairs(endHem)
         func blocked(_ r: CGRect) -> Bool {
             occupied.contains { $0.intersects(r) } || drawnSegments.contains { Self.segment($0.0, $0.1, hits: r.insetBy(dx: 1, dy: 1)) }
         }
@@ -197,7 +205,7 @@ struct TrimLayout {
         // Finished face: a line beside the sheet on the finished side.
         if options.finish, let face = profile.finishedFace, g.points.count >= 2 {
             let d = Double(3.5 / view.scale) * (face == .a ? 1 : -1)
-            finishLine = TrimGeometry.offset(g.points, by: d).map(view.point)
+            finishLine = TrimGeometry.offset(g.path, by: d).map(view.point)
         }
 
         if options.dimensions {
@@ -205,7 +213,7 @@ struct TrimLayout {
             for (i, seg) in profile.segments.enumerated() {
                 // The folded-back layer of a fin is the same length as the one before it: one measurement is enough.
                 if i > 0, let b = seg.bend, b.included < 0.5, abs(seg.length - profile.segments[i - 1].length) < 1e-6 { continue }
-                let p0 = main[i], p1 = main[i + 1]
+                let (p0, p1) = sections[i]
                 let text = format.short(seg.length)
                 let size = TrimText.size(text, font)
                 let worldLeft = Self.worldLeft(p0, p1)
@@ -350,7 +358,7 @@ struct TrimLayout {
             var chosen: (CGPoint, CGPoint)?
             var best = CGFloat.greatestFiniteMagnitude
             for (rank, i) in order.enumerated() {
-                let p0 = main[i], p1 = main[i + 1]
+                let (p0, p1) = sections[i]
                 let n = Self.worldLeft(p0, p1) * (face == .a ? 1 : -1)
                 for t in [0.5, 0.32, 0.68, 0.2, 0.8] as [CGFloat] {
                     let at = CGPoint(x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t)
@@ -489,7 +497,7 @@ struct TrimLayout {
             for (a, b) in Self.pairs(path) where Self.distance(p, a, b) < 14 { return .hem(end) }
         }
         var nearest: (Int, CGFloat)?
-        for (i, (a, b)) in Self.pairs(main).enumerated() {
+        for (i, (a, b)) in sections.enumerated() {
             let d = Self.distance(p, a, b)
             if d < 18, d < (nearest?.1 ?? .infinity) { nearest = (i, d) }
         }
@@ -628,10 +636,12 @@ enum TrimRenderer {
             ctx.strokePath()
         }
         let w = options.thumbnail ? max(1.2, style.lineWidth * 0.8) : style.lineWidth
-        for (i, (a, b)) in TrimLayout.pairs(layout.main).enumerated() {
+        ctx.setLineJoin(.round)
+        stroke(layout.sheet, color: crossing ? style.error : style.line, width: w)
+        for (i, (a, b)) in layout.sections.enumerated() {
             let selected = options.selection == .segment(i)
-            let bad = errorSegments.contains(i) || crossing
-            stroke([a, b], color: bad ? style.error : (selected ? style.selection : style.line), width: selected ? w + 1.5 : w)
+            guard selected || errorSegments.contains(i) else { continue }
+            stroke([a, b], color: selected ? style.selection : style.error, width: selected ? w + 1.5 : w)
         }
         for (end, path) in [(TrimEnd.start, layout.startHem), (TrimEnd.end, layout.endHem)] {
             let selected = options.selection == .hem(end)

@@ -927,8 +927,8 @@ struct TrimEditor: View {
                 view.offset = CGPoint(x: origin.x + t.x, y: origin.y + t.y)
             case .dimension(let i):
                 let l = currentLayout()
-                guard i + 1 < l.main.count else { return }
-                let a = l.main[i], b = l.main[i + 1]
+                guard i < l.sections.count else { return }
+                let (a, b) = l.sections[i]
                 let n = TrimLayout.worldLeft(a, b)
                 let d = (p.x - a.x) * n.x + (p.y - a.y) * n.y
                 let offset = Double(d >= 0 ? max(d, 8) : min(d, -8))
@@ -1227,12 +1227,12 @@ struct TrimEditor: View {
     private func chooseFace(at p: CGPoint) {
         let l = currentLayout()
         var best: (Int, CGFloat)?
-        for (i, (a, b)) in TrimLayout.pairs(l.main).enumerated() {
+        for (i, (a, b)) in l.sections.enumerated() {
             let d = TrimLayout.distance(p, a, b)
             if d < 60, d < (best?.1 ?? .infinity) { best = (i, d) }
         }
         guard let i = best?.0 else { return }
-        let a = l.main[i], b = l.main[i + 1]
+        let (a, b) = l.sections[i]
         let n = TrimLayout.worldLeft(a, b)
         let side = (p.x - a.x) * n.x + (p.y - a.y) * n.y
         change { $0.profile.finishedFace = side >= 0 ? .a : .b }

@@ -13,7 +13,10 @@ struct TrimGeometry {
     let thickness: Double
     let radius: Double
     /// Centreline corner points (virtual sharps) of the main sections: one more than the sections.
+    /// At a fold back (180°) the point sits in the middle of the round end.
     let points: [Vec2]
+    /// Fold backs, by section index: where the section before it ends and where this one starts (two parallel layers).
+    let folds: [Int: (Vec2, Vec2)]
     /// Direction of each section, in degrees.
     let directions: [Double]
     /// Centreline length of each section (virtual sharp to virtual sharp).
@@ -23,7 +26,7 @@ struct TrimGeometry {
     let endHem: [Vec2]
 
     /// `visualGap` (inches) widens a closed fold for drawing only, so the two layers can be told apart.
-    init(_ profile: TrimProfile, thickness: Double?, radius: Double? = nil, visualGap: Double = 0) {
+    init(_ profile: TrimProfile, thickness: Double?, radius: Double? = nil, visualGap: Double = 0, foldGap: Double? = nil) {
         self.profile = profile
         let t = max(0, thickness ?? 0)
         let r = max(0, radius ?? 0)
@@ -41,12 +44,15 @@ struct TrimGeometry {
         var p = profile.start
         var pts = [p]
         var dirs: [Double] = []
+        var foldEnds: [Int: (Vec2, Vec2)] = [:]
         for (i, seg) in segs.enumerated() {
             if i > 0, let b = seg.bend {
                 if b.fromFlat >= 179.5 {
-                    // Fold back: the next layer lies beside this one (metal thickness apart, or wider for drawing).
+                    // Fold back: the next layer lies beside this one, parallel (metal thickness apart, or wider
+                    // for drawing), joined by a round end.
                     let n = Vec2.unit(degrees: dir).leftNormal * b.turn.sign
-                    let s = max(t, visualGap, 0.01)
+                    let s = max(t, foldGap ?? visualGap * 1.4, 0.01)
+                    foldEnds[i] = (p, p + n * s)
                     pts[pts.count - 1] = p + n * (s / 2)
                     p = p + n * s
                 }
@@ -57,6 +63,7 @@ struct TrimGeometry {
             pts.append(p)
         }
         points = pts
+        folds = foldEnds
         directions = dirs
         centerLengths = lengths
         if let hem = profile.startHem, let first = dirs.first {
@@ -146,8 +153,28 @@ struct TrimGeometry {
     /// Every drawn point: the main sections plus hems.
     var allPoints: [Vec2] { points + startHem + endHem }
 
-    /// The main sections as point pairs.
-    var sections: [(Vec2, Vec2)] { (0..<max(0, points.count - 1)).map { (points[$0], points[$0 + 1]) } }
+    /// The main sections as point pairs (at a fold, each layer ends at its own side of the round end).
+    var sections: [(Vec2, Vec2)] {
+        (0..<max(0, points.count - 1)).map { (folds[$0]?.1 ?? points[$0], folds[$0 + 1]?.0 ?? points[$0 + 1]) }
+    }
+
+    /// The sheet as one line to draw: the main sections with a round end at each fold back.
+    var path: [Vec2] {
+        guard !points.isEmpty else { return [] }
+        var out = [points[0]]
+        for k in 1..<points.count {
+            guard let (a, b) = folds[k] else { out.append(points[k]); continue }
+            let c = (a + b) * 0.5, r = (b - a).length / 2, n = (b - a).normalized
+            let bulge = Vec2.unit(degrees: directions[k - 1])
+            out.append(a)
+            for step in 1..<8 {
+                let phi = Double(step) / 8 * .pi
+                out.append(c - n * (r * cos(phi)) + bulge * (r * sin(phi)))
+            }
+            out.append(b)
+        }
+        return out
+    }
 
     /// Offsets a polyline sideways by `d` (positive = left of travel), with mitred corners.
     static func offset(_ pts: [Vec2], by d: Double, miterLimit: Double = 6) -> [Vec2] {
