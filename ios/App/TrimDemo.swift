@@ -33,14 +33,15 @@ struct TrimDemoRoot: View {
     @Environment(CalculatorStore.self) private var calc
     let screen: String
     @State private var orderID: UUID?
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if let id = orderID, let order = trims.order(id) {
                     switch screen {
                     case "home": TrimHomeView()
-                    case "order": TrimOrderView(orderID: id)
+                    case "order": TrimOrderView(orderID: id).navigationDestination(for: TrimRoute.self) { TrimHomeView.destination($0) }
                     case "export":
                         TrimPDFPreview(url: pdf(order)).ignoresSafeArea(edges: .bottom)
                     default: TrimItemScreen(orderID: id, itemID: order.items[screen == "cap" || screen == "keypad" ? 3 : 0].id)
@@ -50,6 +51,7 @@ struct TrimDemoRoot: View {
                 }
             }
         }
+        .environment(\.trimPush) { routes in routes.forEach { path.append($0) } }
         .onAppear {
             guard orderID == nil else { return }
             trims.library.orders.removeAll { $0.projectName == "Siding project" }

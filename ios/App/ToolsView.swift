@@ -46,9 +46,10 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
 
 struct ToolsView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List(Tool.allCases) { tool in
                 NavigationLink(value: tool) {
                     Label {
@@ -82,6 +83,7 @@ struct ToolsView: View {
                 }
             }
         }
+        .environment(\.trimPush) { routes in routes.forEach { path.append($0) } }
         .tint(.brand)
     }
 }

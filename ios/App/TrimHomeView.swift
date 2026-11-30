@@ -6,11 +6,24 @@ enum TrimRoute: Hashable {
     case item(UUID, UUID)
 }
 
+/// Opens Trim Designer screens by adding them to the navigation stack's path. Every trim screen is opened this way
+/// (or by a NavigationLink with a TrimRoute value), so going back always returns to the screen you came from.
+private struct TrimPushKey: EnvironmentKey {
+    static let defaultValue: ([TrimRoute]) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var trimPush: ([TrimRoute]) -> Void {
+        get { self[TrimPushKey.self] }
+        set { self[TrimPushKey.self] = newValue }
+    }
+}
+
 // MARK: - Home
 
 struct TrimHomeView: View {
     @Environment(TrimStore.self) private var trims
-    @State private var route: TrimRoute?
+    @Environment(\.trimPush) private var push
 
     private let columns = [GridItem(.adaptive(minimum: 96), spacing: 10)]
 
@@ -19,7 +32,7 @@ struct TrimHomeView: View {
             Section {
                 Button {
                     let order = trims.newOrder()
-                    route = .order(order.id)
+                    push([.order(order.id)])
                 } label: {
                     Label(tx("New trim order"), systemImage: "doc.badge.plus")
                 }
@@ -51,7 +64,7 @@ struct TrimHomeView: View {
             if !trims.library.orders.isEmpty {
                 Section(tx("Orders")) {
                     ForEach(trims.library.orders) { order in
-                        Button { route = .order(order.id) } label: { TrimOrderRow(order: order) }
+                        Button { push([.order(order.id)]) } label: { TrimOrderRow(order: order) }
                             .swipeActions {
                                 Button(tx("Delete"), role: .destructive) { trims.deleteOrder(order.id) }
                                 Button(tx("Duplicate")) { trims.duplicateOrder(order.id) }.tint(.gray)
@@ -81,12 +94,11 @@ struct TrimHomeView: View {
         }
         .navigationTitle(tx("Trim Designer"))
         .charcoalBackground()
-        .navigationDestination(item: $route) { destination($0) }
-        .navigationDestination(for: TrimRoute.self) { destination($0) }
+        .navigationDestination(for: TrimRoute.self) { Self.destination($0) }
     }
 
     @ViewBuilder
-    private func destination(_ r: TrimRoute) -> some View {
+    static func destination(_ r: TrimRoute) -> some View {
         switch r {
         case .order(let id): TrimOrderView(orderID: id)
         case .item(let o, let i): TrimItemScreen(orderID: o, itemID: i)
@@ -99,7 +111,7 @@ struct TrimHomeView: View {
             item.description = saved.name
             let order = trims.newOrder()
             let added = trims.addItem(item, to: order.id)
-            route = .item(order.id, added.id)
+            push([.order(order.id), .item(order.id, added.id)])
         } label: {
             HStack {
                 TrimThumbnail(item: saved.item).frame(width: 54, height: 40)
@@ -118,7 +130,7 @@ struct TrimHomeView: View {
         item.profile = profile
         item.description = template == .custom ? "" : TrimNames.template(template, .device)
         let added = trims.addItem(item, to: order.id)
-        route = .item(order.id, added.id)
+        push([.order(order.id), .item(order.id, added.id)])
     }
 }
 
@@ -149,7 +161,7 @@ struct TrimOrderView: View {
     let orderID: UUID
     @State private var showTemplates = false
     @State private var showExport = false
-    @State private var openItem: TrimRoute?
+    @Environment(\.trimPush) private var push
 
     var body: some View {
         if let order = trims.order(orderID) {
@@ -258,13 +270,10 @@ struct TrimOrderView: View {
             TrimTemplatePicker(saved: trims.library.saved) { item in
                 showTemplates = false
                 let added = trims.addItem(item, to: orderID)
-                openItem = .item(orderID, added.id)
+                push([.item(orderID, added.id)])
             }
         }
         .sheet(isPresented: $showExport) { TrimExportSheet(orderID: orderID) }
-        .navigationDestination(item: $openItem) { r in
-            if case .item(let o, let i) = r { TrimItemScreen(orderID: o, itemID: i) }
-        }
     }
 }
 
