@@ -132,7 +132,7 @@ for needle in ["TRIM", "Steel - Aluminum - Vinyl", "CONTACT :", "PHONE No. :", "
                "SUBMISSION DATE :", "CONTRACT No. :", "PROJECT MANAGER :", "QTY", "COLOR", "MATERIAL", "GAUGE", "FLAT", "OPERATOR",
                "418-555-0199", "Marc Tremblay", "Julie Roy", "Siding project", "A-1024", "Example Construction",
                "120'", "Black", "Aluminum", "0.032\"", "#1 Base flashing", "BLACK", "Charcoal · QC-8832", "40'", "66'",
-               "123 Main St", "Deliver Monday.", "26 ga", "1/2\"", "3/8\""] {
+               "123 Main St", "Deliver Monday.", "26 ga", "1/2\"", "3/8\"", "All bends are 90° unless marked."] {
     check(formEN.contains(needle), "form en: contains \(needle)")
 }
 for needle in ["PLIAGE", "Acier - Aluminium - Vinyle", "N° DE TÉL. :", "PRÉPARÉ PAR :", "NOM DU CONTRAT :", "DATE DE LIVRAISON :",
@@ -207,16 +207,19 @@ for entry in trimCatalog {
                                    fontSize: 6.5, options: clean)
     check(box.insetBy(dx: -1.5, dy: -1.5).contains(layout.drawnBounds), "catalog: \(entry.name) fits a form box")
     // Measurements and angles don't sit on top of each other.
-    let labels = layout.dimensions.map { $0.textRect.insetBy(dx: 0.5, dy: 0.5) } + layout.angles.map { $0.textRect.insetBy(dx: 0.5, dy: 0.5) }
+    let labels = layout.dimensions.map { ($0.text, $0.textRect.insetBy(dx: 0.5, dy: 0.5)) } + layout.angles.map { ($0.text, $0.textRect.insetBy(dx: 0.5, dy: 0.5)) }
     var piled = 0
-    for x in labels.indices { for y in labels.indices where y > x && labels[x].intersects(labels[y]) { piled += 1 } }
-    if piled > 0 { print("     \(entry.name): \(piled) overlapping label(s)") }
+    for x in labels.indices { for y in labels.indices where y > x && labels[x].1.intersects(labels[y].1) {
+        piled += 1
+        print("     \(entry.name): \"\(labels[x].0)\" overlaps \"\(labels[y].0)\"")
+    } }
     if entry.name.hasPrefix("Phone sample") || entry.name.contains("fins") {
         check(piled == 0, "catalog: \(entry.name) labels don't overlap")
     }
-    let bends = entry.profile.segments.filter { b in b.bend.map { $0.included > 0.5 && $0.included < 179.5 } ?? false }.count
+    // On paper: angles other than 90° are shown; 90° bends and fold backs aren't.
+    let marked = entry.profile.segments.filter { b in b.bend.map { $0.included > 0.5 && $0.included < 179.5 && abs($0.included - 90) > 0.01 } ?? false }.count
     if entry.profile.showAngles {
-        check(layout.angles.count == bends, "catalog: \(entry.name) shows its \(bends) bend angle(s), not the folds")
+        check(layout.angles.filter { $0.bend != nil }.count == marked, "catalog: \(entry.name) shows its \(marked) angle(s) that aren't 90°")
     }
     catalogLayouts.append((entry.name, layout, clean))
 }

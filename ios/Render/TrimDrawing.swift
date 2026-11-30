@@ -63,7 +63,7 @@ struct TrimDrawOptions {
     var finish = true
     /// Thumbnails: just the shape.
     var thumbnail = false
-    /// Paper: level text, short hem callouts, no corner dots. Every bend shows its angle; fold backs speak for themselves.
+    /// Paper: level text, short hem callouts, no corner dots. 90° bends and fold backs aren't labelled; every other angle is.
     var clean = false
 }
 
@@ -314,6 +314,7 @@ struct TrimLayout {
             if profile.showAngles {
                 for i in profile.segments.indices.dropFirst() {
                     guard let bend = profile.segments[i].bend, bend.included < 179.5, bend.included > 0.5 else { continue }
+                    if options.clean && abs(bend.included - 90) < 0.01 { continue }
                     if let a = Self.angleMark(at: main[i], toward: main[i - 1], and: main[i + 1], degrees: bend.included,
                                               format: format, font: font, fontSize: fontSize, bend: i) {
                         var mark = a
