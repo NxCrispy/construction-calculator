@@ -173,6 +173,8 @@ struct TrimEditor: View {
     @State private var canvas = CGSize.zero
     /// True once you've zoomed or panned yourself: then the view stays where you put it.
     @State private var userMoved = false
+    /// Measurement text size on the canvas: Fit sets it so the drawing reads exactly like its order-sheet box, scaled up.
+    @State private var textSize: CGFloat = 15
     @State private var mode: TrimEditorMode = .select
     @State private var selection: TrimHit?
     @State private var drag: TrimDrag = .none
@@ -190,6 +192,8 @@ struct TrimEditor: View {
     private var item: TrimItem { trims.item(orderID, itemID) ?? TrimItem() }
     private var settings: TrimSettings { trims.library.settings }
     private var format: TrimFormat { calc.trimFormat(settings) }
+    /// Numbers on the canvas are written the way the order sheet writes them (3" in English), so they take the same room.
+    private var paperFormat: TrimFormat { var f = format; f.marks = f.language != .fr; return f }
     private var thickness: Double { item.material.thickness ?? 0 }
     private var radius: Double { item.fabrication.insideRadius ?? 0 }
 
@@ -263,11 +267,12 @@ struct TrimEditor: View {
         o.selection = selection
         o.issues = issues
         o.showHidden = true
+        o.paperLabels = true
         return o
     }
 
     private func layout(_ item: TrimItem, _ issues: [TrimIssue]) -> TrimLayout {
-        TrimLayout(item, view: view, format: format, language: .device, fontSize: 12, options: options(issues))
+        TrimLayout(item, view: view, format: paperFormat, language: .device, fontSize: textSize, options: options(issues))
     }
 
     private func canvasView(_ current: TrimItem, issues: [TrimIssue]) -> some View {
@@ -885,9 +890,11 @@ struct TrimEditor: View {
             // Frame it exactly as it prints in its order-sheet box: same size and position in the box, scaled up.
             _ = g
             let box = TrimOrderForm.boxDrawingSize
-            let (paper, _) = TrimOrderForm.boxLayout(item, drawing: CGRect(origin: .zero, size: box), format: format, language: .device)
+            let (paper, _) = TrimOrderForm.boxLayout(item, drawing: CGRect(origin: .zero, size: box), format: paperFormat,
+                                                     language: .device)
             let target = rect.insetBy(dx: 10, dy: 10)
             let k = min(target.width / box.width, target.height / box.height)
+            textSize = paper.fontSize * k
             view = TrimViewTransform(scale: paper.view.scale * k,
                                      offset: CGPoint(x: target.midX + (paper.view.offset.x - box.width / 2) * k,
                                                      y: target.midY + (paper.view.offset.y - box.height / 2) * k))

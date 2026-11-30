@@ -72,6 +72,10 @@ struct TrimDrawOptions {
     /// Order sheet: the metal itself sits in the middle of the box (top to bottom and left to right); the measurements
     /// and the colour label only limit how big it can be drawn.
     var centreShape = false
+    /// Editor: measurements placed exactly as on the order sheet (level text, 90° bends not marked), so what overlaps
+    /// on paper overlaps here too. Drawn in the editor's style.
+    var paperLabels = false
+    var levelLayout: Bool { clean || paperLabels }
 }
 
 struct TrimDimensionMark {
@@ -205,9 +209,11 @@ struct TrimLayout {
         self.fontSize = fontSize
         // Closed folds get a hairline of separation on screen (never more than a few points) so both layers show.
         // On paper the fold opens a little more so you can see which way it turns.
-        let visualGap = Double((options.clean ? 3.2 : 1.8) / max(view.scale, 0.01))
+        // Editor showing the paper layout: everything in proportion to the text, as on the order sheet scaled up.
+        let unit: CGFloat = options.paperLabels ? fontSize / 6 : 1
+        let visualGap = Double((options.levelLayout ? 3.2 * unit : 1.8) / max(view.scale, 0.01))
         // A fold back is drawn as two layers you can tell apart at a glance.
-        let foldGap = Double((options.clean ? 4.2 : 5.5) / max(view.scale, 0.01))
+        let foldGap = Double((options.levelLayout ? 4.2 * unit : 5.5) / max(view.scale, 0.01))
         let g = TrimGeometry(profile, thickness: item.material.thickness, radius: item.fabrication.insideRadius, visualGap: visualGap,
                              foldGap: foldGap)
         geometry = g
@@ -281,7 +287,7 @@ struct TrimLayout {
                     mark = best!.0
                 } else if let manual = seg.dimensionOffset {
                     mark = Self.aligned(p0, p1, normal: worldLeft * (manual >= 0 ? 1 : -1), distance: max(8, CGFloat(abs(manual))),
-                                        text: text, size: size, target: .dimension(i), fontSize: fontSize, level: options.clean)
+                                        text: text, size: size, target: .dimension(i), fontSize: fontSize, level: options.levelLayout)
                 } else {
                     // Try both sides at a few distances; keep the spot that overlaps the least (outside the shape first).
                     let mid = CGPoint(x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2)
@@ -291,7 +297,7 @@ struct TrimLayout {
                         for step in 0..<5 {
                             let distance = fontSize * (1.4 + 1.2 * CGFloat(step))
                             let m = Self.aligned(p0, p1, normal: worldLeft * side, distance: distance, text: text, size: size,
-                                                 target: .dimension(i), fontSize: fontSize, level: options.clean)
+                                                 target: .dimension(i), fontSize: fontSize, level: options.levelLayout)
                             let score = CGFloat(conflicts(m)) * 100 + CGFloat(step) + (side == outside ? 0 : 0.5)
                             if score < (best?.1 ?? .infinity) { best = (m, score) }
                         }
@@ -321,14 +327,14 @@ struct TrimLayout {
                     let mid = CGPoint(x: (e.x + tip.x) / 2, y: (e.y + tip.y) / 2)
                     let side: CGFloat = (mid.x - centroid.x) * normal.x + (mid.y - centroid.y) * normal.y >= 0 ? 1 : -1
                     var mark = Self.aligned(e, tip, normal: normal * side, distance: fontSize * 1.4, text: text, size: size,
-                                            target: .hemDimension(end), fontSize: fontSize, level: options.clean)
-                    mark.subtext = options.clean ? nil : sub
+                                            target: .hemDimension(end), fontSize: fontSize, level: options.levelLayout)
+                    mark.subtext = options.levelLayout ? nil : sub
                     mark.faded = hem.hideLength
                     occupied.append(mark.textRect)
                     dimensions.append(mark)
                     // Fold angle between the flange and the fold.
                     let flangeBack = end == .start ? main[1] : main[main.count - 2]
-                    if !(options.clean && abs(hem.included - 90) < 0.01),
+                    if !(options.levelLayout && abs(hem.included - 90) < 0.01),
                        let a = Self.angleMark(at: e, toward: flangeBack, and: tip, degrees: hem.included, format: format,
                                               font: font, fontSize: fontSize, bend: nil) {
                         occupied.append(a.textRect)
@@ -351,8 +357,8 @@ struct TrimLayout {
                     let back = CGPoint(x: e.x - u.x * len, y: e.y - u.y * len)
                     let gapPoints = path.map { ($0.x - e.x) * normal.x + ($0.y - e.y) * normal.y }.max() ?? 0
                     var mark = Self.aligned(back, e, normal: normal, distance: gapPoints + fontSize * 1.3, text: text, size: size,
-                                            target: .hemDimension(end), fontSize: fontSize, level: options.clean)
-                    mark.subtext = options.clean ? nil : sub
+                                            target: .hemDimension(end), fontSize: fontSize, level: options.levelLayout)
+                    mark.subtext = options.levelLayout ? nil : sub
                     mark.faded = hem.hideLength
                     occupied.append(mark.textRect)
                     dimensions.append(mark)
@@ -363,7 +369,7 @@ struct TrimLayout {
             if profile.showAngles {
                 for i in profile.segments.indices.dropFirst() {
                     guard let bend = profile.segments[i].bend, bend.included < 179.5, bend.included > 0.5 else { continue }
-                    if options.clean && abs(bend.included - 90) < 0.01 { continue }
+                    if options.levelLayout && abs(bend.included - 90) < 0.01 { continue }
                     if profile.segments[i].hideAngle && !options.showHidden { continue }
                     if let a = Self.angleMark(at: main[i], toward: main[i - 1], and: main[i + 1], degrees: bend.included,
                                               format: format, font: font, fontSize: fontSize, bend: i) {
@@ -385,7 +391,7 @@ struct TrimLayout {
         if options.finish, let face = profile.finishedFace, g.points.count >= 2 {
             let text = TrimNames.finishLabel(item.material, language)
             finishText = text
-            finishLabelSize = TrimText.size(text, TrimText.font(fontSize * (options.clean ? 1.1 : 0.9), bold: true))
+            finishLabelSize = TrimText.size(text, TrimText.font(fontSize * (options.levelLayout ? 1.1 : 0.9), bold: true))
             let order = profile.segments.indices.sorted { profile.segments[$0].length > profile.segments[$1].length }
             // Everything the label and its arrow must stay off: measurement text and measurement lines.
             let dimLines: [(CGPoint, CGPoint)] = dimensions.flatMap { d in d.a == d.b ? [] : [(d.a, d.b)] + d.extensions }
@@ -401,7 +407,7 @@ struct TrimLayout {
                 let n = Self.worldLeft(p0, p1) * (face == .a ? 1 : -1)
                 for t in [0.5, 0.32, 0.68, 0.2, 0.8] as [CGFloat] {
                     let at = CGPoint(x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t)
-                    let touch: CGFloat = options.clean ? 1.6 : 4
+                    let touch: CGFloat = options.levelLayout ? 1.6 * unit : 4
                     let end = CGPoint(x: at.x + n.x * touch, y: at.y + n.y * touch)
                     for turn in [0, 0.6, -0.6] as [CGFloat] {
                         let dir = CGPoint(x: n.x * cos(turn) - n.y * sin(turn), y: n.x * sin(turn) + n.y * cos(turn))
