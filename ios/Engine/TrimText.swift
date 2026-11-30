@@ -272,7 +272,7 @@ enum TrimL10n {
         "Before waste": "Avant la perte",
         "Each material has its own gauge chart (nominal thicknesses); check with your supplier.": "Chaque matériau a son propre tableau de calibres (épaisseurs nominales); vérifiez avec votre fournisseur.",
         "Fold back (180°)": "Repli (180°)",
-        "Tap a section to type its length, or a corner for its angle. Drag a corner or an end to swing that section to a new angle (it snaps to 90° and 45°).": "Touchez une section pour entrer sa longueur, ou un coin pour son angle. Glissez un coin ou un bout pour changer l'angle de la section (s'aligne à 90° et 45°).",
+        "Tap a section to type its length, or a corner for its angle. Drag a line to turn it to a new angle, or a loose end to turn and stretch it (it snaps to 90° and 45°).": "Touchez une section pour entrer sa longueur, ou un coin pour son angle. Glissez une ligne pour changer son angle, ou un bout libre pour le tourner et l'allonger (s'aligne à 90° et 45°).",
         "Tap a corner": "Touchez un coin",
         "Tap a corner to type its angle.": "Touchez un coin pour entrer son angle.",
         "Tap a section to type its length, or a corner for its angle. Draw: tap each corner. Freehand: draw with your finger.": "Touchez une section pour entrer sa longueur, ou un coin pour son angle. Dessiner : touchez chaque coin. Main levée : dessinez avec le doigt.",
