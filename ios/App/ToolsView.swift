@@ -7,13 +7,13 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
     case layout = "Layout marks"
     case even = "Even spacing"
     case panels = "Wall panels"
-    case rake = "Rake wall"
+    case rake = "Wall framing"
     case concrete = "Concrete"
     case trim = "Trim Designer"
 
     var id: String { rawValue }
 
-    var title: String { self == .trim ? tx("Trim Designer") : rawValue }
+    var title: String { self == .trim ? tx("Trim Designer") : (self == .rake ? tx("Wall framing") : rawValue) }
 
     var icon: String {
         switch self {
@@ -37,7 +37,7 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
         case .layout: return "Stud and joist marks on center"
         case .even: return "Balusters, pickets, fence boards"
         case .panels: return "Split a wall into panels"
-        case .rake: return "Stud lengths on a sloped wall"
+        case .rake: return tx("Rake, gable and multi-slope walls: studs and plates")
         case .concrete: return "Slabs, footings, post holes"
         case .trim: return tx("Sheet metal flashing: draw, dimension, order")
         }
@@ -72,7 +72,7 @@ struct ToolsView: View {
                 case .layout: LayoutTool()
                 case .even: EvenSpacingTool()
                 case .panels: WallPanelsTool()
-                case .rake: RakeWallTool()
+                case .rake: WallFramingTool()
                 case .concrete: ConcreteTool()
                 case .trim: TrimHomeView()
                 }
