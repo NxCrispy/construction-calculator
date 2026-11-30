@@ -71,6 +71,7 @@ struct TrimItemScreen: View {
     @Environment(CalculatorStore.self) private var calc
     let orderID: UUID
     let itemID: UUID
+    var startTab = 0
     @State private var tab = 0
     @State private var anchor: TrimAnchor = .start
     @State private var askName = false
@@ -88,6 +89,7 @@ struct TrimItemScreen: View {
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
+                    .onAppear { if startTab != 0 && tab == 0 { tab = startTab } }
                     switch tab {
                     case 0: TrimEditor(orderID: orderID, itemID: itemID, anchor: $anchor)
                     case 1: TrimMaterialForm(orderID: orderID, itemID: itemID)

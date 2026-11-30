@@ -23,6 +23,8 @@ struct TrimMaterialForm: View {
     @Environment(CalculatorStore.self) private var calc
     let orderID: UUID
     let itemID: UUID
+    /// Only what goes on the order form is shown; everything else is under "More details".
+    @AppStorage("trimMaterialMore") private var more = false
 
     var body: some View {
         let b = TrimBinder(trims: trims, orderID: orderID, itemID: itemID)
@@ -43,128 +45,144 @@ struct TrimMaterialForm: View {
                 if m.material == .custom {
                     TextField(tx("Material name"), text: b.bind(\.material.customMaterial, undoable: false))
                 }
-                TrimValueRow(title: tx("Thickness"), key: "trim.thick", text: m.thickness.map { f.thickness($0) },
-                             placeholder: tx("Not specified"), current: m.thickness, onBegin: b.checkpoint)
-                if !presets.isEmpty || m.thickness != nil {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            ForEach(presets, id: \.self) { t in
-                                Button(f.thickness(t)) { b.change { $0.material.thickness = t } }
-                                    .buttonStyle(.bordered)
-                                    .tint(m.thickness == t ? .brand : .gray)
-                                    .contextMenu {
-                                        Button(tx("Remove preset"), role: .destructive) {
-                                            trims.library.thicknessPresets[m.material.rawValue]?.removeAll { $0 == t }
-                                        }
-                                    }
-                            }
-                            if let t = m.thickness, !presets.contains(t) {
-                                Button(tx("Save {0} as a preset", f.thickness(t))) {
-                                    trims.library.thicknessPresets[m.material.rawValue, default: []].append(t)
-                                    trims.library.thicknessPresets[m.material.rawValue]?.sort()
-                                }
-                                .buttonStyle(.bordered)
-                            }
-                        }
-                    }
-                }
                 let gauges = TrimGauge.available(m.material)
                 if !gauges.isEmpty {
                     // Tapping a gauge sets it and fills in the thickness from this material's chart.
                     let current = TrimGauge.label(m)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            ForEach(gauges, id: \.self) { g in
-                                Button(TrimGauge.text(g)) {
-                                    b.change {
-                                        $0.material.gauge = TrimGauge.text(g)
-                                        $0.material.thickness = TrimGauge.thickness(g, for: $0.material.material)
+                    HStack {
+                        Text(tx("Gauge"))
+                        Spacer()
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                ForEach(gauges, id: \.self) { g in
+                                    Button(TrimGauge.text(g)) {
+                                        b.change {
+                                            $0.material.gauge = TrimGauge.text(g)
+                                            $0.material.thickness = TrimGauge.thickness(g, for: $0.material.material)
+                                        }
                                     }
+                                    .buttonStyle(.bordered)
+                                    .tint(current == TrimGauge.text(g) ? .brand : .gray)
                                 }
-                                .buttonStyle(.bordered)
-                                .tint(current == TrimGauge.text(g) ? .brand : .gray)
                             }
                         }
+                        .fixedSize(horizontal: false, vertical: true)
                     }
+                } else {
+                    thicknessRow(b, m, f)
                 }
-                TextField(tx("Gauge"), text: b.bind(\.material.gauge, undoable: false),
-                          prompt: Text(TrimGauge.label(m) ?? tx("Gauge (as your supplier lists it)")))
-                TextField(tx("Grade or alloy"), text: b.bind(\.material.grade, undoable: false))
-            } header: {
-                Text(tx("Material"))
-            } footer: {
-                Text(tx("Tap a gauge to fill in its thickness. Each material has its own gauge chart (nominal thicknesses); check with your supplier."))
-            }
-            Section(tx("Colour and finish")) {
                 Picker(tx("Colour"), selection: b.bind(\.material.colour)) {
                     ForEach(TrimColour.allCases) { Text(TrimNames.colour($0, .device)).tag($0) }
                 }
                 if m.colour == .custom {
                     TextField(tx("Colour name"), text: b.bind(\.material.customColour, undoable: false))
                 }
-                TextField(tx("Manufacturer colour code"), text: b.bind(\.material.colourCode, undoable: false))
-                Picker(tx("Finish"), selection: b.bind(\.material.gloss)) {
-                    ForEach(TrimGloss.allCases) { Text(TrimNames.gloss($0, .device)).tag($0) }
-                }
-                TextField(tx("Texture"), text: b.bind(\.material.texture, undoable: false))
-                Picker(tx("Coating"), selection: b.bind(\.material.coating)) {
-                    ForEach(CoatingSides.allCases) { Text(TrimNames.coating($0, .device)).tag($0) }
-                }
-                Picker(tx("Protective film"), selection: Binding(
-                    get: { m.protectiveFilm.map { $0 ? 1 : 2 } ?? 0 },
-                    set: { v in b.change { $0.material.protectiveFilm = v == 0 ? nil : v == 1 } })) {
-                    Text(tx("Not specified")).tag(0)
-                    Text(tx("Yes")).tag(1)
-                    Text(tx("No")).tag(2)
-                }
             }
-            Section(tx("Notes")) {
+            Section {
                 TextField(tx("Notes for this trim"), text: b.bind(\.notes, undoable: false), axis: .vertical)
-                TextField(tx("Material notes"), text: b.bind(\.material.notes, undoable: false), axis: .vertical)
             }
             Section {
-                TrimValueRow(title: tx("Inside bend radius"), key: "trim.radius", text: fab.insideRadius.map { f.thickness($0) },
-                             placeholder: tx("Not specified"), current: fab.insideRadius, onBegin: b.checkpoint)
-                TrimValueRow(title: tx("K-factor"), key: "trim.k", text: fab.kFactor.map { MeasureFormat.decimal($0, places: 3, suffix: "").text },
-                             placeholder: tx("Not specified"), kind: .number, current: fab.kFactor, onBegin: b.checkpoint)
-                TrimValueRow(title: tx("Hem allowance (per closed hem)"), key: "trim.hemallow", text: fab.hemAllowance.map { f.thickness($0) },
-                             placeholder: tx("Not specified"), current: fab.hemAllowance, onBegin: b.checkpoint)
-                TrimValueRow(title: tx("Maximum stock width"), key: "trim.maxwidth", text: fab.maxStockWidth.map { f.short($0) },
-                             placeholder: tx("Not specified"), current: fab.maxStockWidth, onBegin: b.checkpoint)
-                TrimValueRow(title: tx("Minimum flange"), key: "trim.minflange", text: fab.minFlange.map { f.short($0) },
-                             placeholder: tx("Not specified"), current: fab.minFlange, onBegin: b.checkpoint)
-                TrimValueRow(title: tx("Maximum piece length"), key: "trim.maxpiece", text: fab.maxPieceLength.map { f.long($0) },
-                             placeholder: tx("Not specified"), current: fab.maxPieceLength, onBegin: b.checkpoint)
-                let estimate = TrimFabrication.estimate(item)
-                HStack {
-                    Text(tx("Flat width"))
-                    Spacer()
-                    if let w = estimate.width {
-                        Text("≈ " + f.short(w)).foregroundStyle(.brand)
-                    } else {
-                        Text(tx("Needs shop data")).foregroundStyle(.secondary)
+                Toggle(tx("More details"), isOn: $more)
+            } footer: {
+                if !more { Text(tx("Thickness, colour code, finish, coating, shop data.")) }
+            }
+            if more {
+                Section {
+                    if !TrimGauge.available(m.material).isEmpty { thicknessRow(b, m, f) }
+                    if !presets.isEmpty || m.thickness != nil {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                ForEach(presets, id: \.self) { t in
+                                    Button(f.thickness(t)) { b.change { $0.material.thickness = t } }
+                                        .buttonStyle(.bordered)
+                                        .tint(m.thickness == t ? .brand : .gray)
+                                        .contextMenu {
+                                            Button(tx("Remove preset"), role: .destructive) {
+                                                trims.library.thicknessPresets[m.material.rawValue]?.removeAll { $0 == t }
+                                            }
+                                        }
+                                }
+                                if let t = m.thickness, !presets.contains(t) {
+                                    Button(tx("Save {0} as a preset", f.thickness(t))) {
+                                        trims.library.thicknessPresets[m.material.rawValue, default: []].append(t)
+                                        trims.library.thicknessPresets[m.material.rawValue]?.sort()
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                            }
+                        }
                     }
+                    TextField(tx("Gauge"), text: b.bind(\.material.gauge, undoable: false),
+                              prompt: Text(TrimGauge.label(m) ?? tx("Gauge (as your supplier lists it)")))
+                    TextField(tx("Grade or alloy"), text: b.bind(\.material.grade, undoable: false))
+                    TextField(tx("Manufacturer colour code"), text: b.bind(\.material.colourCode, undoable: false))
+                    Picker(tx("Finish"), selection: b.bind(\.material.gloss)) {
+                        ForEach(TrimGloss.allCases) { Text(TrimNames.gloss($0, .device)).tag($0) }
+                    }
+                    TextField(tx("Texture"), text: b.bind(\.material.texture, undoable: false))
+                    Picker(tx("Coating"), selection: b.bind(\.material.coating)) {
+                        ForEach(CoatingSides.allCases) { Text(TrimNames.coating($0, .device)).tag($0) }
+                    }
+                    Picker(tx("Protective film"), selection: Binding(
+                        get: { m.protectiveFilm.map { $0 ? 1 : 2 } ?? 0 },
+                        set: { v in b.change { $0.material.protectiveFilm = v == 0 ? nil : v == 1 } })) {
+                        Text(tx("Not specified")).tag(0)
+                        Text(tx("Yes")).tag(1)
+                        Text(tx("No")).tag(2)
+                    }
+                    TextField(tx("Material notes"), text: b.bind(\.material.notes, undoable: false), axis: .vertical)
+                } footer: {
+                    Text(tx("Each material has its own gauge chart (nominal thicknesses); check with your supplier."))
                 }
-                if estimate.width == nil && !estimate.missing.isEmpty {
-                    Text(tx("Missing: {0}", estimate.missing.map { tx($0) }.joined(separator: ", "))).font(.caption).foregroundStyle(.secondary)
+                Section {
+                    TrimValueRow(title: tx("Inside bend radius"), key: "trim.radius", text: fab.insideRadius.map { f.thickness($0) },
+                                 placeholder: tx("Not specified"), current: fab.insideRadius, onBegin: b.checkpoint)
+                    TrimValueRow(title: tx("K-factor"), key: "trim.k", text: fab.kFactor.map { MeasureFormat.decimal($0, places: 3, suffix: "").text },
+                                 placeholder: tx("Not specified"), kind: .number, current: fab.kFactor, onBegin: b.checkpoint)
+                    TrimValueRow(title: tx("Hem allowance (per closed hem)"), key: "trim.hemallow", text: fab.hemAllowance.map { f.thickness($0) },
+                                 placeholder: tx("Not specified"), current: fab.hemAllowance, onBegin: b.checkpoint)
+                    TrimValueRow(title: tx("Maximum stock width"), key: "trim.maxwidth", text: fab.maxStockWidth.map { f.short($0) },
+                                 placeholder: tx("Not specified"), current: fab.maxStockWidth, onBegin: b.checkpoint)
+                    TrimValueRow(title: tx("Minimum flange"), key: "trim.minflange", text: fab.minFlange.map { f.short($0) },
+                                 placeholder: tx("Not specified"), current: fab.minFlange, onBegin: b.checkpoint)
+                    TrimValueRow(title: tx("Maximum piece length"), key: "trim.maxpiece", text: fab.maxPieceLength.map { f.long($0) },
+                                 placeholder: tx("Not specified"), current: fab.maxPieceLength, onBegin: b.checkpoint)
+                    let estimate = TrimFabrication.estimate(item)
+                    HStack {
+                        Text(tx("Flat width"))
+                        Spacer()
+                        if let w = estimate.width {
+                            Text("≈ " + f.short(w)).foregroundStyle(.brand)
+                        } else {
+                            Text(tx("Needs shop data")).foregroundStyle(.secondary)
+                        }
+                    }
+                    if estimate.width == nil && !estimate.missing.isEmpty {
+                        Text(tx("Missing: {0}", estimate.missing.map { tx($0) }.joined(separator: ", "))).font(.caption).foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text(tx("Shop data (optional)"))
+                } footer: {
+                    Text(tx("Only used for a flat-width estimate and checks. It's an estimate, not a verified flat pattern — your shop's numbers come first."))
                 }
-            } header: {
-                Text(tx("Shop data (optional)"))
-            } footer: {
-                Text(tx("Only used for a flat-width estimate and checks. It's an estimate, not a verified flat pattern — your shop's numbers come first."))
-            }
-            Section {
-                HStack {
-                    Text(tx("Revision"))
-                    Spacer()
-                    Text("\(item.revision)").foregroundStyle(.secondary)
+                Section {
+                    HStack {
+                        Text(tx("Revision"))
+                        Spacer()
+                        Text("\(item.revision)").foregroundStyle(.secondary)
+                    }
+                } footer: {
+                    Text(tx("The revision goes up when a trim is changed after it was exported."))
                 }
-            } footer: {
-                Text(tx("The revision goes up when a trim is changed after it was exported."))
             }
         }
         .scrollDismissesKeyboard(.interactively)
         .charcoalBackground()
+    }
+
+    private func thicknessRow(_ b: TrimBinder, _ m: MaterialSpec, _ f: TrimFormat) -> some View {
+        TrimValueRow(title: tx("Thickness"), key: "trim.thick", text: m.thickness.map { f.thickness($0) },
+                     placeholder: tx("Not specified"), current: m.thickness, onBegin: b.checkpoint)
     }
 }
 
@@ -175,6 +193,8 @@ struct TrimQuantityForm: View {
     @Environment(CalculatorStore.self) private var calc
     let orderID: UUID
     let itemID: UUID
+    /// Simple by default: how many pieces of what length (or a total length). Runs, overlaps and waste are under "More".
+    @AppStorage("trimQuantityMore") private var more = false
 
     var body: some View {
         let b = TrimBinder(trims: trims, orderID: orderID, itemID: itemID)
@@ -185,11 +205,13 @@ struct TrimQuantityForm: View {
         Form {
             Section {
                 Picker(tx("Order by"), selection: b.bind(\.quantity.method)) {
-                    ForEach(OrderMethod.allCases) { Text(TrimNames.method($0, .device)).tag($0) }
+                    ForEach(OrderMethod.allCases.filter { more || q.method == .coverage || $0 != .coverage }) {
+                        Text(TrimNames.method($0, .device)).tag($0)
+                    }
                 }
                 .pickerStyle(.segmented)
             } footer: {
-                Text(methodHelp(q.method))
+                if more { Text(methodHelp(q.method)) }
             }
             switch q.method {
             case .linear:
@@ -201,10 +223,12 @@ struct TrimQuantityForm: View {
                 ForEach(q.runs.indices, id: \.self) { r in
                     runSection(b, q, r, f)
                 }
-                Section {
-                    Button(tx("Add a separate run"), systemImage: "plus") { b.change { $0.quantity.runs.append(TrimRun()) } }
-                } footer: {
-                    Text(tx("Overlaps are only taken off between pieces of the same run."))
+                if more {
+                    Section {
+                        Button(tx("Add a separate run"), systemImage: "plus") { b.change { $0.quantity.runs.append(TrimRun()) } }
+                    } footer: {
+                        Text(tx("Overlaps are only taken off between pieces of the same run."))
+                    }
                 }
             case .coverage:
                 Section {
@@ -231,27 +255,36 @@ struct TrimQuantityForm: View {
                     Button(tx("Add a separate run"), systemImage: "plus") { b.change { $0.quantity.runs.append(TrimRun()) } }
                 }
             }
-            Section(tx("Joints and waste")) {
-                if q.method != .linear {
-                    TrimValueRow(title: tx("Overlap per joint"), key: "trim.qty.overlap", text: f.short(q.overlap),
-                                 current: q.overlap, onBegin: b.checkpoint)
-                }
-                TrimValueRow(title: tx("Waste allowance"), key: "trim.qty.waste", text: f.percent(q.wastePercent),
-                             kind: .number, current: q.wastePercent, onBegin: b.checkpoint)
-            }
-            Section(tx("Totals")) {
-                if q.method != .linear { total(tx("Total pieces"), "\(s.pieces)") }
-                total(tx("Total ordered"), f.linear(s.ordered) + (s.ordered > 0 ? "  (\(f.long(s.ordered)))" : ""), bold: true)
-                if q.method != .linear && s.joints > 0 {
-                    total(tx("Joints"), "\(s.joints) × \(f.short(q.overlap)) = \(f.short(s.overlapTotal))")
-                    total(tx("Installed coverage"), f.long(s.coverage))
-                }
-                if let excess = s.excess { total(tx("Extra over what's needed"), f.long(excess)) }
-                if q.wastePercent > 0 { total(tx("With {0} waste", f.percent(q.wastePercent)), f.linear(s.orderedWithWaste)) }
+            Section {
+                total(tx("Total ordered"), f.linear(s.orderedWithWaste) + (s.orderedWithWaste > 0 ? "  (\(f.long(s.orderedWithWaste)))" : ""), bold: true)
                 ForEach(Array(TrimValidation.quantityIssues(q, maxPiece: item.fabrication.maxPieceLength).enumerated()), id: \.offset) { _, issue in
                     Label(issue.text(.device), systemImage: issue.severity == .error ? "xmark.octagon.fill" : "exclamationmark.circle.fill")
                         .font(.footnote)
                         .foregroundStyle(issue.severity == .error ? Color.red : Color.brand)
+                }
+            }
+            Section {
+                Toggle(tx("More options"), isOn: $more)
+            } footer: {
+                if !more { Text(tx("Several lengths, separate runs, overlaps and waste.")) }
+            }
+            if more {
+                Section(tx("Joints and waste")) {
+                    if q.method != .linear {
+                        TrimValueRow(title: tx("Overlap per joint"), key: "trim.qty.overlap", text: f.short(q.overlap),
+                                     current: q.overlap, onBegin: b.checkpoint)
+                    }
+                    TrimValueRow(title: tx("Waste allowance"), key: "trim.qty.waste", text: f.percent(q.wastePercent),
+                                 kind: .number, current: q.wastePercent, onBegin: b.checkpoint)
+                }
+                Section(tx("Totals")) {
+                    if q.method != .linear { total(tx("Total pieces"), "\(s.pieces)") }
+                    total(tx("Before waste"), f.linear(s.ordered))
+                    if q.method != .linear && s.joints > 0 {
+                        total(tx("Joints"), "\(s.joints) × \(f.short(q.overlap)) = \(f.short(s.overlapTotal))")
+                        total(tx("Installed coverage"), f.long(s.coverage))
+                    }
+                    if let excess = s.excess { total(tx("Extra over what's needed"), f.long(excess)) }
                 }
             }
         }
@@ -294,15 +327,17 @@ struct TrimQuantityForm: View {
                 TrimValueRow(title: tx("Length each"), key: "trim.qty.r.\(r).g.\(g).len", text: f.long(group.length),
                              current: group.length, onBegin: b.checkpoint)
                 stockChips(f) { len in b.change { $0.quantity.runs[r].groups[g].length = len } }
-                Button(tx("Remove this length"), role: .destructive) { b.change { $0.quantity.runs[r].groups.remove(at: g) } }
-                    .font(.footnote)
+                if q.runs[r].groups.count > 1 {
+                    Button(tx("Remove this length"), role: .destructive) { b.change { $0.quantity.runs[r].groups.remove(at: g) } }
+                        .font(.footnote)
+                }
             }
-            Button(tx("Add a piece length"), systemImage: "plus") {
+            if more { Button(tx("Add a piece length"), systemImage: "plus") {
                 // Sheets are 10' long: start new pieces at 10' when that's one of the stock lengths.
                 let presets = trims.library.stockPresets
                 let length = presets.contains(120) ? 120 : (presets.first ?? 120)
                 b.change { $0.quantity.runs[r].groups.append(PieceGroup(count: 1, length: length)) }
-            }
+            } }
             if q.runs.count > 1 {
                 Button(tx("Remove run"), role: .destructive) { b.change { $0.quantity.runs.remove(at: r) } }
             }
@@ -322,7 +357,7 @@ struct TrimQuantityForm: View {
                             Button(tx("Remove preset"), role: .destructive) { trims.library.stockPresets.removeAll { $0 == len } }
                         }
                 }
-                Menu {
+                if more { Menu {
                     ForEach([72.0, 96, 120, 126, 144, 168, 192, 240], id: \.self) { len in
                         if !trims.library.stockPresets.contains(len) {
                             Button(f.long(len)) { trims.library.stockPresets.append(len); trims.library.stockPresets.sort() }
@@ -331,7 +366,7 @@ struct TrimQuantityForm: View {
                 } label: {
                     Label(tx("Preset"), systemImage: "plus")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.bordered) }
             }
         }
     }

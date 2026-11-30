@@ -44,6 +44,8 @@ struct TrimDemoRoot: View {
                     case "order": TrimOrderView(orderID: id).navigationDestination(for: TrimRoute.self) { TrimHomeView.destination($0) }
                     case "export":
                         TrimPDFPreview(url: pdf(order)).ignoresSafeArea(edges: .bottom)
+                    case "material", "quantity":
+                        TrimItemScreen(orderID: id, itemID: order.items[0].id, startTab: screen == "material" ? 1 : 2)
                     default: TrimItemScreen(orderID: id, itemID: order.items[screen == "cap" || screen == "keypad" ? 3 : 0].id)
                     }
                 } else {

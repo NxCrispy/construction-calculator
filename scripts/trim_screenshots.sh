@@ -49,6 +49,8 @@ shot editor -trimDemo editor
 shot cap -trimDemo cap
 shot keypad -trimDemo keypad
 shot export -trimDemo export
+shot material -trimDemo material
+shot quantity -trimDemo quantity
 shot editor-fr -trimDemo cap -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot export-fr -trimDemo export -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot home-again -trimDemo home
