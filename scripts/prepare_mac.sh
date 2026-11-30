@@ -11,7 +11,7 @@ fi
 xcodegen generate --spec project.yml
 mkdir -p build/logs build/artifacts
 # Calculator engine tests: fractions, units, conversions, history.
-swiftc ios/Engine/*.swift tests/main.swift tests/TrimTests.swift -o build/engine-tests
+swiftc ios/Engine/*.swift tests/main.swift tests/TrimTests.swift tests/WallTests.swift -o build/engine-tests
 build/engine-tests | tee build/logs/engine-tests.log
 # Trim Designer: shared renderer and PDF export (writes sample drawings and PDFs for review).
 swiftc ios/Engine/*.swift ios/Render/*.swift tests/render/*.swift -o build/trim-render

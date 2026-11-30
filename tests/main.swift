@@ -271,6 +271,7 @@ check(panels?.columnWidths == [31, 62, 31] && panels?.columnStarts == [6, 41, 10
 check(Tools.pattern("1 2 1") == [1, 2, 1] && Tools.pattern("2,1") == [2, 1] && Tools.pattern("a") == nil, "panel pattern")
 
 runTrimTests()
+runWallTests()
 
 print(failures == 0 ? "All engine tests passed." : "\(failures) engine test(s) failed.")
 exit(failures == 0 ? 0 : 1)
