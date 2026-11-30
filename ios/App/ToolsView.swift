@@ -33,7 +33,7 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .stairs: return "Steps, riser, tread, stringer"
         case .pitch: return tx("Pitch, angle, rafter, overhang, cut angles")
-        case .diagonal: return "Check a corner for square"
+        case .diagonal: return tx("Missing side, check a corner, square a layout")
         case .layout: return "Stud and joist marks on center"
         case .even: return tx("Balusters, pickets, slats: level or stairs")
         case .panels: return tx("Picture frames, grids, board and batten, slats")
@@ -443,104 +443,6 @@ struct StairsTool: View {
             if let lower = r.lowerStringer { ResultRow("Lower stringer", store.length(lower)) }
             if let upper = r.upperStringer { ResultRow("Upper stringer", store.length(upper)) }
         }
-    }
-}
-
-// MARK: - Diagonal / square
-
-struct DiagonalTool: View {
-    @Environment(CalculatorStore.self) private var store
-
-    private static let keys = ["diag.a", "diag.b", "diag.c"]
-    private static let imperialPresets: [(String, Double, Double)] = [
-        ("3 · 4 · 5 ft", 36.0, 48.0),
-        ("6 · 8 · 10 ft", 72.0, 96.0),
-        ("9 · 12 · 15 ft", 108.0, 144.0),
-    ]
-    private static let mm: Double = 1.0 / 25.4
-    private static let metricPresets: [(String, Double, Double)] = [
-        ("0.6 · 0.8 · 1 m", 600.0 * mm, 800.0 * mm),
-        ("1.2 · 1.6 · 2 m", 1200.0 * mm, 1600.0 * mm),
-        ("3 · 4 · 5 m", 3000.0 * mm, 4000.0 * mm),
-    ]
-
-    var body: some View {
-        let values = store.toolValues
-        // The 2 boxes you typed into most recently decide the 3rd, which always updates.
-        let given = Array(store.diagonalOrder.filter { values[$0] != nil }.suffix(2))
-        let solve = given.count == 2 ? Self.keys.first { !given.contains($0) } : nil
-        let pick: (String) -> Double? = { given.contains($0) ? values[$0]?.value : nil }
-        let t = solve == nil ? nil : Tools.triangle(sideA: pick("diag.a"), sideB: pick("diag.b"), diagonal: pick("diag.c"))
-        let worked: [String: Double] = t.map { ["diag.a": $0.sideA, "diag.b": $0.sideB, "diag.c": $0.diagonal] } ?? [:]
-        let measured = values["diag.measured"]?.value
-        let off: Double? = (t != nil && measured != nil) ? measured! - t!.diagonal : nil
-        let presets = store.isMetric ? Self.metricPresets : Self.imperialPresets
-        let order = [ToolField(key: "diag.a", title: "Side A"), ToolField(key: "diag.b", title: "Side B"),
-                     ToolField(key: "diag.c", title: "Diagonal"), ToolField(key: "diag.measured", title: "Measured diagonal")]
-
-        return Form {
-            Section {
-                SystemPicker()
-                ToolDiagram(aspect: 1.4, labels: [
-                    label("diag.a", "Side A", 0.46, 0.9, solve: solve, worked: worked),
-                    label("diag.b", "Side B", 0.88, 0.5, solve: solve, worked: worked),
-                    label("diag.c", "Diagonal", 0.36, 0.4, solve: solve, worked: worked),
-                ]) { s in
-                    s.stroke([(0.12, 0.8), (0.12, 0.2), (0.8, 0.2)], width: 1.5, color: Color.measure, dashed: true)
-                    s.fill([(0.12, 0.8), (0.8, 0.8), (0.8, 0.2)])
-                    s.stroke([(0.12, 0.8), (0.8, 0.8), (0.8, 0.2), (0.12, 0.8)])
-                    s.rightAngle(at: (0.8, 0.8), towardX: -1, towardY: -1)
-                    s.dimension((0.12, 0.9), (0.8, 0.9))
-                    s.dimension((0.88, 0.2), (0.88, 0.8))
-                }
-                .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-                HStack(spacing: 8) {
-                    ForEach(presets, id: \.0) { preset in
-                        Button(preset.0) {
-                            store.toolEdit = nil
-                            store.toolValues["diag.a"] = Quantity(value: preset.1, dimension: 1)
-                            store.toolValues["diag.b"] = Quantity(value: preset.2, dimension: 1)
-                            store.toolValues["diag.c"] = nil
-                            store.diagonalOrder = ["diag.a", "diag.b"]
-                        }
-                        .buttonStyle(.bordered)
-                        .font(.caption)
-                    }
-                }
-                .tint(.brand)
-            } footer: {
-                Text("Fill in any 2 and the 3rd updates. Change a box and the other one keeps up.")
-            }
-            Section {
-                MeasureField(title: "Measured diagonal", key: "diag.measured", placeholder: "Optional")
-                if let off {
-                    if abs(off) <= 1.0 / 32 {
-                        ResultRow("Your corner", "Square", highlight: true)
-                    } else {
-                        ResultRow(off > 0 ? "Too long by" : "Too short by", store.length(abs(off)), warning: true)
-                    }
-                }
-            } header: {
-                Text("Check a corner for square")
-            } footer: {
-                Text("Measure corner to corner on site and enter it here to see how far out of square you are.")
-            }
-        }
-        .navigationTitle("Diagonal / square")
-        .charcoalBackground()
-        .toolKeypad(order)
-        .onDisappear { store.toolEdit = nil }
-    }
-
-    /// The box you didn't type in shows the worked-out value; you can still tap it to type over it.
-    private func label(_ key: String, _ title: String, _ x: Double, _ y: Double,
-                       solve: String?, worked: [String: Double]) -> DiagramLabel {
-        if key == solve {
-            let value = worked[key]
-            return store.resultLabel(key, title, x, y, value.map { store.length($0) }, editKey: key,
-                                     prefill: value.map { Quantity(value: $0, dimension: 1) })
-        }
-        return store.inputLabel(key, title, x, y)
     }
 }
 

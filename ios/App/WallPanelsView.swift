@@ -286,9 +286,9 @@ struct WallPanelsTool: View {
         let s: Double, ox: Double, oy: Double
         init(_ w: Double, _ h: Double, aspect: Double) {
             self.w = w; self.h = h; self.aspect = aspect
-            s = min(0.8 * aspect / w, 0.72 / h)
+            s = min(0.8 * aspect / w, 0.68 / h)
             ox = (aspect - w * s) / 2 + 0.02 * aspect
-            oy = 0.08
+            oy = 0.15
         }
         /// x from the left, y up from the bottom → drawing fractions.
         func p(_ x: Double, _ y: Double) -> Sketch.P { ((ox + x * s) / aspect, oy + (h - y) * s) }
@@ -381,7 +381,7 @@ struct WallPanelsTool: View {
                 if style == .frames || style == .grid {
                     for (i, o) in l.openings.filter({ $0.column == 0 }).enumerated() {
                         let p = f.p(o.x + o.w / 2, o.y + o.h * 0.25)
-                        out.append(store.resultLabel("h\(i)", "", p.0, p.1, "↕ " + store.length(o.h), bare: true))
+                        out.append(store.resultLabel("h\(i)", "", p.0, p.1, "⇕ " + store.length(o.h), bare: true))
                     }
                 }
             }
@@ -399,7 +399,7 @@ struct WallPanelsTool: View {
             for (i, m) in shown {
                 let x = fromRight ? l.width - m : m
                 let p = f.p(x, l.height)
-                out.append(store.resultLabel("m\(i)", "", p.0, p.1 - 0.045 - Double(i % 2) * 0.045, store.length(m), bare: true))
+                out.append(store.resultLabel("m\(i)", "", p.0, p.1 - 0.04 - Double(i % 2) * 0.05, store.length(m), bare: true))
             }
         default: break
         }

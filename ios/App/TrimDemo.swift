@@ -270,3 +270,32 @@ struct EvenDemoRoot: View {
         }
     }
 }
+
+/// Diagonal / square screenshots: the spec's three examples.
+struct DiagDemoRoot: View {
+    @Environment(CalculatorStore.self) private var store
+    let screen: String
+    @State private var ready = false
+
+    var body: some View {
+        NavigationStack {
+            if ready { DiagonalTool() } else { ProgressView() }
+        }
+        .onAppear {
+            guard !ready else { return }
+            let d = UserDefaults.standard
+            func set(_ k: String, _ v: Double) { store.toolValues[k] = Quantity(value: v, dimension: 1) }
+            store.isMetric = false
+            d.set(0.125, forKey: "diag.tol")
+            switch screen {
+            case "diag-corner":
+                d.set(1, forKey: "diag.mode"); set("diag.sa", 36); set("diag.sb", 48); set("diag.measured", 60.5)
+            case "diag-layout":
+                d.set(2, forKey: "diag.mode"); set("diag.len", 192); set("diag.wid", 144); set("diag.d1", 240.25); set("diag.d2", 239.75)
+            default:
+                d.set(0, forKey: "diag.mode"); d.set("diagonal", forKey: "diag.solve"); set("diag.a", 144); set("diag.b", 108)
+            }
+            ready = true
+        }
+    }
+}

@@ -62,5 +62,8 @@ shot roof-span -trimDemo roof-span
 shot roof-rise -trimDemo roof-rise
 shot even-level -trimDemo even-level
 shot even-stairs -trimDemo even-stairs
+shot diag-diagonal -trimDemo diag-diagonal
+shot diag-corner -trimDemo diag-corner
+shot diag-layout -trimDemo diag-layout
 shot home-again -trimDemo home
 xcrun simctl shutdown "$DEV" || true
