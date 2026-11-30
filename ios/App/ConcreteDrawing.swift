@@ -205,7 +205,8 @@ struct ConcreteScene {
                     for e in f.edges { s.stroke([pr.p(e.0), pr.p(e.1)], width: 1, color: Color.gray.opacity(0.8)) }
                 case .opening:
                     s.fill(pts, color: Color.drawing)
-                    for e in f.edges { s.stroke([pr.p(e.0), pr.p(e.1)], width: 1, color: Color.brand.opacity(0.7), dashed: true) }
+                    s.fill(pts, color: Color.black.opacity(0.35))
+                    for e in f.edges { s.stroke([pr.p(e.0), pr.p(e.1)], width: 1.2, color: Color.brand.opacity(0.85)) }
                 case .post:
                     s.fill(pts, color: Color.drawing)
                     s.fill(pts, color: Color.white.opacity(f.tint + 0.06))

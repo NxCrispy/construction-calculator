@@ -368,7 +368,7 @@ struct ConcreteSetup {
                         let cx = l * (Double(i) + 0.5) / Double(openings)
                         sc.solids.append(.box(cx - w / 2, 0, (h - oh) / 2, cx + w / 2, t, (h + oh) / 2, .opening))
                     }
-                    let cx = l * 0.5 / Double(openings)
+                    let cx = l * (Double(openings) - 0.5) / Double(openings)
                     dim(V3(cx - w / 2, t, (h + oh) / 2), V3(cx + w / 2, t, (h + oh) / 2), V3(0, 0, h * 0.12), "cc.owid")
                     dim(V3(cx + w / 2, t, (h - oh) / 2), V3(cx + w / 2, t, (h + oh) / 2), V3(w * 0.25, 0, 0), "cc.ohei")
                 }
@@ -402,15 +402,16 @@ struct ConcreteSetup {
             let g = max(l, w) * 0.1
             dim(V3(0, w, t), V3(l, w, t), V3(0, g, 0), "cc.len")
             dim(V3(l, 0, t), V3(l, w, t), V3(g, 0, 0), "cc.wid")
-            dim(V3(0, w, 0), V3(0, w, t), V3(-g * 0.7, 0, 0), "cc.thick")
+            dim(V3(l, 0, 0), V3(l, 0, t), V3(g * 0.45, 0, 0), "cc.thick")
             if !e.isEmpty {
-                let fx: Double = e.contains(.north) ? 0 : l
-                dim(V3(l, w, below), V3(l, w, t), V3(g * 0.7, 0, 0), "cc.edep")
-                if e.contains(.north) {
-                    dim(V3(fx, w - b, below), V3(fx, w, below), V3(-g * 0.4, 0, 0), "cc.ewid")
+                dim(V3(0, w, below), V3(0, w, t), V3(-g * 0.7, 0, 0), "cc.edep")
+                if e.contains(.east) {
+                    dim(V3(l - b, w, below), V3(l, w, below), V3(0, g * 0.5, 0), "cc.ewid")
+                } else if e.contains(.north) {
+                    dim(V3(l, w - b, below), V3(l, w, below), V3(g * 0.5, 0, 0), "cc.ewid")
                 } else {
-                    let ex = e.contains(.east) ? l - b : 0
-                    dim(V3(ex, w, below), V3(ex + b, w, below), V3(0, g * 0.4, 0), "cc.ewid")
+                    let ex = e.contains(.west) ? 0.0 : l - b
+                    dim(V3(ex, 0, t), V3(ex + b, 0, t), V3(0, -g * 0.5, 0), "cc.ewid")
                 }
             }
             sc.resultAt = V3(l / 2, w / 2, t)
@@ -439,11 +440,11 @@ struct ConcreteSetup {
                     sc.solids.append(.box(r - p / 2, r - p / 2, h - emb, r + p / 2, r + p / 2, h, .hidden))
                 }
                 dim(V3(r - p / 2, r + p / 2, h + above), V3(r + p / 2, r + p / 2, h + above), V3(0, g * 0.5, 0), "cc.post")
-                dim(V3(r - p / 2, r - p / 2, h - emb), V3(r - p / 2, r - p / 2, h), V3(-r - g * 0.8, 0, 0), "cc.embed")
+                dim(V3(r - p / 2, r - p / 2, h - emb), V3(r - p / 2, r - p / 2, h), V3(-r - g * 0.9, 0, 0), "cc.embed")
             }
-            dim(V3(0, dia, h), V3(dia, dia, h), V3(0, g * 0.5, 0), "cc.hdia")
-            dim(V3(dia, r, 0), V3(dia, r, h), V3(g, 0, 0), "cc.hdep")
-            if gr > 0 { dim(V3(0, r, 0), V3(0, r, gr), V3(-g, 0, 0), "cc.grav") }
+            dim(V3(0, dia, 0), V3(dia, dia, 0), V3(0, g * 0.7, 0), "cc.hdia")
+            dim(V3(dia, r, 0), V3(dia, r, h), V3(g * 1.3, 0, 0), "cc.hdep")
+            if gr > 0 { dim(V3(dia, r, 0), V3(dia, r, gr), V3(g * 0.5, 0, 0), "cc.grav") }
             sc.resultAt = V3(r, r, h * 0.6)
         }
         return sc
@@ -483,9 +484,9 @@ struct ConcreteSetup {
             if base > 0 { sc.solids.append(.box(run - back, 0, 0, run, w, base)) }
             if stairTop == .landing { dim(V3(-(back - run), w, top + base), V3(0, w, top + base), V3(0, g, 0), "cc.land") }
             if base > 0 { dim(V3(run, w, 0), V3(run, w, base), V3(g * 0.6, 0, 0), "cc.base") }
-            dim(V3(run - t, w, r + base), V3(run, w, r + base), V3(0, g, 0), "cc.tread")
-            dim(V3(run, 0, base), V3(run, 0, r + base), V3(g * 0.6, 0, 0), "cc.riser")
-            dim(V3(run, 0, base), V3(run, w, base), V3(g * 0.6, 0, -r), "cc.swid")
+            dim(V3(run - t, w, base), V3(run, w, base), V3(0, g, 0), "cc.tread")
+            dim(V3(run, w, base), V3(run, w, r + base), V3(g * 0.7, 0, 0), "cc.riser")
+            dim(V3(run - back, 0, top + base), V3(run - back, w, top + base), V3(-g * 0.7, 0, 0), "cc.swid")
             sc.resultAt = V3(run * 0.4, w / 2, top + base)
         case .stairFill:
             let c = d("cc.sthk"), m = r / t, drop = c * (1 + m * m).squareRoot()
@@ -505,19 +506,19 @@ struct ConcreteSetup {
             } else {
                 sc.solids = [.profile(flip(outline + [(run, Double(n) * r), (run, 0)]), width: w)]
             }
-            dim(V3(run - t, w, r), V3(run, w, r), V3(0, g, 0), "cc.tread")
-            dim(V3(run, 0, 0), V3(run, 0, r), V3(g * 0.6, 0, 0), "cc.riser")
+            dim(V3(run - t, w, 0), V3(run, w, 0), V3(0, g, 0), "cc.tread")
+            dim(V3(run, w, 0), V3(run, w, r), V3(g * 0.7, 0, 0), "cc.riser")
             dim(V3(0, w, Double(n) * r - c), V3(0, w, Double(n) * r), V3(-g * 0.6, 0, 0), "cc.sthk")
-            dim(V3(run, 0, 0), V3(run, w, 0), V3(g * 0.6, 0, -r), "cc.swid")
+            dim(V3(0, 0, Double(n) * r), V3(0, w, Double(n) * r), V3(-g * 0.7, 0, g * 0.3), "cc.swid")
             sc.resultAt = V3(run * 0.4, w / 2, Double(n) * r)
         default:
             let c = d("cc.waist"), m = r / t, drop = c * (1 + m * m).squareRoot()
             let pts: [(Double, Double)] = [(0.0, -drop)] + outline.dropFirst() + [(run, Double(n) * r - drop)]
             sc.solids = [.profile(flip(Array(pts)), width: w)]
-            dim(V3(run - t, w, r), V3(run, w, r), V3(0, g, 0), "cc.tread")
-            dim(V3(run, 0, 0), V3(run, 0, r), V3(g * 0.6, 0, 0), "cc.riser")
-            dim(V3(run, w, -drop), V3(run, w, 0), V3(g * 0.5, 0, 0), "cc.waist")
-            dim(V3(run, 0, -drop), V3(run, w, -drop), V3(g * 0.6, 0, -r), "cc.swid")
+            dim(V3(run - t, w, r), V3(run, w, r), V3(0, g, g * 0.3), "cc.tread")
+            dim(V3(run, w, 0), V3(run, w, r), V3(g * 0.7, 0, 0), "cc.riser")
+            dim(V3(run, w, -drop), V3(run, w, 0), V3(0, g * 0.6, 0), "cc.waist")
+            dim(V3(0, 0, Double(n) * r), V3(0, w, Double(n) * r), V3(-g * 0.7, 0, g * 0.3), "cc.swid")
             sc.resultAt = V3(run * 0.4, w / 2, Double(n) * r)
         }
     }
