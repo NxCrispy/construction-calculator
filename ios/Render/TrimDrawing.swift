@@ -69,6 +69,9 @@ struct TrimDrawOptions {
     var showHidden = false
     /// Order sheet: each length written right beside its section (no dimension lines), so the trim can be drawn big.
     var legLabels = false
+    /// Order sheet: the metal itself sits in the middle of the box (top to bottom and left to right); the measurements
+    /// and the colour label only limit how big it can be drawn.
+    var centreShape = false
 }
 
 struct TrimDimensionMark {
@@ -127,9 +130,17 @@ struct TrimLayout {
     }
 
     /// Bounds of everything drawn, in view points.
+    /// Middle of the metal as drawn (hems and folds included), without any text.
+    var shapeCenter: CGPoint? {
+        let pts = main + startHem + endHem + sheet
+        guard let x0 = pts.map(\.x).min(), let x1 = pts.map(\.x).max(), let y0 = pts.map(\.y).min(), let y1 = pts.map(\.y).max()
+        else { return nil }
+        return CGPoint(x: (x0 + x1) / 2, y: (y0 + y1) / 2)
+    }
+
     var drawnBounds: CGRect {
         var r = CGRect.null
-        for p in main + startHem + endHem { r = r.union(CGRect(x: p.x, y: p.y, width: 0, height: 0)) }
+        for p in main + startHem + endHem + sheet { r = r.union(CGRect(x: p.x, y: p.y, width: 0, height: 0)) }
         for d in dimensions { r = r.union(d.textRect).union(CGRect(origin: d.a, size: .zero)).union(CGRect(origin: d.b, size: .zero)) }
         for a in angles { r = r.union(a.textRect) }
         if finishText != nil { r = r.union(finishLabelRect) }
@@ -162,7 +173,13 @@ struct TrimLayout {
         for _ in 0..<24 {
             let d = layout.drawnBounds
             guard !d.isNull, d.width > 1, d.height > 1 else { break }
-            let factor = min(rect.width / d.width, rect.height / d.height) * 0.98
+            var factor = min(rect.width / d.width, rect.height / d.height) * 0.98
+            if options.centreShape, let c = layout.shapeCenter {
+                // Room needed on the wider side of the shape, each way, so it still fits once centred.
+                let hw = max(c.x - d.minX, d.maxX - c.x), hh = max(c.y - d.minY, d.maxY - c.y)
+                guard hw > 0.5, hh > 0.5 else { break }
+                factor = min(rect.width / 2 / hw, rect.height / 2 / hh) * 0.98
+            }
             if factor > 0.99 && factor < 1.05 { break }
             let next = max(view.scale * min(max(factor, 0.5), 1.6), firstScale * 0.05)
             if abs(next - view.scale) < 1e-6 { break }
@@ -170,7 +187,11 @@ struct TrimLayout {
             layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
         }
         let d = layout.drawnBounds
-        if !d.isNull {
+        if options.centreShape, let c = layout.shapeCenter {
+            view.offset.x += rect.midX - c.x
+            view.offset.y += rect.midY - c.y
+            layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
+        } else if !d.isNull {
             view.offset.x += rect.midX - d.midX
             view.offset.y += rect.midY - d.midY
             layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)

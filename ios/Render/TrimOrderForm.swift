@@ -280,6 +280,7 @@ enum TrimOrderForm {
         opts.dimensions = true
         opts.clean = true
         opts.legLabels = options.formLegLabels
+        opts.centreShape = true
         // The section lengths and angles are what gets bent: overall sizes would only crowd the small box.
         var drawn = item
         drawn.profile.showOverall = false

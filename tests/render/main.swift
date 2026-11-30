@@ -166,9 +166,17 @@ for t in TrimTemplate.allCases where t != .custom {
     let box = CGRect(x: 0, y: 0, width: 131, height: 118)
     var clean = TrimDrawOptions()
     clean.clean = true
+    clean.centreShape = true
     let layout = TrimLayout.fitted(it, in: box, format: TrimFormat(precision: 16, marks: true, language: .en), language: .en,
                                    fontSize: 6, options: clean)
     check(box.insetBy(dx: -1.5, dy: -1.5).contains(layout.drawnBounds), "form box: \(t.rawValue) fits")
+    if let c = layout.shapeCenter {
+        check(abs(c.x - box.midX) < 0.5 && abs(c.y - box.midY) < 0.5, "form box: \(t.rawValue) metal centred (\(c))")
+    }
+    // As big as it can be: the text reaches close to the box on at least one side.
+    let d = layout.drawnBounds
+    let slack = min(d.minX - box.minX, box.maxX - d.maxX, d.minY - box.minY, box.maxY - d.maxY)
+    check(slack < 8, "form box: \(t.rawValue) drawn as big as fits (slack \(slack))")
     if layout.finishText != nil {
         let r = layout.finishLabelRect, end = layout.finishLeaderEnd
         let edge = CGPoint(x: min(max(end.x, r.minX), r.maxX), y: min(max(end.y, r.minY), r.maxY))
