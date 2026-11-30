@@ -185,18 +185,33 @@ struct TrimLayout {
         // Grows or shrinks the drawing until what `measure` covers just fits (labels keep their size, so in a small
         // box this takes a few steps), then places it.
         func fit(_ options: TrimDrawOptions, measure: (TrimLayout) -> CGRect) -> TrimLayout {
-            var view = start
-            var layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
-            for _ in 0..<24 {
-                let d = measure(layout)
-                guard !d.isNull, d.width > 1, d.height > 1 else { break }
-                let factor = min(rect.width / d.width, rect.height / d.height) * 0.98
-                if factor > 0.99 && factor < 1.03 { break }
-                let next = max(view.scale * min(max(factor, 0.5), 1.6), start.scale * 0.05)
-                if abs(next - view.scale) < 1e-6 { break }
-                view = view.withScale(next, in: rect, bounds: b)
-                layout = TrimLayout(item, view: view, format: format, language: language, fontSize: fontSize, options: options)
+            func make(_ s: CGFloat) -> TrimLayout {
+                TrimLayout(item, view: start.withScale(s, in: rect, bounds: b), format: format, language: language,
+                           fontSize: fontSize, options: options)
             }
+            func fill(_ l: TrimLayout) -> CGFloat {
+                let d = measure(l)
+                guard !d.isNull, d.width > 1, d.height > 1 else { return 0 }
+                return min(rect.width / d.width, rect.height / d.height)
+            }
+            // Try sizes from small to large and keep the biggest that fits. When short sections are crowded, a
+            // smaller drawing pushes the measurements further out, so shrinking to make room can run away; this can't.
+            var fits: CGFloat?
+            var best: (scale: CGFloat, fill: CGFloat) = (start.scale, -1)
+            for k in 0..<21 {
+                let s = start.scale * 0.3 * pow(1.18, CGFloat(k))
+                let f = fill(make(s))
+                if f >= 0.98 { fits = s }
+                if f > best.fill { best = (s, f) }
+            }
+            var scale = best.scale
+            if let s = fits {
+                var lo = s, hi = s * 1.18
+                for _ in 0..<5 { let m = (lo + hi) / 2; if fill(make(m)) >= 0.98 { lo = m } else { hi = m } }
+                scale = lo
+            }
+            var view = start.withScale(scale, in: rect, bounds: b)
+            let layout = make(scale)
             let d = measure(layout)
             guard !d.isNull else { return layout }
             var shift = CGPoint(x: rect.midX - d.midX, y: rect.midY - d.midY)

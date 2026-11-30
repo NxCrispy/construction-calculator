@@ -159,6 +159,31 @@ big.items = (0..<12).map { k in item(TrimTemplate.allCases[k % 13], "Trim \(k + 
 check(PDFDocument(data: TrimPDF.make(big, options: TrimPDFOptions(layout: .form)))?.pageCount == 2, "form: 12 trims on 2 pages")
 let installPages = PDFDocument(data: TrimPDF.make(big, options: TrimPDFOptions(layout: .detailed)))?.pageCount ?? 0
 check(installPages <= 3, "install sheet: 12 trims on 3 pages or fewer (\(installPages))")
+// Short sections crowded together (a base flashing like a user's) still fill the box instead of collapsing.
+do {
+    var it = item(.dripEdge, "Base flashing")
+    let lengths = [4, 3, 0.375, 2.25, 0.5, 0.375, 0.5]
+    let bends: [(Double, TrimTurn)] = [(95, .right), (105, .right), (95, .left), (90, .left), (90, .right), (90, .right)]
+    it.profile.segments = lengths.enumerated().map { i, l in
+        TrimSegment(length: l, bend: i == 0 ? nil : TrimBend(included: bends[i - 1].0, turn: bends[i - 1].1))
+    }
+    it.profile.heading = 90
+    it.profile.startHem = nil
+    it.profile.endHem = nil
+    for (name, box, size, paper) in [("order box", CGRect(x: 0, y: 0, width: 131, height: 118), CGFloat(6), true),
+                                     ("editor", CGRect(x: 0, y: 0, width: 370, height: 330), CGFloat(16), false)] {
+        var o = TrimDrawOptions()
+        o.clean = paper
+        o.paperLabels = !paper
+        o.centreShape = true
+        let l = TrimLayout.fitted(it, in: box, format: TrimFormat(precision: 16, marks: true, language: .en), language: .en,
+                                  fontSize: size, options: o)
+        let xs = l.main.map(\.x), ys = l.main.map(\.y)
+        let fill = max((xs.max()! - xs.min()!) / box.width, (ys.max()! - ys.min()!) / box.height)
+        check(fill > 0.4, "crowded trim, \(name): drawn big (\(Int(fill * 100))% of the box)")
+    }
+}
+
 // Every template fits a small order-form box.
 for t in TrimTemplate.allCases where t != .custom {
     var it = item(t)
