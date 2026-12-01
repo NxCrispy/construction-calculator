@@ -152,14 +152,18 @@ struct TrimLayout {
         } else {
             t = tr("VENTED", language)
         }
-        switch seg.ventStyle {
-        case .hatch: break
-        case .holes: t += " · " + tr("HOLES", language)
-        case .slots: t += " · " + tr("SLOTS", language)
-        case .louvers: t += " · " + tr("LOUVERS", language)
-        }
+        // The hole spec says it all when there is one (1/4" HOLES @ 1/2" O.C.); otherwise the kind of vent.
         let note = seg.ventNote.trimmingCharacters(in: .whitespaces)
-        if !note.isEmpty { t += " · " + note.uppercased() }
+        if !note.isEmpty {
+            t += " · " + note.uppercased()
+        } else {
+            switch seg.ventStyle {
+            case .hatch: break
+            case .holes: t += " · " + tr("HOLES", language)
+            case .slots: t += " · " + tr("SLOTS", language)
+            case .louvers: t += " · " + tr("LOUVERS", language)
+            }
+        }
         return t
     }
 
