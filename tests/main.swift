@@ -125,6 +125,39 @@ check(fresh.history[0].steps == [calc.history[1].step], "using an answer from hi
 fresh.edit(calc.history[1])
 check(fresh.tokens == calc.history[1].tokens && !fresh.showingResult, "edit puts the calculation back on screen")
 
+// Fixing a mistake: 6+6+6+6+7+6+6+6+6 = 55, tap the 7, type 6, = → 54, same history entry.
+var fix = CalculatorState()
+for d in [6, 6, 6, 6, 7, 6, 6, 6, 6].enumerated() {
+    if d.offset > 0 { fix.press(.op(.add)) }
+    fix.press(.digit(d.element))
+}
+fix.press(.equals)
+check(fix.result?.value == 55 && fix.history.count == 1, "fix: 6+6+6+6+7+6+6+6+6 = 55")
+let sevenAt = fix.tokens.firstIndex(of: .number("7"))!
+fix.selectToken(sevenAt)
+check(!fix.showingResult && fix.editIndex == sevenAt, "fix: tapping the 7 opens the calculation with the 7 picked")
+fix.press(.digit(6))
+check(fix.tokens[sevenAt] == .number("6") && fix.preview?.value == 54, "fix: typing replaces the 7, live answer 54")
+fix.press(.equals)
+check(fix.result?.value == 54 && fix.history.count == 1 && fix.history[0].result.value == 54, "fix: = corrects the saved entry, no new one")
+// A sign can be changed, a unit added to a picked number, and a number removed with backspace.
+fix.selectToken(1)
+fix.press(.op(.subtract))
+check(fix.tokens[1] == .op(.subtract) && fix.preview?.value == 42, "fix: + changed to −")
+fix.selectToken(0)
+fix.press(.digit(1)); fix.press(.digit(2))
+check(fix.tokens[0] == .number("12"), "fix: first key replaces, next keys add (12)")
+fix.press(.backspace); fix.press(.backspace)
+check(fix.tokens.first == .op(.subtract) || fix.tokens.first == .number("6"), "fix: backspace on an empty number removes it with its sign")
+check(fix.editIndex == nil, "fix: removing the number lets go")
+var fixUnit = CalculatorState()
+for k: Key in [.digit(5), .op(.add), .digit(3), .unit(.foot)] { fixUnit.press(k) }
+fixUnit.selectToken(0)
+fixUnit.press(.unit(.foot))
+check(fixUnit.tokens == [.number("5"), .unit(.foot), .op(.add), .number("3"), .unit(.foot)], "fix: unit added to a picked number")
+fixUnit.press(.op(.multiply))
+check(fixUnit.editIndex == nil && fixUnit.tokens.count == 5, "fix: another key just lets go")
+
 var fractionSwap = CalculatorState()
 fractionSwap.press(.digit(7))
 fractionSwap.press(.fraction(3, 8))

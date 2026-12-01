@@ -145,8 +145,18 @@ struct CalculatorView: View {
         }
 
         return VStack(alignment: .trailing, spacing: 4) {
-            FittedMeasure(text: topLine, sizes: [17, 15, 13])
-                .foregroundStyle(.secondary)
+            if state.showingResult {
+                // Tap the calculation to fix a number in it.
+                Button { store.reopen() } label: {
+                    FittedMeasure(text: topLine, sizes: [17, 15, 13])
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the calculation to fix a number")
+            } else {
+                FittedMeasure(text: topLine, sizes: [17, 15, 13])
+                    .foregroundStyle(.secondary)
+            }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if approximate {
                     Text("≈")
@@ -154,8 +164,18 @@ struct CalculatorView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("about")
                 }
-                FittedMeasure(text: mainLine, sizes: [46, 40, 34, 29, 25])
-                    .foregroundStyle(state.showingResult ? Color.brand : Color.primary)
+                if state.showingResult || state.tokens.isEmpty {
+                    FittedMeasure(text: mainLine, sizes: [46, 40, 34, 29, 25])
+                        .foregroundStyle(state.showingResult ? Color.brand : Color.primary)
+                } else {
+                    TokenLine(pieces: store.expressionPieces(state.tokens), selected: state.editIndex,
+                              sizes: [46, 40, 34, 29, 25]) { store.selectToken($0) }
+                }
+            }
+            if state.editIndex != nil {
+                Text("Type the new value · = to finish").font(.caption).foregroundStyle(Color.brand)
+            } else if state.editingItemID != nil && !state.showingResult {
+                Text("Tap a number to fix it · = saves the correction").font(.caption).foregroundStyle(.secondary)
             }
             // The answer in the other system (metric under feet, feet under mm). Tap to switch.
             Button { store.press(.convert) } label: {
@@ -407,6 +427,47 @@ struct StackedFraction: View {
         }
         .font(.system(size: size, weight: .regular, design: .rounded))
         .lineLimit(1)
+    }
+}
+
+// MARK: - Calculation you can tap to fix
+
+/// The calculation being typed, one piece per number or sign: tap one to change it (it lights up).
+/// Uses the largest size that fits; a long one scrolls sideways and keeps the picked piece in view.
+struct TokenLine: View {
+    let pieces: [(text: String, index: Int?)]
+    let selected: Int?
+    let sizes: [CGFloat]
+    let onTap: (Int) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach(sizes, id: \.self) { size in row(size) }
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    row(sizes.last ?? 25)
+                }
+                .defaultScrollAnchor(.trailing)
+                .onChange(of: selected) { _, new in
+                    if let new { withAnimation { proxy.scrollTo(new, anchor: .center) } }
+                }
+            }
+        }
+    }
+
+    private func row(_ size: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            ForEach(Array(pieces.enumerated()), id: \.offset) { k, piece in
+                let hot = piece.index != nil && piece.index == selected
+                MeasureLine(text: piece.text, size: size)
+                    .foregroundStyle(hot ? Color.brand : Color.primary)
+                    .background(hot ? Color.brand.opacity(0.18) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                    .contentShape(Rectangle())
+                    .onTapGesture { if let i = piece.index { onTap(i) } }
+                    .id(piece.index ?? -(k + 1))
+            }
+        }
+        .fixedSize()
     }
 }
 

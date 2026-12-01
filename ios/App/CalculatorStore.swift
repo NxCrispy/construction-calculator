@@ -111,6 +111,38 @@ final class CalculatorStore {
         if haptics { tap.impactOccurred() }
     }
 
+    /// Tap a number or sign in the calculation to fix it.
+    func selectToken(_ index: Int) {
+        state.selectToken(index)
+        if haptics { UISelectionFeedbackGenerator().selectionChanged() }
+    }
+
+    /// From the answer back to its calculation, to fix it.
+    func reopen() {
+        state.reopen()
+        if haptics { tap.impactOccurred() }
+    }
+
+    /// The calculation split into tappable pieces: each number (with its unit) or sign, and the token it fixes.
+    func expressionPieces(_ tokens: [Token]) -> [(text: String, index: Int?)] {
+        var pieces: [(text: String, index: Int?)] = []
+        var shown = ""
+        for i in tokens.indices {
+            let now = expression(Array(tokens[...i]))
+            let chunk = now.hasPrefix(shown) ? String(now.dropFirst(shown.count)) : now
+            shown = now
+            switch tokens[i] {
+            case .number, .op:
+                pieces.append((chunk, i))
+            case .unit where i > 0 && pieces.last?.index == i - 1:
+                pieces[pieces.count - 1].text += chunk
+            default:
+                pieces.append((chunk, nil))
+            }
+        }
+        return pieces
+    }
+
     func copy(_ text: String) {
         UIPasteboard.general.string = text
         if haptics { notify.notificationOccurred(.success) }

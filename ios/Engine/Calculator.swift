@@ -68,6 +68,13 @@ struct CalculatorState {
     /// The history entry for the result on screen.
     var currentItem: HistoryItem?
 
+    /// Fixing a calculation: the number (or + − × ÷) tapped in it, which the keypad now changes.
+    var editIndex: Int?
+    /// The first key typed on a tapped number replaces it (tap the 7, type 6).
+    var editFresh = true
+    /// The saved calculation being corrected: "=" updates it instead of adding a new one.
+    var editingItemID: UUID?
+
     // MARK: Display units
 
     func displayUnit(for dimension: Int) -> DisplayUnit {
@@ -200,6 +207,7 @@ struct CalculatorState {
 
     mutating func press(_ key: Key) {
         errorMessage = nil
+        if let i = editIndex, pressWhileFixing(key, at: i) { return }
         if showingResult {
             switch key {
             case .digit, .dot, .slash, .fraction, .open, .sqrt, .pi:
@@ -259,6 +267,110 @@ struct CalculatorState {
         result = nil
         currentItem = nil
         showingResult = false
+        editIndex = nil
+        editingItemID = nil
+    }
+
+    // MARK: Fixing a calculation
+
+    /// Back from the answer to the calculation that gave it, to fix it ("=" then updates that saved entry).
+    mutating func reopen() {
+        guard showingResult else { return }
+        let fixable = tokens.contains { if case .number = $0 { return true }; return false }
+        guard fixable else { return }
+        if let item = currentItem, item.tokens == tokens { editingItemID = item.id }
+        showingResult = false
+        result = nil
+        currentItem = nil
+    }
+
+    /// Taps a number (or its unit) or a + − × ÷ in the calculation: the keypad now changes that one.
+    /// Tapping it again lets go.
+    mutating func selectToken(_ index: Int) {
+        errorMessage = nil
+        if showingResult { reopen() }
+        guard tokens.indices.contains(index) else { return }
+        var j = index
+        if case .unit = tokens[j], j > 0, case .number = tokens[j - 1] { j -= 1 }
+        switch tokens[j] {
+        case .number, .op:
+            editIndex = editIndex == j ? nil : j
+            editFresh = true
+        default:
+            editIndex = nil
+        }
+    }
+
+    /// The tapped number's text and whether the next key starts it over.
+    private mutating func fixedNumber(_ s: String) -> String {
+        if editFresh { editFresh = false; return "" }
+        return s
+    }
+
+    /// Keys while a tapped number or sign is selected. Returns false to let the key work as usual.
+    private mutating func pressWhileFixing(_ key: Key, at i: Int) -> Bool {
+        guard tokens.indices.contains(i), !showingResult else { editIndex = nil; return false }
+        switch (tokens[i], key) {
+        case (.number(let old), .digit(let d)):
+            tokens[i] = .number(fixedNumber(old) + String(d))
+        case (.number(let old), .dot):
+            let s = fixedNumber(old)
+            if !s.contains("."), !s.contains("/") { tokens[i] = .number(s.isEmpty ? "0." : s + ".") }
+        case (.number(let s), .slash):
+            if !editFresh, !s.contains("/"), !s.contains("."), s.last?.isNumber == true { tokens[i] = .number(s + "/") }
+        case (.number(let old), .fraction(let n, let d)):
+            let s = fixedNumber(old)
+            let f = "\(n)/\(d)"
+            if s.isEmpty {
+                tokens[i] = .number(f)
+            } else if s.contains("/") {
+                let parts = s.split(separator: " ")
+                tokens[i] = .number(parts.count == 2 ? String(parts[0]) + " " + f : f)
+            } else if !s.contains(".") {
+                tokens[i] = .number(s + " " + f)
+            }
+        case (.number(let s), .unit(let u)):
+            guard s.last?.isNumber == true else { return true }
+            editFresh = false
+            if i + 1 < tokens.count, case .unit(let old) = tokens[i + 1] {
+                if old == u { tokens.remove(at: i + 1) } else { tokens[i + 1] = .unit(u) }
+            } else {
+                tokens.insert(.unit(u), at: i + 1)
+            }
+        case (.number(var s), .backspace):
+            editFresh = false
+            if !s.isEmpty { s.removeLast() }
+            while s.hasSuffix(" ") { s.removeLast() }
+            if s.isEmpty { removeTerm(at: i) } else { tokens[i] = .number(s) }
+        case (.op, .op(let op)):
+            tokens[i] = .op(op)
+            editIndex = nil
+        case (_, .equals):
+            editIndex = nil
+            return false
+        case (_, .clear):
+            return false
+        case (_, .convert):
+            return false
+        default:
+            // Anything else just lets go of the selection.
+            editIndex = nil
+        }
+        return true
+    }
+
+    /// Deletes a whole number (with its unit and the sign joining it) from the calculation.
+    private mutating func removeTerm(at i: Int) {
+        var end = i + 1
+        if end < tokens.count, case .unit = tokens[end] { end += 1 }
+        var start = i
+        if start > 0, case .op = tokens[start - 1] {
+            start -= 1
+        } else if end < tokens.count, case .op = tokens[end] {
+            end += 1
+        }
+        tokens.removeSubrange(start..<end)
+        editIndex = nil
     }
 
     private mutating func clearAll() {
@@ -414,9 +526,18 @@ struct CalculatorState {
         }
         do {
             let q = try Evaluator.evaluate(tokens)
-            let item = HistoryItem(tokens: tokens, result: q, steps: hasAnswerToken ? chain : [])
-            history.insert(item, at: 0)
-            if history.count > Self.historyLimit { history.removeLast(history.count - Self.historyLimit) }
+            var item = HistoryItem(tokens: tokens, result: q, steps: hasAnswerToken ? chain : [])
+            if let id = editingItemID, let k = history.firstIndex(where: { $0.id == id }) {
+                // A corrected calculation replaces the saved one.
+                history[k].tokens = tokens
+                history[k].result = q
+                item = history[k]
+            } else {
+                history.insert(item, at: 0)
+                if history.count > Self.historyLimit { history.removeLast(history.count - Self.historyLimit) }
+            }
+            editingItemID = nil
+            editIndex = nil
             result = q
             currentItem = item
             showingResult = true
@@ -429,7 +550,8 @@ struct CalculatorState {
 
     private mutating func backspace() {
         if showingResult {
-            // Go back to editing the calculation.
+            // Go back to editing the calculation (= then corrects the saved one).
+            if let item = currentItem, item.tokens == tokens { editingItemID = item.id }
             showingResult = false
             result = nil
             currentItem = nil
@@ -482,6 +604,7 @@ struct CalculatorState {
         errorMessage = nil
         tokens = item.tokens
         chain = item.steps
+        editingItemID = item.id
     }
 
     mutating func delete(_ item: HistoryItem) {
