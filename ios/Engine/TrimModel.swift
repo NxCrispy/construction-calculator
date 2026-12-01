@@ -69,6 +69,18 @@ struct TrimSegment: Codable, Equatable, Identifiable {
     var hideAngle = false
     /// Vent holes punched along this section (soffit, ridge, starter trims): printed so the shop knows where.
     var vented = false
+    /// Width of the vented band, centred on the section. Nil: the whole section.
+    var ventWidth: Double?
+}
+
+extension TrimSegment {
+    /// The vented band as fractions of the section (0...1), or nil when not vented.
+    var ventSpan: (Double, Double)? {
+        guard vented else { return nil }
+        guard let w = ventWidth, w > 0, w < length - 1e-9, length > 0 else { return (0, 1) }
+        let half = w / length / 2
+        return (0.5 - half, 0.5 + half)
+    }
 }
 
 extension TrimSegment {
@@ -82,6 +94,7 @@ extension TrimSegment {
         hideLength = try c.decodeIfPresent(Bool.self, forKey: .hideLength) ?? false
         hideAngle = try c.decodeIfPresent(Bool.self, forKey: .hideAngle) ?? false
         vented = try c.decodeIfPresent(Bool.self, forKey: .vented) ?? false
+        ventWidth = try c.decodeIfPresent(Double.self, forKey: .ventWidth)
     }
 }
 

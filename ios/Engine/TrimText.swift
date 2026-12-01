@@ -137,6 +137,14 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "VENTED {0} CENTRE": "VENTILÉ {0} CENTRE",
+        "section {0}: {1} centred": "section {0} : {1} centré",
+        "section {0}: full width": "section {0} : pleine largeur",
+        "{0} centred": "{0} centré",
+        "Full width": "Pleine largeur",
+        "Vent width (centred)": "Largeur ventilée (centrée)",
+        "Vent width: type how wide the vented band is, centred on the section (like \"15 in centre\"). Full width vents the whole section.": "Largeur ventilée : entrez la largeur de la bande ventilée, centrée sur la section (comme \"15 po centre\"). Pleine largeur ventile toute la section.",
+        "Tap a section to vent it. It's hatched on the drawing and marked VENTED on the order sheet; then set how wide the vented band is.": "Touchez une section pour la ventiler. Elle est hachurée sur le dessin et marquée VENTILÉ sur le bon de commande; indiquez ensuite la largeur de la bande ventilée.",
         "VENTED": "VENTILÉ",
         "Vented": "Ventilé",
         "Punch vent holes in section {0}": "Percer des trous de ventilation dans la section {0}",

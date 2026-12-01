@@ -120,8 +120,9 @@ struct TrimLayout {
     let main: [CGPoint]
     /// Each section's own ends (they differ from the corners only at a fold back), and the sheet as drawn.
     let sections: [(CGPoint, CGPoint)]
-    /// Sections with vent holes.
-    let ventedSections: [Int]
+    /// Sections with vent holes, and the vented band of each (fractions of the section).
+    let ventSpans: [(Int, (Double, Double))]
+    var ventedSections: [Int] { ventSpans.map(\.0) }
     let sheet: [CGPoint]
     let startHem: [CGPoint]
     let endHem: [CGPoint]
@@ -272,7 +273,10 @@ struct TrimLayout {
         self.view = view
         main = g.points.map(view.point)
         sections = g.sections.map { (view.point($0.0), view.point($0.1)) }
-        ventedSections = item.profile.segments.indices.filter { item.profile.segments[$0].vented && $0 < g.sections.count }
+        ventSpans = item.profile.segments.indices.compactMap { i in
+            guard i < g.sections.count, let span = item.profile.segments[i].ventSpan else { return nil }
+            return (i, span)
+        }
         sheet = g.path.map(view.point)
         startHem = g.startHem.map(view.point)
         endHem = g.endHem.map(view.point)
@@ -320,7 +324,14 @@ struct TrimLayout {
                 if seg.hideLength && !options.showHidden { continue }
                 let (p0, p1) = sections[i]
                 // A vented section says so on its measurement, so the shop can't miss it.
-                let text = format.short(seg.length) + (seg.vented ? " " + tr("VENTED", language) : "")
+                var text = format.short(seg.length)
+                if seg.vented {
+                    if let span = seg.ventSpan, span.1 - span.0 < 1 - 1e-9, let w = seg.ventWidth {
+                        text += " " + tr("VENTED {0} CENTRE", language, format.short(w))
+                    } else {
+                        text += " " + tr("VENTED", language)
+                    }
+                }
                 let size = TrimText.size(text, font)
                 let worldLeft = Self.worldLeft(p0, p1)
                 var mark: TrimDimensionMark
@@ -747,24 +758,26 @@ enum TrimRenderer {
             let selected = options.selection == .hem(end)
             stroke(path, color: errorHems.contains(end) ? style.error : (selected ? style.selection : style.line), width: selected ? w + 1.5 : w)
         }
-        // Vent holes: a row of open circles along the section.
-        for i in layout.ventedSections {
+        // Vented band: short ticks across the line, the way it's drawn by hand on an order.
+        for (i, span) in layout.ventSpans {
             let (a, b) = layout.sections[i]
             let len = hypot(b.x - a.x, b.y - a.y)
-            let r = max(w * (options.thumbnail ? 0.9 : 1.25), options.thumbnail ? 1.1 : 1.9)
-            let step = r * 3.6
-            guard len > step else { continue }
-            let n = Int((len - step) / step) + 1
-            let start = (len - Double(n - 1) * step) / 2
+            guard len > 1 else { continue }
+            let ux = (b.x - a.x) / len, uy = (b.y - a.y) / len
+            let half = max(w * (options.thumbnail ? 1.6 : 2.2), options.thumbnail ? 2 : 3.2)
+            let step = max(half * 0.95, 2.4)
+            let from = len * CGFloat(span.0), to = len * CGFloat(span.1)
+            let n = max(Int((to - from) / step), 1)
+            let gap = (to - from) / CGFloat(n)
             ctx.setStrokeColor(errorSegments.contains(i) ? style.error : style.line)
-            ctx.setLineWidth(max(0.8, w * 0.55))
-            for k in 0..<n {
-                let t = (start + Double(k) * step) / len
-                let c = CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
-                ctx.setFillColor(style.background ?? CGColor(gray: 1, alpha: 1))
-                ctx.fillEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-                ctx.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+            ctx.setLineWidth(max(0.7, w * 0.5))
+            for k in 0...n {
+                let d = from + CGFloat(k) * gap
+                let c = CGPoint(x: a.x + ux * d, y: a.y + uy * d)
+                ctx.move(to: CGPoint(x: c.x - uy * half, y: c.y + ux * half))
+                ctx.addLine(to: CGPoint(x: c.x + uy * half, y: c.y - ux * half))
             }
+            ctx.strokePath()
         }
         if layout.main.count == 1 && !options.thumbnail, let p = layout.main.first {
             ctx.setFillColor(style.line)

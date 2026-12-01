@@ -8,6 +8,7 @@ enum TrimKeys {
     static func seg(_ i: Int) -> String { "trim.seg.\(i)" }
     static func bend(_ i: Int) -> String { "trim.bend.\(i)" }
     static func hem(_ e: TrimEnd, _ field: String) -> String { "trim.hem.\(e.rawValue).\(field)" }
+    static func vent(_ i: Int) -> String { "trim.vent.\(i)" }
 
     static func apply(_ key: String, _ q: Quantity?, to item: inout TrimItem, anchor: TrimAnchor) {
         let p = key.split(separator: ".").map(String.init)
@@ -26,6 +27,12 @@ enum TrimKeys {
             if let i = int(2), let v, v >= 0, v <= 180, item.profile.segments.indices.contains(i), var b = item.profile.segments[i].bend {
                 b.included = v == 0 ? 180 : (v == 180 ? 0 : v)
                 item.profile.setBend(i, b, anchor: anchor, thickness: t, radius: r)
+            }
+        case "vent":
+            // Width of the vented band, centred; the full section (or more) means the whole section.
+            if let i = int(2), item.profile.segments.indices.contains(i) {
+                let len = item.profile.segments[i].length
+                item.profile.segments[i].ventWidth = (v ?? 0) > 0 && (v ?? 0) < len - 1e-9 ? v : nil
             }
         case "hem":
             guard p.count >= 4, let end = TrimEnd(rawValue: p[2]), var hem = item.profile.hem(end) else { return }
@@ -475,7 +482,24 @@ struct TrimEditor: View {
             case .erase:
                 Text(tx("Tap a measurement or an angle to hide it on the order sheet; tap a faded one to bring it back. The flat length doesn't change.")).font(.footnote).foregroundStyle(.secondary)
             case .vent:
-                Text(tx("Tap a section to have vent holes punched in it (tap again to remove). It's drawn with holes and marked VENTED on the order sheet.")).font(.footnote).foregroundStyle(.secondary)
+                if case .segment(let i)? = selection, p.segments.indices.contains(i), p.segments[i].vented {
+                    let seg = p.segments[i]
+                    HStack(spacing: 8) {
+                        Text(tx("Section {0}", "\(i + 1)")).font(.subheadline.bold())
+                        Spacer()
+                        Button(seg.ventWidth.map { tx("{0} centred", format.short($0)) } ?? tx("Full width")) {
+                            begin(TrimKeys.vent(i), title: tx("Vent width (centred)"), current: seg.ventWidth ?? seg.length)
+                        }
+                        .buttonStyle(.bordered)
+                        if seg.ventWidth != nil {
+                            Button(tx("Full width")) { change { $0.profile.segments[i].ventWidth = nil } }.buttonStyle(.bordered)
+                        }
+                        Button(tx("Remove"), role: .destructive) { toggleVent(i); selection = nil }.buttonStyle(.bordered)
+                    }
+                    Text(tx("Vent width: type how wide the vented band is, centred on the section (like \"15 in centre\"). Full width vents the whole section.")).font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Text(tx("Tap a section to vent it. It's hatched on the drawing and marked VENTED on the order sheet; then set how wide the vented band is.")).font(.footnote).foregroundStyle(.secondary)
+                }
             case .face:
                 Text(tx("Tap the side of the drawing that is finished (painted). Delete removes it.")).font(.footnote).foregroundStyle(.secondary)
             case .select:
@@ -969,7 +993,10 @@ struct TrimEditor: View {
             erase(at: p)
         case .vent:
             switch currentLayout().hitTest(p) {
-            case .segment(let i)?, .dimension(let i)?: toggleVent(i)
+            case .segment(let i)?, .dimension(let i)?:
+                // Unvented: vent it. Vented: select it to set the width (or remove it).
+                if item.profile.segments.indices.contains(i), !item.profile.segments[i].vented { toggleVent(i) }
+                selection = .segment(i)
             default: break
             }
         case .select:

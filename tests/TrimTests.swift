@@ -347,6 +347,13 @@ func runTrimTests() {
     let vented = try? JSONDecoder().decode(TrimProfile.self, from: JSONEncoder().encode(flat))
     check(vented?.segments[2].vented == true && vented?.segments[0].vented == false, "trim save: vented section is kept")
     check(abs(flat.flatLength - 6.375) < 1e-9, "trim: venting doesn't change the flat length")
+    var band = TrimSegment(length: 24)
+    band.vented = true
+    check(band.ventSpan.map { $0 == (0, 1) } == true, "vent: whole section by default")
+    band.ventWidth = 15
+    check(band.ventSpan.map { abs($0.0 - 4.5 / 24) < 1e-9 && abs($0.1 - 19.5 / 24) < 1e-9 } == true, "vent: 15 in centred on 24 in")
+    band.ventWidth = 30
+    check(band.ventSpan.map { $0 == (0, 1) } == true, "vent: wider than the section means the whole section")
 
     // Standard profiles: hidden built-ins are saved; a library from before opens with everything shown.
     var lib = TrimLibrary()

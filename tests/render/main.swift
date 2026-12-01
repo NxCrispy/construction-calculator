@@ -195,6 +195,13 @@ do {
     check(l.dimensions.contains { $0.text.hasSuffix("VENTED") }, "vent: measurement marked VENTED")
     var order2 = order
     order2.items = [it]
+    var band = it
+    band.profile.segments[0].ventWidth = band.profile.segments[0].length / 2
+    let lb = TrimLayout.fitted(band, in: CGRect(x: 0, y: 0, width: 300, height: 220), format: TrimFormat(precision: 16, marks: true, language: .en),
+                               language: .en, fontSize: 8, options: o)
+    check(lb.dimensions.contains { $0.text.contains("VENTED") && $0.text.hasSuffix("CENTRE") }, "vent: band width written, centred")
+    check(lb.ventSpans.first.map { abs($0.1.0 - 0.25) < 1e-9 && abs($0.1.1 - 0.75) < 1e-9 } == true, "vent: hatching on the middle half")
+    order2.items.append(band)
     try? TrimPDF.make(order2, options: TrimPDFOptions(paper: .letter, language: .en, colour: true, layout: .form))
         .write(to: outDir.appendingPathComponent("vent-form.pdf"))
 }

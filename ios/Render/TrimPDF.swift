@@ -230,7 +230,12 @@ enum TrimPDF {
         if !item.profile.segments.isEmpty { out.append((tr("Flat length", l), f.short(item.profile.flatLength))) }
         let vents = item.profile.segments.indices.filter { item.profile.segments[$0].vented }
         if !vents.isEmpty {
-            out.append((tr("Vented", l), tr("Punch vent holes in section {0}", l, vents.map { "\($0 + 1)" }.joined(separator: ", "))))
+            let parts = vents.map { i -> String in
+                let seg = item.profile.segments[i]
+                if let w = seg.ventWidth, w > 0, w < seg.length { return tr("section {0}: {1} centred", l, "\(i + 1)", f.short(w)) }
+                return tr("section {0}: full width", l, "\(i + 1)")
+            }
+            out.append((tr("Vented", l), parts.joined(separator: "; ")))
         }
         if let width = TrimFabrication.estimate(item).width {
             out.append((tr("Flat width", l), "≈ " + f.short(width) + " " + tr("(estimate — confirm with your shop)", l)))
