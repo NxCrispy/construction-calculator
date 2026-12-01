@@ -114,8 +114,6 @@ struct TrimItemScreen: View {
     @State private var tab = 0
     @State private var anchor: TrimAnchor = .start
     @State private var askName = false
-    @State private var editingVentNote: Int?
-    @State private var ventNoteText = ""
     @State private var name = ""
 
     var body: some View {
@@ -151,17 +149,6 @@ struct TrimItemScreen: View {
                         .accessibilityLabel(tx("More"))
                     }
                 }
-                .alert(tx("Hole spec"), isPresented: Binding(get: { editingVentNote != nil }, set: { if !$0 { editingVentNote = nil } })) {
-                    TextField(tx("1/4\" holes @ 1/2\" o.c."), text: $ventNoteText)
-                    Button(tx("Save")) {
-                        if let i = editingVentNote {
-                            let note = ventNoteText.trimmingCharacters(in: .whitespaces)
-                            change { if $0.profile.segments.indices.contains(i) { $0.profile.segments[i].ventNote = note } }
-                        }
-                        editingVentNote = nil
-                    }
-                    Button(tx("Cancel"), role: .cancel) { editingVentNote = nil }
-                } message: { Text(tx("Printed with the vent on the order, for the shop.")) }
                 .alert(tx("Add to standard profiles"), isPresented: $askName) {
                     TextField(tx("Name"), text: $name)
                     Button(tx("Save")) { trims.saveProfile(item, name: name.isEmpty ? tx("My trim") : name) }
@@ -219,6 +206,8 @@ struct TrimEditor: View {
     @State private var selection: TrimHit?
     @State private var drag: TrimDrag = .none
     @State private var rubber: (CGPoint, CGPoint)?
+    @State private var editingVentNote: Int?
+    @State private var ventNoteText = ""
     /// Freehand: the finger's path while drawing.
     @State private var stroke: [CGPoint] = []
     /// The last finger stroke as drawn (faint), so you can see how it was straightened.
@@ -276,6 +265,17 @@ struct TrimEditor: View {
             }
             .presentationDetents([.medium])
         }
+        .alert(tx("Hole spec"), isPresented: Binding(get: { editingVentNote != nil }, set: { if !$0 { editingVentNote = nil } })) {
+            TextField(tx("1/4\" holes @ 1/2\" o.c."), text: $ventNoteText)
+            Button(tx("Save")) {
+                if let i = editingVentNote {
+                    let note = ventNoteText.trimmingCharacters(in: .whitespaces)
+                    change { if $0.profile.segments.indices.contains(i) { $0.profile.segments[i].ventNote = note } }
+                }
+                editingVentNote = nil
+            }
+            Button(tx("Cancel"), role: .cancel) { editingVentNote = nil }
+        } message: { Text(tx("Printed with the vent on the order, for the shop.")) }
     }
 
     // MARK: Pieces
@@ -539,46 +539,7 @@ struct TrimEditor: View {
                 Text(tx("Tap a measurement or an angle to hide it on the order sheet; tap a faded one to bring it back. The flat length doesn't change.")).font(.footnote).foregroundStyle(.secondary)
             case .vent:
                 if case .segment(let i)? = selection, p.segments.indices.contains(i), p.segments[i].vented {
-                    let seg = p.segments[i]
-                    let band = seg.ventBand ?? (0, seg.length)
-                    HStack(spacing: 8) {
-                        Text(tx("Section {0}", "\(i + 1)")).font(.subheadline.bold())
-                        Spacer()
-                        Button(tx("Width {0}", format.short(band.width))) {
-                            begin(TrimKeys.vent(i, "width"), title: tx("Vent width"), current: band.width)
-                        }
-                        .buttonStyle(.bordered)
-                        Button(seg.ventWidth == nil ? tx("Full width") : (seg.ventOffset == nil ? tx("Centred") : tx("In {0}", format.short(band.start)))) {
-                            begin(TrimKeys.vent(i, "start"), title: tx("Vent starts in from the end"), current: band.start)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(seg.ventWidth == nil)
-                    }
-                    HStack(spacing: 8) {
-                        Menu {
-                            Picker(tx("Vent type"), selection: Binding(get: { seg.ventStyle },
-                                                                       set: { v in change { $0.profile.segments[i].ventStyle = v } })) {
-                                Text(tx("Hatched")).tag(TrimVentStyle.hatch)
-                                Text(tx("Round holes")).tag(TrimVentStyle.holes)
-                                Text(tx("Slots")).tag(TrimVentStyle.slots)
-                                Text(tx("Louvers")).tag(TrimVentStyle.louvers)
-                            }
-                        } label: {
-                            Label([tx("Hatched"), tx("Round holes"), tx("Slots"), tx("Louvers")][TrimVentStyle.allCases.firstIndex(of: seg.ventStyle) ?? 0],
-                                  systemImage: "circle.grid.3x3")
-                        }
-                        .buttonStyle(.bordered)
-                        Button(seg.ventNote.isEmpty ? tx("Hole spec") : seg.ventNote) { ventNoteText = seg.ventNote; editingVentNote = i }
-                            .buttonStyle(.bordered).lineLimit(1)
-                        Spacer()
-                        if seg.ventWidth != nil {
-                            Button(tx("Full width")) { change { $0.profile.segments[i].setVentBand(start: 0, end: seg.length) } }
-                                .buttonStyle(.bordered)
-                        }
-                        Button(role: .destructive) { toggleVent(i); selection = nil } label: { Image(systemName: "trash") }
-                            .buttonStyle(.bordered).accessibilityLabel(tx("Remove"))
-                    }
-                    Text(tx("Drag the round handles on the drawing to set where the vent starts and ends (snaps to 1/16\"), or tap Width and the start to type them. Hole spec prints on the order, e.g. 1/4\" holes @ 1/2\" o.c.")).font(.footnote).foregroundStyle(.secondary)
+                    ventControls(i, p.segments[i])
                 } else {
                     Text(tx("Tap a section to vent it. It's hatched on the drawing and marked VENTED on the order sheet; then set how wide the vented band is.")).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -1084,6 +1045,50 @@ struct TrimEditor: View {
         case .select:
             select(at: p)
         }
+    }
+
+    /// The selected vent: width, start, type, hole spec, full width, remove.
+    @ViewBuilder
+    private func ventControls(_ i: Int, _ seg: TrimSegment) -> some View {
+                let band = seg.ventBand ?? (0, seg.length)
+                HStack(spacing: 8) {
+                    Text(tx("Section {0}", "\(i + 1)")).font(.subheadline.bold())
+                    Spacer()
+                    Button(tx("Width {0}", format.short(band.width))) {
+                        begin(TrimKeys.vent(i, "width"), title: tx("Vent width"), current: band.width)
+                    }
+                    .buttonStyle(.bordered)
+                    Button(seg.ventWidth == nil ? tx("Full width") : (seg.ventOffset == nil ? tx("Centred") : tx("In {0}", format.short(band.start)))) {
+                        begin(TrimKeys.vent(i, "start"), title: tx("Vent starts in from the end"), current: band.start)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(seg.ventWidth == nil)
+                }
+                HStack(spacing: 8) {
+                    Menu {
+                        Picker(tx("Vent type"), selection: Binding(get: { seg.ventStyle },
+                                                                   set: { v in change { $0.profile.segments[i].ventStyle = v } })) {
+                            Text(tx("Hatched")).tag(TrimVentStyle.hatch)
+                            Text(tx("Round holes")).tag(TrimVentStyle.holes)
+                            Text(tx("Slots")).tag(TrimVentStyle.slots)
+                            Text(tx("Louvers")).tag(TrimVentStyle.louvers)
+                        }
+                    } label: {
+                        Label([tx("Hatched"), tx("Round holes"), tx("Slots"), tx("Louvers")][TrimVentStyle.allCases.firstIndex(of: seg.ventStyle) ?? 0],
+                              systemImage: "circle.grid.3x3")
+                    }
+                    .buttonStyle(.bordered)
+                    Button(seg.ventNote.isEmpty ? tx("Hole spec") : seg.ventNote) { ventNoteText = seg.ventNote; editingVentNote = i }
+                        .buttonStyle(.bordered).lineLimit(1)
+                    Spacer()
+                    if seg.ventWidth != nil {
+                        Button(tx("Full width")) { change { $0.profile.segments[i].setVentBand(start: 0, end: seg.length) } }
+                            .buttonStyle(.bordered)
+                    }
+                    Button(role: .destructive) { toggleVent(i); selection = nil } label: { Image(systemName: "trash") }
+                        .buttonStyle(.bordered).accessibilityLabel(tx("Remove"))
+                }
+                Text(tx("Drag the round handles on the drawing to set where the vent starts and ends (snaps to 1/16\"), or tap Width and the start to type them. Hole spec prints on the order, e.g. 1/4\" holes @ 1/2\" o.c.")).font(.footnote).foregroundStyle(.secondary)
     }
 
     /// Screen points of the two ends of the selected vent band (vent mode only).
