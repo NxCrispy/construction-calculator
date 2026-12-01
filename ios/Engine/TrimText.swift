@@ -137,6 +137,11 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Save this calculation": "Enregistrer ce calcul",
+        "Saved calculations ({0})": "Calculs enregistrés ({0})",
+        "Saved calculations": "Calculs enregistrés",
+        "Open this calculation? The measurements in the tool now are replaced.": "Ouvrir ce calcul? Les mesures actuelles de l'outil seront remplacées.",
+        "Open": "Ouvrir",
         "Use in the calculator": "Utiliser dans la calculatrice",
         "Full-screen list": "Liste plein écran",
         "Full-screen cut list": "Liste de coupe plein écran",

@@ -705,3 +705,21 @@ enum PastedMeasure {
         return try? Evaluator.evaluate(state.tokens)
     }
 }
+
+// MARK: - Saved tool calculations
+
+/// A tool's measurements and settings, saved by name to reopen later.
+struct SavedToolCalc: Codable, Identifiable, Equatable {
+    enum Setting: Codable, Equatable { case bool(Bool), int(Int), double(Double), string(String) }
+    var id = UUID()
+    var name: String
+    /// The tool's key prefixes ("cc.", "wall."…).
+    var prefixes: [String]
+    var created = Date()
+    var modified = Date()
+    var values: [String: Quantity]
+    var typedFeet: [String: Bool] = [:]
+    var settings: [String: Setting] = [:]
+    /// A one-line summary of the inputs, for the list.
+    var summary: String = ""
+}

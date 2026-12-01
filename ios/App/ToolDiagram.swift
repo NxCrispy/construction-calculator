@@ -430,6 +430,28 @@ struct ToolKeypadHost: ViewModifier {
     let order: [ToolField]
     let showUnits: Bool
     @State private var confirmReset = false
+    @State private var naming = false
+    @State private var name = ""
+    @State private var showSaved = false
+
+    private var hasValues: Bool { store.toolValues.keys.contains { k in prefixes.contains { k.hasPrefix($0) } } }
+    private var saved: [SavedToolCalc] { store.savedTools.filter { Set($0.prefixes) == prefixes } }
+
+    /// What's typed, in the order the tool asks for it: "Length 12 ft · Width 10 ft".
+    private var summary: String {
+        order.compactMap { f in
+            guard let q = store.toolValues[f.key] else { return nil }
+            return f.title + " " + (f.kind == .length ? store.length(q.value) : store.number(q.value))
+        }
+        .prefix(4).joined(separator: " · ")
+    }
+
+    private var defaultName: String {
+        let df = DateFormatter()
+        df.dateStyle = .short
+        df.timeStyle = .short
+        return df.string(from: Date())
+    }
 
     /// This tool's own boxes ("cc." for concrete…), from the keys it uses.
     private var prefixes: Set<String> {
@@ -448,9 +470,18 @@ struct ToolKeypadHost: ViewModifier {
                 .toolbar {
                     if !prefixes.isEmpty {
                         ToolbarItem(placement: .topBarTrailing) {
+                            Menu {
+                                Button(tx("Save this calculation"), systemImage: "bookmark") { name = ""; naming = true }
+                                    .disabled(!hasValues)
+                                Button(tx("Saved calculations ({0})", "\(saved.count)"), systemImage: "list.bullet") { showSaved = true }
+                                    .disabled(saved.isEmpty)
+                            } label: { Image(systemName: "bookmark") }
+                            .accessibilityLabel(tx("Saved calculations"))
+                        }
+                        ToolbarItem(placement: .topBarTrailing) {
                             Button { confirmReset = true } label: { Image(systemName: "arrow.counterclockwise") }
                                 .accessibilityLabel(tx("New calculation"))
-                                .disabled(!store.toolValues.keys.contains { k in prefixes.contains { k.hasPrefix($0) } })
+                                .disabled(!hasValues)
                         }
                     }
                 }
@@ -458,6 +489,14 @@ struct ToolKeypadHost: ViewModifier {
                     Button(tx("New calculation"), role: .destructive) { store.clearTool(prefixes) }
                     Button(tx("Cancel"), role: .cancel) {}
                 }
+                .alert(tx("Save this calculation"), isPresented: $naming) {
+                    TextField(tx("Name"), text: $name)
+                    Button(tx("Save")) {
+                        store.saveTool(prefixes, name: name.isEmpty ? defaultName : name, summary: summary)
+                    }
+                    Button(tx("Cancel"), role: .cancel) {}
+                }
+                .sheet(isPresented: $showSaved) { SavedToolsSheet(prefixes: prefixes) }
         }
     }
 }
@@ -610,5 +649,53 @@ struct Sketch {
         var y: CGFloat = step
         while y < size.height { path.move(to: CGPoint(x: 0, y: y)); path.addLine(to: CGPoint(x: size.width, y: y)); y += step }
         context?.stroke(path, with: .color(Color.gray.opacity(0.12)), lineWidth: 0.5)
+    }
+}
+
+/// One tool's saved calculations: open, rename, duplicate, delete.
+struct SavedToolsSheet: View {
+    @Environment(CalculatorStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let prefixes: Set<String>
+    @State private var opening: SavedToolCalc?
+    @State private var renaming: SavedToolCalc?
+    @State private var newName = ""
+
+    var body: some View {
+        let list = store.savedTools.filter { Set($0.prefixes) == prefixes }
+        NavigationStack {
+            List {
+                ForEach(list) { calc in
+                    Button { opening = calc } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(calc.name).foregroundStyle(.primary)
+                            if !calc.summary.isEmpty { Text(calc.summary).font(.caption).foregroundStyle(Color.brand) }
+                            Text(calc.modified.formatted(date: .abbreviated, time: .shortened)).font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .swipeActions {
+                        Button(tx("Delete"), role: .destructive) { store.deleteTool(calc.id) }
+                        Button(tx("Duplicate")) { store.duplicateTool(calc.id) }.tint(.gray)
+                        Button(tx("Rename")) { newName = calc.name; renaming = calc }.tint(.brand)
+                    }
+                }
+            }
+            .navigationTitle(tx("Saved calculations"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tx("Done")) { dismiss() }.bold() } }
+            .charcoalBackground()
+            .confirmationDialog(tx("Open this calculation? The measurements in the tool now are replaced."),
+                                isPresented: Binding(get: { opening != nil }, set: { if !$0 { opening = nil } }), titleVisibility: .visible) {
+                Button(tx("Open")) { if let c = opening { store.openTool(c) }; opening = nil; dismiss() }
+                Button(tx("Cancel"), role: .cancel) { opening = nil }
+            }
+            .alert(tx("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField(tx("Name"), text: $newName)
+                Button(tx("Save")) { if let r = renaming { store.renameTool(r.id, newName) }; renaming = nil }
+                Button(tx("Cancel"), role: .cancel) { renaming = nil }
+            }
+        }
+        .tint(.brand)
+        .preferredColorScheme(.dark)
     }
 }

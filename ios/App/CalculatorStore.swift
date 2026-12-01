@@ -73,6 +73,78 @@ final class CalculatorStore {
         if let data = try? JSONEncoder().encode(feet) { UserDefaults.standard.set(data, forKey: Self.toolFeetKey) }
     }
 
+    // MARK: Saved tool calculations
+
+    private static let savedToolsKey = "savedTools.v1"
+    /// Settings that are too big or are kept elsewhere (My Pour list, history) never go in a saved calculation.
+    private static let notSettings: Set<String> = ["cc.pour"]
+
+    var savedTools: [SavedToolCalc] = [] {
+        didSet {
+            guard persistent, let data = try? JSONEncoder().encode(savedTools) else { return }
+            UserDefaults.standard.set(data, forKey: Self.savedToolsKey)
+        }
+    }
+
+    private func matches(_ key: String, _ prefixes: Set<String>) -> Bool { prefixes.contains { key.hasPrefix($0) } }
+
+    /// Saves this tool's measurements and options under a name.
+    func saveTool(_ prefixes: Set<String>, name: String, summary: String) {
+        _ = finishEdit()
+        var settings: [String: SavedToolCalc.Setting] = [:]
+        for (k, v) in UserDefaults.standard.dictionaryRepresentation() where matches(k, prefixes) && !Self.notSettings.contains(k) {
+            switch v {
+            case let b as Bool where type(of: v) == type(of: NSNumber(value: true)): settings[k] = .bool(b)
+            case let n as NSNumber:
+                if CFNumberIsFloatType(n) { settings[k] = .double(n.doubleValue) } else { settings[k] = .int(n.intValue) }
+            case let s as String where s.count < 200: settings[k] = .string(s)
+            default: break
+            }
+        }
+        let calc = SavedToolCalc(name: name, prefixes: Array(prefixes).sorted(),
+                                 values: toolValues.filter { matches($0.key, prefixes) },
+                                 typedFeet: toolTypedFeet.filter { matches($0.key, prefixes) },
+                                 settings: settings, summary: summary)
+        savedTools.insert(calc, at: 0)
+        if haptics { notify.notificationOccurred(.success) }
+    }
+
+    /// Reopens a saved calculation: its measurements and options replace the tool's current ones.
+    func openTool(_ calc: SavedToolCalc) {
+        toolEdit = nil
+        let prefixes = Set(calc.prefixes)
+        toolValues = toolValues.filter { !matches($0.key, prefixes) }.merging(calc.values) { $1 }
+        toolTypedFeet = toolTypedFeet.filter { !matches($0.key, prefixes) }.merging(calc.typedFeet) { $1 }
+        let d = UserDefaults.standard
+        for (k, v) in calc.settings {
+            switch v {
+            case .bool(let b): d.set(b, forKey: k)
+            case .int(let n): d.set(n, forKey: k)
+            case .double(let x): d.set(x, forKey: k)
+            case .string(let s): d.set(s, forKey: k)
+            }
+        }
+        if haptics { tap.impactOccurred() }
+    }
+
+    func renameTool(_ id: UUID, _ name: String) {
+        guard let i = savedTools.firstIndex(where: { $0.id == id }) else { return }
+        savedTools[i].name = name
+        savedTools[i].modified = Date()
+    }
+
+    func duplicateTool(_ id: UUID) {
+        guard let i = savedTools.firstIndex(where: { $0.id == id }) else { return }
+        var copy = savedTools[i]
+        copy.id = UUID()
+        copy.name += " " + tx("(copy)")
+        copy.created = Date()
+        copy.modified = Date()
+        savedTools.insert(copy, at: i + 1)
+    }
+
+    func deleteTool(_ id: UUID) { savedTools.removeAll { $0.id == id } }
+
     /// New calculation: clears one tool's boxes (its keys start with these prefixes).
     func clearTool(_ prefixes: Set<String>) {
         toolEdit = nil
@@ -135,6 +207,8 @@ final class CalculatorStore {
         precision = [2, 4, 8, 16, 32, 64].contains(savedPrecision) ? savedPrecision : 16
         haptics = defaults.object(forKey: "haptics") as? Bool ?? true
         if persistent {
+            if let data = defaults.data(forKey: Self.savedToolsKey),
+               let saved = try? JSONDecoder().decode([SavedToolCalc].self, from: data) { savedTools = saved }
             if let data = defaults.data(forKey: Self.toolValuesKey),
                let values = try? JSONDecoder().decode([String: Quantity].self, from: data) { toolValues = values }
             if let data = defaults.data(forKey: Self.toolFeetKey),
