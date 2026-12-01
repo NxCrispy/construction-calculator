@@ -625,12 +625,12 @@ struct WallPanelsTool: View {
                 ForEach(sizes, id: \.self) { s in ResultRow(tx("Panel opening"), s, highlight: true) }
                 ResultRow(tx("Panels"), "\(l.openings.count)")
             case .batten:
-                ResultRow(tx("Space between battens"), store.length(l.clearSpacing ?? 0), highlight: true)
-                ResultRow(tx("Centre to centre"), store.length(l.centres ?? 0))
+                ResultRow(tx("Space between battens"), store.length(l.clearSpacing ?? 0), highlight: true, measure: Quantity(value: l.clearSpacing ?? 0, dimension: 1))
+                ResultRow(tx("Centre to centre"), store.length(l.centres ?? 0), measure: Quantity(value: l.centres ?? 0, dimension: 1))
                 ResultRow(tx("Battens"), "\(l.parts.filter { $0.kind == .batten }.count)")
             case .slats:
-                ResultRow(tx("Gap between slats"), store.length(l.clearSpacing ?? 0), highlight: true)
-                ResultRow(tx("Centre to centre"), store.length(l.centres ?? 0))
+                ResultRow(tx("Gap between slats"), store.length(l.clearSpacing ?? 0), highlight: true, measure: Quantity(value: l.clearSpacing ?? 0, dimension: 1))
+                ResultRow(tx("Centre to centre"), store.length(l.centres ?? 0), measure: Quantity(value: l.centres ?? 0, dimension: 1))
                 ResultRow(tx("Slats"), "\(l.parts.count)")
                 if let first = l.parts.first, let last = l.parts.last {
                     ResultRow(tx("First and last slat"), store.length(first.x) + " · " + store.length(last.x))

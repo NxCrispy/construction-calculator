@@ -150,18 +150,18 @@ struct EvenSpacingTool: View {
             DisclosureGroup(isExpanded: $showMore) {
                 ResultRow(tx("Gaps"), "\(l.gaps)")
                 if l.count > 0 {
-                    ResultRow(tx("First edge"), store.length(shown(l.edge(0))))
-                    ResultRow(tx("Last centre"), store.length(shown(l.lastCentre ?? 0)))
+                    ResultRow(tx("First edge"), store.length(shown(l.edge(0))), measure: Quantity(value: shown(l.edge(0)), dimension: 1))
+                    ResultRow(tx("Last centre"), store.length(shown(l.lastCentre ?? 0)), measure: Quantity(value: shown(l.lastCentre ?? 0), dimension: 1))
                 }
-                ResultRow(tx("Width taken by pieces"), store.length(l.occupied))
-                ResultRow(tx("Open space"), store.length(l.open))
+                ResultRow(tx("Width taken by pieces"), store.length(l.occupied), measure: Quantity(value: l.occupied, dimension: 1))
+                ResultRow(tx("Open space"), store.length(l.open), measure: Quantity(value: l.open, dimension: 1))
                 if stairs, let r = rail {
-                    ResultRow(tx("Along the rail"), store.length(r.sloped))
+                    ResultRow(tx("Along the rail"), store.length(r.sloped), measure: Quantity(value: r.sloped, dimension: 1))
                     ResultRow(tx("Angle"), store.number(r.angle, places: 2) + "°")
-                    ResultRow(tx("Run"), store.length(r.run))
-                    ResultRow(tx("Rise"), store.length(r.rise))
-                    ResultRow(tx("Gap along the rail"), store.length(r.along(l.gap)))
-                    ResultRow(tx("Piece along the rail"), store.length(r.along(l.width)))
+                    ResultRow(tx("Run"), store.length(r.run), measure: Quantity(value: r.run, dimension: 1))
+                    ResultRow(tx("Rise"), store.length(r.rise), measure: Quantity(value: r.rise, dimension: 1))
+                    ResultRow(tx("Gap along the rail"), store.length(r.along(l.gap)), measure: Quantity(value: r.along(l.gap), dimension: 1))
+                    ResultRow(tx("Piece along the rail"), store.length(r.along(l.width)), measure: Quantity(value: r.along(l.width), dimension: 1))
                 }
             } label: { Text(tx("More")) }
         } header: {

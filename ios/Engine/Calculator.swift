@@ -607,6 +607,13 @@ struct CalculatorState {
         editingItemID = item.id
     }
 
+    /// Starts from a measurement brought from a tool.
+    mutating func load(_ q: Quantity) {
+        startFresh()
+        errorMessage = nil
+        tokens = [.answer(q)]
+    }
+
     mutating func delete(_ item: HistoryItem) {
         history.removeAll { $0.id == item.id }
     }

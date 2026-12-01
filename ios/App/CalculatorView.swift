@@ -52,6 +52,9 @@ struct CalculatorView: View {
         .sheet(isPresented: $showHistory) { HistoryView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showTools) { ToolsView() }
+        .onChange(of: store.showCalculator) { _, show in
+            if show { showTools = false; store.showCalculator = false }
+        }
     }
 
     // MARK: Top bar
@@ -199,7 +202,7 @@ struct CalculatorView: View {
         .padding(.horizontal, 4)
         .contentShape(Rectangle())
         .contextMenu {
-            Button { store.copy(mainLine) } label: { Label("Copy", systemImage: "doc.on.doc") }
+            Button { store.copyMeasure(mainLine, state.showingResult ? state.result : state.preview) } label: { Label("Copy", systemImage: "doc.on.doc") }
             if let otherLine {
                 Button { store.copy(otherLine) } label: { Label("Copy \(otherLine)", systemImage: "doc.on.doc") }
             }

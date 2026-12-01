@@ -43,6 +43,25 @@ final class CalculatorStore {
     }
     /// The box Previous / Next just opened, to scroll it into view.
     var toolScrollTarget: String?
+    /// The exact measurement last copied in the app, with the text that went on the clipboard.
+    @ObservationIgnored var copiedMeasure: (text: String, value: Quantity)?
+    /// Set when a tool sends a result to the main calculator: the tools close.
+    var showCalculator = false
+
+    /// Copies a measurement: the text for other apps, the exact value for pasting back into BuildKey.
+    func copyMeasure(_ text: String, _ value: Quantity?) {
+        UIPasteboard.general.string = text
+        copiedMeasure = value.map { (text, $0) }
+        if haptics { notify.notificationOccurred(.success) }
+    }
+
+    /// Puts a result in the main calculator to keep working with it (full precision, its own units).
+    func sendToCalculator(_ q: Quantity) {
+        state.load(q)
+        toolEdit = nil
+        showCalculator = true
+        if haptics { tap.impactOccurred() }
+    }
     private static let toolValuesKey = "toolValues.v1"
     private static let toolFeetKey = "toolTypedFeet.v1"
 
@@ -64,7 +83,8 @@ final class CalculatorStore {
 
     /// Pastes a copied measurement into a box ("7' 3 1/2\"", "2435 mm", "12 ft - 3 1/2 in").
     func paste(into key: String, kind: ValueInput.Kind) {
-        guard let text = UIPasteboard.general.string, var q = PastedMeasure.value(text) else {
+        guard let text = UIPasteboard.general.string,
+              var q = (copiedMeasure?.text == text ? copiedMeasure?.value : nil) ?? PastedMeasure.value(text) else {
             if haptics { notify.notificationOccurred(.error) }
             return
         }

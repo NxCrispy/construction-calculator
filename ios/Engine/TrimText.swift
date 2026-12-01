@@ -137,6 +137,7 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Use in the calculator": "Utiliser dans la calculatrice",
         "Full-screen list": "Liste plein écran",
         "Full-screen cut list": "Liste de coupe plein écran",
         "Show all": "Tout afficher",

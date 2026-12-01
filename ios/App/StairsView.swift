@@ -240,20 +240,20 @@ struct StairsTool: View {
                 }
             }
             .padding(.vertical, 4)
-            if r.input.nosing > 0 { ResultRow(tx("Tread depth (unit run + nosing)"), store.length(r.treadDepth)) }
+            if r.input.nosing > 0 { ResultRow(tx("Tread depth (unit run + nosing)"), store.length(r.treadDepth), measure: Quantity(value: r.treadDepth, dimension: 1)) }
             ForEach(Array(r.flights.enumerated()), id: \.offset) { idx, f in
-                ResultRow(r.flights.count == 1 ? tx("Pitch line (along the nosings)") : tx("Flight {0} pitch line", "\(idx + 1)"), store.length(f.pitchLine))
+                ResultRow(r.flights.count == 1 ? tx("Pitch line (along the nosings)") : tx("Flight {0} pitch line", "\(idx + 1)"), store.length(f.pitchLine), measure: Quantity(value: f.pitchLine, dimension: 1))
             }
-            if let e = r.envelope { ResultRow(tx("Rise/run diagonal (not the stringer)"), store.length(e)) }
+            if let e = r.envelope { ResultRow(tx("Rise/run diagonal (not the stringer)"), store.length(e), measure: Quantity(value: e, dimension: 1)) }
             if r.flights.count == 2 {
-                ResultRow(tx("Landing height"), store.length(r.landingElevation ?? 0))
+                ResultRow(tx("Landing height"), store.length(r.landingElevation ?? 0), measure: Quantity(value: r.landingElevation ?? 0, dimension: 1))
                 ResultRow(tx("Flight 1: rise · run"), store.length(r.flights[0].rise) + " · " + store.length(r.flights[0].run))
                 ResultRow(tx("Flight 2: rise · run"), store.length(r.flights[1].rise) + " · " + store.length(r.flights[1].run))
                 ResultRow(tx("Footprint"), store.length(r.footprint.x) + " × " + store.length(r.footprint.y))
             }
             if let hr = r.headroom, hr.isFinite {
-                ResultRow(tx("Headroom"), store.length(hr), warning: r.warnings.contains(.headroom))
-                if r.warnings.contains(.headroom), let need = r.openingNeeded { ResultRow(tx("Opening needed"), store.length(need)) }
+                ResultRow(tx("Headroom"), store.length(hr), warning: r.warnings.contains(.headroom), measure: Quantity(value: hr, dimension: 1))
+                if r.warnings.contains(.headroom), let need = r.openingNeeded { ResultRow(tx("Opening needed"), store.length(need), measure: Quantity(value: need, dimension: 1)) }
             }
             ForEach(r.warnings, id: \.self) { w in
                 Label(tx(w.rawValue), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange)
@@ -318,7 +318,7 @@ struct StairsTool: View {
                 MeasureField(title: tx("Max stringer spacing"), key: "stairs.spacing", placeholder: store.length(store.isMetric ? 400 / 25.4 : 16))
                 if let count {
                     ResultRow(tx("Stringers per flight"), "\(count.count)", highlight: true)
-                    ResultRow(tx("Spacing (centre to centre)"), store.length(count.spacing))
+                    ResultRow(tx("Spacing (centre to centre)"), store.length(count.spacing), measure: Quantity(value: count.spacing, dimension: 1))
                     ForEach(Array(r.stringers.enumerated()), id: \.offset) { idx, s in
                         ResultRow(r.stringers.count == 1 ? tx("Stringer stock length") : tx("Flight {0} stringer stock", "\(idx + 1)"),
                                   s.stock.map { store.length($0) } ?? tx("needs board and top cut"))

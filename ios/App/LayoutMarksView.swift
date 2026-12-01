@@ -170,7 +170,7 @@ struct LayoutTool: View {
             ResultRow(tx("Pieces"), endCount > 0 ? tx("{0} ({1} on centre + {2} at the ends)", "\(p.count)", "\(p.count - endCount)", "\(endCount)") : "\(p.count)",
                       highlight: true)
             if let small = p.smallestSpace {
-                ResultRow(tx("Smallest space"), store.length(small), warning: small < p.width)
+                ResultRow(tx("Smallest space"), store.length(small), warning: small < p.width, measure: Quantity(value: small, dimension: 1))
             }
             if !p.joints.isEmpty {
                 if p.missedJoints.isEmpty {
@@ -185,7 +185,7 @@ struct LayoutTool: View {
             }
             if let len = v("layout.piece"), len > 0 {
                 ResultRow(tx("Order"), "\(p.count) × " + store.length(len))
-                ResultRow(tx("Total length"), store.length(Double(p.count) * len))
+                ResultRow(tx("Total length"), store.length(Double(p.count) * len), measure: Quantity(value: Double(p.count) * len, dimension: 1))
             }
         }
     }

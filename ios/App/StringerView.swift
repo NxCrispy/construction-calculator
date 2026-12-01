@@ -66,8 +66,8 @@ struct StringerLayoutView: View {
                         Text(tx("Subfloor")).tag(true)
                     }
                     .pickerStyle(.segmented)
-                    ResultRow(tx("First riser, rough (bottom cut)"), store.length(s.firstRough), highlight: true)
-                    ResultRow(tx("Finished riser"), store.length(s.flight.riser))
+                    ResultRow(tx("First riser, rough (bottom cut)"), store.length(s.firstRough), highlight: true, measure: Quantity(value: s.firstRough, dimension: 1))
+                    ResultRow(tx("Finished riser"), store.length(s.flight.riser), measure: Quantity(value: s.flight.riser, dimension: 1))
                 } header: { Text(tx("Bottom")) }
                 Section {
                     if f == r.stringers.count - 1 {
@@ -97,18 +97,18 @@ struct StringerLayoutView: View {
                     }
                     Text(tx(s.topCut)).font(.footnote).foregroundStyle(s.topHeight == nil ? Color.orange : Color.secondary)
                     if let t = s.topHeight {
-                        ResultRow(tx("Top of stringer above its bearing"), store.length(t))
-                        ResultRow(tx("Top riser, rough"), store.length(t - (s.firstRough + Double(max(0, s.flight.risers - 2)) * s.flight.riser)))
+                        ResultRow(tx("Top of stringer above its bearing"), store.length(t), measure: Quantity(value: t, dimension: 1))
+                        ResultRow(tx("Top riser, rough"), store.length(t - (s.firstRough + Double(max(0, s.flight.risers - 2)) * s.flight.riser)), measure: Quantity(value: t - (s.firstRough + Double(max(0, s.flight.risers - 2)) * s.flight.riser), dimension: 1))
                     }
                 } header: { Text(tx("Top")) }
                 Section {
                     MeasureField(title: tx("Stringer board depth"), key: "stairs.board", placeholder: input.boardDepth.map { store.length($0) } ?? tx("Not entered"))
                     if let th = s.throat {
-                        ResultRow(tx("Throat (square to the edge)"), store.length(th), highlight: true, warning: th < input.minThroat)
+                        ResultRow(tx("Throat (square to the edge)"), store.length(th), highlight: true, warning: th < input.minThroat, measure: Quantity(value: th, dimension: 1))
                         if th < input.minThroat { Text(tx(StairWarning.throat.rawValue)).font(.footnote).foregroundStyle(.orange) }
                     }
                     if let stock = s.stock {
-                        ResultRow(tx("Board length needed"), store.length(stock), highlight: true)
+                        ResultRow(tx("Board length needed"), store.length(stock), highlight: true, measure: Quantity(value: stock, dimension: 1))
                     } else {
                         Text(tx("Board length needs the board depth and the top cut.")).font(.footnote).foregroundStyle(.secondary)
                     }
@@ -153,6 +153,22 @@ struct StringerLayoutView: View {
             Text(tx("Enter the stair measurements first.")).foregroundStyle(.secondary)
         }
     }
+
+    /// Step marks full screen, with check-offs as each step is laid out.
+    private func stepList(_ r: StairResult, _ f: Int, _ s: Stringer, _ input: StairInput) -> WorkList {
+        let steps = r.steps(f)
+        let items = steps.enumerated().map { k, st in
+            WorkItem(id: "step\(k)", number: k == s.flight.risers - 1 ? (f == r.flights.count - 1 ? tx("Top") : tx("Landing")) : "\(k + 1)",
+                     value: store.length(st.x), caption: tx("Across"),
+                     details: [WorkItem.Detail(name: tx("Finished"), value: store.length(st.finished)),
+                               WorkItem.Detail(name: tx("Rough"), value: store.length(st.rough + (input.bearsOnSubfloor && f == 0 ? input.lowerFinish : 0)))])
+        }
+        let text = ([tx("Step layout"), tx("Across: from the face of the bottom riser. Heights: up from where the stringer bears.")]
+                    + items.map { $0.number + "\t" + $0.value + "\t" + $0.details.map(\.value).joined(separator: "\t") }).joined(separator: "\n")
+        return WorkList(title: tx("Step layout"), reference: tx("Across: from the face of the bottom riser. Heights: up from where the stringer bears."),
+                        items: items, text: text, storageKey: WorkList.key("stairs", steps.map { "\($0.x)/\($0.rough)" } + ["\(f)"]))
+    }
+
 }
 
 /// The stringer to scale: cut outline (orange), finished treads (dashed), throat, framing-square triangle.
@@ -331,20 +347,6 @@ private struct StairSheetView: View {
     }
 
 
-    /// Step marks full screen, with check-offs as each step is laid out.
-    private func stepList(_ r: StairResult, _ f: Int, _ s: Stringer, _ input: StairInput) -> WorkList {
-        let steps = r.steps(f)
-        let items = steps.enumerated().map { k, st in
-            WorkItem(id: "step\(k)", number: k == s.flight.risers - 1 ? (f == r.flights.count - 1 ? tx("Top") : tx("Landing")) : "\(k + 1)",
-                     value: store.length(st.x), caption: tx("Across"),
-                     details: [WorkItem.Detail(name: tx("Finished"), value: store.length(st.finished)),
-                               WorkItem.Detail(name: tx("Rough"), value: store.length(st.rough + (input.bearsOnSubfloor && f == 0 ? input.lowerFinish : 0)))])
-        }
-        let text = ([tx("Step layout"), tx("Across: from the face of the bottom riser. Heights: up from where the stringer bears.")]
-                    + items.map { $0.number + "\t" + $0.value + "\t" + $0.details.map(\.value).joined(separator: "\t") }).joined(separator: "\n")
-        return WorkList(title: tx("Step layout"), reference: tx("Across: from the face of the bottom riser. Heights: up from where the stringer bears."),
-                        items: items, text: text, storageKey: WorkList.key("stairs", steps.map { "\($0.x)/\($0.rough)" } + ["\(f)"]))
-    }
 
     private func row(_ a: String, _ b: String) -> some View {
         GridRow { Text(a).foregroundStyle(.gray); Text(b).bold() }

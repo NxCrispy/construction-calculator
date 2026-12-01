@@ -89,16 +89,20 @@ struct PresetRow: View {
 }
 
 struct ResultRow: View {
+    @Environment(CalculatorStore.self) private var store
     let title: String
     let value: String
     var highlight = false
     var warning = false
+    /// The exact measurement behind the text, so it can go to the calculator or another box without rounding.
+    var measure: Quantity?
 
-    init(_ title: String, _ value: String, highlight: Bool = false, warning: Bool = false) {
+    init(_ title: String, _ value: String, highlight: Bool = false, warning: Bool = false, measure: Quantity? = nil) {
         self.title = title
         self.value = value
         self.highlight = highlight
         self.warning = warning
+        self.measure = measure
     }
 
     var body: some View {
@@ -110,8 +114,21 @@ struct ResultRow: View {
                 .foregroundStyle(warning ? Color.red : (highlight ? Color.brand : Color.primary))
                 .multilineTextAlignment(.trailing)
         }
-        .contextMenu {
-            Button { UIPasteboard.general.string = value } label: { Label("Copy", systemImage: "doc.on.doc") }
+        .contextMenu { MeasureActions(text: value, measure: measure) }
+    }
+}
+
+/// The same long-press menu on every result: copy it (exact, so pasting into a box loses nothing),
+/// or take it to the main calculator.
+struct MeasureActions: View {
+    @Environment(CalculatorStore.self) private var store
+    let text: String
+    var measure: Quantity?
+
+    var body: some View {
+        Button(tx("Copy"), systemImage: "doc.on.doc") { store.copyMeasure(text, measure) }
+        if let measure {
+            Button(tx("Use in the calculator"), systemImage: "plus.forwardslash.minus") { store.sendToCalculator(measure) }
         }
     }
 }
