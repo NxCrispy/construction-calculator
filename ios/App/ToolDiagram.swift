@@ -168,7 +168,15 @@ struct ToolDiagram: View {
             let value = (label.value ?? label.title)
                 .replacingOccurrences(of: #"(\d+)/(\d+)"#, with: "$1", options: .regularExpression)
             let title = label.role == .result && !label.bare ? Double(label.title.count) * 6.6 + 4 : 0
-            return CGSize(width: (10 + title + 6.4 * Double(value.count)) / size.width, height: 24 / size.height)
+            // Names are wider per letter than numbers (fractions are stacked, so count as one).
+            let perChar = label.value == nil ? 7.6 : 6.6
+            return CGSize(width: (12 + title + perChar * Double(value.count)) / size.width, height: 24 / size.height)
+        }
+        // Every label stays fully inside the drawing: a name near an edge (Paneling height) is not cut off.
+        for i in labels.indices {
+            let b = boxes[i]
+            points[i].x = min(max(points[i].x, b.width / 2 + 0.01), 1 - b.width / 2 - 0.01)
+            points[i].y = min(max(points[i].y, b.height / 2), 1 - b.height / 2)
         }
         func inside(_ p: CGPoint, _ b: CGSize) -> Bool {
             p.x >= b.width / 2 && p.x <= 1 - b.width / 2 && p.y >= b.height / 2 && p.y <= 1 - b.height / 2

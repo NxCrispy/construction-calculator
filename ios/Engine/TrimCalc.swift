@@ -169,7 +169,8 @@ enum TrimValidation {
             issues.append(TrimIssue(severity: s, target: t, message: m, argument: a))
         }
         if p.segments.isEmpty {
-            add(.error, .profile, "Draw at least one section")
+            // Not started yet: unfinished, not invalid geometry.
+            add(.review, .profile, "Draw at least one section")
         }
         if let t = item.material.thickness {
             if !(t > 0) || !t.isFinite { add(.error, .material, "Material thickness must be more than zero") }

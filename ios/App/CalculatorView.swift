@@ -153,6 +153,10 @@ struct CalculatorView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens the calculation to fix a number")
+            } else if state.preview != nil {
+                // The live answer while typing: big enough to read at a glance.
+                FittedMeasure(text: topLine, sizes: [28, 24, 20, 17])
+                    .foregroundStyle(Color.brand.opacity(0.85))
             } else {
                 FittedMeasure(text: topLine, sizes: [17, 15, 13])
                     .foregroundStyle(.secondary)
