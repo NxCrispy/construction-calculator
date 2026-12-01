@@ -127,9 +127,9 @@ for size in [5, 6, 7, 8] {
     o.formTextSize = CGFloat(size)
     try? TrimPDF.make(preview, options: o).write(to: outDir.appendingPathComponent("preview-text\(size).pdf"))
 }
-let formEN = extract(TrimPDF.make(order, options: TrimPDFOptions(paper: .letter, language: .en, colour: true, layout: .form)))
-check(formEN.contains("SHOP ORDER No.") && formEN.contains("S-55821"), "form: shop order number in the top box")
-check(formEN.contains("Example Construction"), "form: company still printed (footer)")
+let shopForm = extract(TrimPDF.make(order, options: TrimPDFOptions(paper: .letter, language: .en, colour: true, layout: .form)))
+check(shopForm.contains("SHOP ORDER No.") && shopForm.contains("S-55821"), "form: shop order number in the top box")
+check(shopForm.contains("Example Construction"), "form: company still printed (footer)")
 let en = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .en, layout: .detailed)))
 let fr = extract(TrimPDF.make(order, options: TrimPDFOptions(language: .fr, layout: .detailed)))
 for needle in ["TRIM INSTALLATION", "A-1024", "Trim #1", "Base flashing", "Bottom of all walls", "12 pcs × 10'", "120 lin. ft", "BLACK",
