@@ -48,6 +48,69 @@ final class CalculatorStore {
     /// Set when a tool sends a result to the main calculator: the tools close.
     var showCalculator = false
 
+    // MARK: Calculator / Tools
+
+    /// Which side is showing. Both stay alive, so each returns exactly as it was left.
+    var section: AppSection = .calculator
+    /// The Tools side is built the first time it's opened, then kept.
+    var toolsOpened = false
+    /// The tool to show in Tools (set by Switch tool, saved calculations, or "Continue working").
+    var toolRequest: Tool?
+    /// The tool you were last in (shown as Continue working, and reopened after relaunch).
+    var lastTool: Tool? = Tool(rawValue: UserDefaults.standard.string(forKey: "nav.lastTool") ?? "") {
+        didSet { UserDefaults.standard.set(lastTool?.rawValue, forKey: "nav.lastTool") }
+    }
+    /// Whether you were inside a tool (not the list) when the app last closed.
+    var inTool = UserDefaults.standard.bool(forKey: "nav.inTool") {
+        didSet { UserDefaults.standard.set(inTool, forKey: "nav.inTool") }
+    }
+    var recentTools: [Tool] = (UserDefaults.standard.stringArray(forKey: "nav.recent") ?? []).compactMap(Tool.init(rawValue:)) {
+        didSet { UserDefaults.standard.set(recentTools.map(\.rawValue), forKey: "nav.recent") }
+    }
+    var favouriteTools: [Tool] = (UserDefaults.standard.stringArray(forKey: "nav.favourites") ?? []).compactMap(Tool.init(rawValue:)) {
+        didSet { UserDefaults.standard.set(favouriteTools.map(\.rawValue), forKey: "nav.favourites") }
+    }
+    /// The tool list in your order (new tools join at the end).
+    var orderedTools: [Tool] = {
+        let saved = (UserDefaults.standard.stringArray(forKey: "nav.order") ?? []).compactMap(Tool.init(rawValue:))
+        return saved + Tool.allCases.filter { !saved.contains($0) }
+    }() {
+        didSet { UserDefaults.standard.set(orderedTools.map(\.rawValue), forKey: "nav.order") }
+    }
+
+    func go(to s: AppSection) {
+        guard s != section else { return }
+        toolEdit = nil
+        if s == .tools {
+            if !toolsOpened {
+                toolsOpened = true
+                // First time after launch: back into the tool you were in.
+                if inTool, let t = lastTool { toolRequest = t }
+            }
+        }
+        section = s
+        if haptics { UISelectionFeedbackGenerator().selectionChanged() }
+    }
+
+    /// A tool screen came up.
+    func noteTool(_ t: Tool) {
+        lastTool = t
+        inTool = true
+        recentTools = ([t] + recentTools.filter { $0 != t }).prefix(4).map { $0 }
+    }
+
+    /// Straight to another tool (Switch tool, Continue working, a saved calculation).
+    func switchTool(to t: Tool) {
+        toolEdit = nil
+        toolsOpened = true
+        toolRequest = t
+        section = .tools
+    }
+
+    func toggleFavourite(_ t: Tool) {
+        if favouriteTools.contains(t) { favouriteTools.removeAll { $0 == t } } else { favouriteTools.append(t) }
+    }
+
     /// Copies a measurement: the text for other apps, the exact value for pasting back into BuildKey.
     func copyMeasure(_ text: String, _ value: Quantity?) {
         UIPasteboard.general.string = text
@@ -59,7 +122,7 @@ final class CalculatorStore {
     func sendToCalculator(_ q: Quantity) {
         state.load(q)
         toolEdit = nil
-        showCalculator = true
+        section = .calculator
         if haptics { tap.impactOccurred() }
     }
     private static let toolValuesKey = "toolValues.v1"

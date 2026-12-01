@@ -4,25 +4,50 @@ struct HistoryView: View {
     @Environment(CalculatorStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var confirmClear = false
+    /// All, the calculator's answers, or the calculations saved in tools.
+    @AppStorage("history.filter") private var filter = 0
+    @State private var opening: SavedToolCalc?
 
     var body: some View {
         NavigationStack {
-            Group {
-                if store.state.history.isEmpty {
-                    ContentUnavailableView("No history yet", systemImage: "clock",
-                                           description: Text("Your answers will show up here."))
+            VStack(spacing: 0) {
+                Picker(tx("Show"), selection: $filter) {
+                    Text(tx("All")).tag(0)
+                    Text(tx("Calculator")).tag(1)
+                    Text(tx("Saved tools")).tag(2)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                let calcs = filter == 2 ? [] : store.state.history
+                let saved = filter == 1 ? [] : store.savedTools.filter { Tool.owning($0) != nil }
+                if calcs.isEmpty && saved.isEmpty {
+                    ContentUnavailableView(filter == 2 ? tx("No saved calculations") : tx("No history yet"),
+                                           systemImage: filter == 2 ? "bookmark" : "clock",
+                                           description: Text(filter == 2 ? tx("Save one from a tool with the bookmark button.") : tx("Your answers will show up here.")))
+                    .frame(maxHeight: .infinity)
                 } else {
                     List {
-                        Section {
-                            ForEach(store.state.history) { item in
-                                row(item)
+                        if !saved.isEmpty {
+                            Section(tx("Saved in tools")) {
+                                ForEach(saved) { calc in savedRow(calc) }
+                                    .onDelete { offsets in offsets.map { saved[$0].id }.forEach { store.deleteTool($0) } }
                             }
-                            .onDelete { offsets in
-                                let items = offsets.map { store.state.history[$0] }
-                                items.forEach { store.state.delete($0) }
+                        }
+                        if !calcs.isEmpty {
+                            Section {
+                                ForEach(calcs) { item in
+                                    row(item)
+                                }
+                                .onDelete { offsets in
+                                    let items = offsets.map { store.state.history[$0] }
+                                    items.forEach { store.state.delete($0) }
+                                }
+                            } header: {
+                                if !saved.isEmpty { Text(tx("Calculator")) }
+                            } footer: {
+                                Text("Tap an answer to keep working from it. Tap “Steps” to see how you got there.")
                             }
-                        } footer: {
-                            Text("Tap an answer to keep working from it. Tap “Steps” to see how you got there.")
                         }
                     }
                 }
@@ -48,8 +73,40 @@ struct HistoryView: View {
             .confirmationDialog("Clear all history?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear History", role: .destructive) { store.state.history.removeAll() }
             }
+            .confirmationDialog(tx("Open this calculation? The measurements in the tool now are replaced."),
+                                isPresented: Binding(get: { opening != nil }, set: { if !$0 { opening = nil } }), titleVisibility: .visible) {
+                Button(tx("Open")) { if let c = opening { open(c) }; opening = nil }
+                Button(tx("Cancel"), role: .cancel) { opening = nil }
+            }
         }
         .tint(.brand)
+    }
+
+    /// A calculation saved in a tool: opens that tool with it (asks first if the tool has work in it).
+    private func savedRow(_ calc: SavedToolCalc) -> some View {
+        let tool = Tool.owning(calc)
+        return Button {
+            let busy = store.toolValues.keys.contains { k in calc.prefixes.contains { k.hasPrefix($0) } }
+            if busy { opening = calc } else { open(calc) }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: tool?.icon ?? "bookmark").foregroundStyle(.brand).frame(width: 26)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(calc.name).foregroundStyle(.primary)
+                    Text(tool?.title ?? "").font(.caption).foregroundStyle(.secondary)
+                    if !calc.summary.isEmpty { Text(calc.summary).font(.caption).foregroundStyle(Color.brand).lineLimit(2) }
+                }
+                Spacer()
+                Text(calc.modified.formatted(date: .abbreviated, time: .omitted)).font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func open(_ calc: SavedToolCalc) {
+        guard let tool = Tool.owning(calc) else { return }
+        store.openTool(calc)
+        store.switchTool(to: tool)
+        dismiss()
     }
 
     private func row(_ item: HistoryItem) -> some View {

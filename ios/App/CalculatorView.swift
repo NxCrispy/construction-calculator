@@ -51,10 +51,7 @@ struct CalculatorView: View {
         .background(Color.charcoal.ignoresSafeArea())
         .sheet(isPresented: $showHistory) { HistoryView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
-        .sheet(isPresented: $showTools) { ToolsView() }
-        .onChange(of: store.showCalculator) { _, show in
-            if show { showTools = false; store.showCalculator = false }
-        }
+
     }
 
     // MARK: Top bar
@@ -79,10 +76,8 @@ struct CalculatorView: View {
                 }
                 .accessibilityLabel("History")
                 Spacer()
-                Button { showTools = true } label: {
-                    Image(systemName: "wrench.and.screwdriver").padding(8)
-                }
-                .accessibilityLabel("Tools")
+                SectionSwitcher()
+                Spacer()
                 Button { showSettings = true } label: {
                     Image(systemName: "gearshape").padding(8)
                 }

@@ -45,46 +45,131 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
 }
 
 struct ToolsView: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(CalculatorStore.self) private var store
     @State private var path = NavigationPath()
+    @State private var editing = false
 
     var body: some View {
         NavigationStack(path: $path) {
-            List(Tool.allCases) { tool in
-                NavigationLink(value: tool) {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(tool.title)
-                            Text(tool.subtitle).font(.caption).foregroundStyle(.secondary)
+            List {
+                if !editing, path.isEmpty, let last = store.lastTool {
+                    Section(tx("Continue working")) {
+                        Button { open(last) } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(last.title).foregroundStyle(Color.brand).fontWeight(.semibold)
+                                    Text(tx("Right where you left it")).font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: { Image(systemName: last.icon).foregroundStyle(.brand) }
                         }
-                    } icon: {
-                        Image(systemName: tool.icon).foregroundStyle(.brand)
+                        .listRowBackground(Color.brand.opacity(0.14))
                     }
                 }
-            }
-            .navigationTitle("Tools")
-            .charcoalBackground()
-            .navigationDestination(for: Tool.self) { tool in
-                switch tool {
-                case .stairs: StairsTool()
-                case .pitch: PitchTool()
-                case .diagonal: DiagonalTool()
-                case .layout: LayoutTool()
-                case .even: EvenSpacingTool()
-                case .panels: WallPanelsTool()
-                case .rake: WallFramingTool()
-                case .concrete: ConcreteTool()
-                case .trim: TrimHomeView()
+                if !editing, !store.favouriteTools.isEmpty {
+                    Section(tx("Favourites")) { chips(store.favouriteTools) }
+                }
+                let recent = store.recentTools.filter { $0 != store.lastTool && !store.favouriteTools.contains($0) }.prefix(3)
+                if !editing, !recent.isEmpty {
+                    Section(tx("Recent")) { chips(Array(recent)) }
+                }
+                Section {
+                    ForEach(store.orderedTools) { tool in
+                        if editing {
+                            HStack {
+                                Image(systemName: tool.icon).foregroundStyle(.brand).frame(width: 28)
+                                Text(tool.title)
+                                Spacer()
+                                Button { store.toggleFavourite(tool) } label: {
+                                    Image(systemName: store.favouriteTools.contains(tool) ? "star.fill" : "star")
+                                        .foregroundStyle(store.favouriteTools.contains(tool) ? Color.brand : .secondary)
+                                        .frame(width: 44, height: 36)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(store.favouriteTools.contains(tool) ? tx("Remove from favourites") : tx("Add to favourites"))
+                            }
+                        } else {
+                            NavigationLink(value: tool) {
+                                Label {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(tool.title)
+                                        Text(tool.subtitle).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: tool.icon).foregroundStyle(.brand)
+                                }
+                            }
+                        }
+                    }
+                    .onMove { store.orderedTools.move(fromOffsets: $0, toOffset: $1) }
+                } header: {
+                    Text(tx("All tools"))
+                } footer: {
+                    if editing { Text(tx("Star the tools you use most. Drag to reorder.")) }
                 }
             }
+            .environment(\.editMode, .constant(editing ? .active : .inactive))
+            .navigationTitle(tx("Tools"))
+            .charcoalBackground()
+            .navigationDestination(for: Tool.self) { tool in
+                ToolScreen(tool: tool) { destination(tool) }
+            }
             .toolbar {
+                ToolbarItem(placement: .principal) { SectionSwitcher() }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.fontWeight(.semibold)
+                    Button(editing ? tx("Done") : tx("Edit")) { withAnimation { editing.toggle() } }
+                        .fontWeight(editing ? .semibold : .regular)
                 }
             }
         }
         .environment(\.trimPush) { routes in routes.forEach { path.append($0) } }
         .tint(.brand)
+        .onAppear { if let t = store.toolRequest { open(t) } }
+        .onChange(of: store.toolRequest) { _, t in if let t { open(t) } }
+        .onChange(of: path.count) { _, n in if n == 0 { store.inTool = false } }
+    }
+
+    /// Straight into a tool, replacing whatever tool screen was open.
+    private func open(_ t: Tool) {
+        editing = false
+        var p = NavigationPath()
+        p.append(t)
+        path = p
+        store.toolRequest = nil
+    }
+
+    private func chips(_ tools: [Tool]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(tools) { t in
+                    Button { open(t) } label: {
+                        VStack(spacing: 5) {
+                            Image(systemName: t.icon).font(.title3).foregroundStyle(.brand)
+                            Text(t.title).font(.caption).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.center)
+                        }
+                        .frame(width: 96, height: 70)
+                        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+    }
+
+    @ViewBuilder
+    private func destination(_ tool: Tool) -> some View {
+        switch tool {
+        case .stairs: StairsTool()
+        case .pitch: PitchTool()
+        case .diagonal: DiagonalTool()
+        case .layout: LayoutTool()
+        case .even: EvenSpacingTool()
+        case .panels: WallPanelsTool()
+        case .rake: WallFramingTool()
+        case .concrete: ConcreteTool()
+        case .trim: TrimHomeView()
+        }
     }
 }
 

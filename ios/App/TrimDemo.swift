@@ -370,3 +370,25 @@ struct LayoutDemoRoot: View {
         }
     }
 }
+
+/// Navigation screenshots: the calculator with the Calculator / Tools switch, the Tools list, and a tool.
+struct NavDemoRoot: View {
+    @Environment(CalculatorStore.self) private var store
+    let screen: String
+    @State private var ready = false
+
+    var body: some View {
+        Group { if ready { RootView() } else { ProgressView() } }
+            .onAppear {
+                guard !ready else { return }
+                store.favouriteTools = [.rake, .trim, .layout]
+                store.recentTools = [.rake, .concrete, .pitch, .trim]
+                store.lastTool = .rake
+                store.inTool = false
+                for k: Key in [.digit(1), .digit(2), .unit(.foot), .op(.subtract), .digit(3), .fraction(1, 2), .unit(.inch)] { store.state.press(k) }
+                if screen == "nav-tools" { store.go(to: .tools) }
+                if screen == "nav-tool" { store.switchTool(to: .layout) }
+                ready = true
+            }
+    }
+}
