@@ -219,6 +219,7 @@ struct LayoutTool: View {
                 }
                 .buttonStyle(.plain)
             }
+            WorkListButton(list: workList(p))
             Button(tx("Copy the marks"), systemImage: "doc.on.doc") { UIPasteboard.general.string = summary(p) }
             ShareLink(item: summary(p)) { Label(tx("Share the marks"), systemImage: "square.and.arrow.up") }
         } header: {
@@ -227,6 +228,18 @@ struct LayoutTool: View {
             Text(markAt == .near ? tx("Hook the tape on the end, mark each line and put an X on the far side of it. Every mark is from the end, never added up.")
                  : tx("Hook the tape on the end. Every mark is from the end, never added up."))
         }
+    }
+
+    private func workList(_ p: LayoutPlan) -> WorkList {
+        let side = [tx("Near edge"), tx("Centre"), tx("Far edge")][markAt.rawValue]
+        let reference = tx("Marks from the {0}", fromRight ? tx("right end") : tx("left end")) + " · " + side
+        let items = p.pieces.map { piece in
+            WorkItem(id: "p\(piece.number)", number: "\(piece.number)", value: markText(p.mark(piece, at: markAt)), caption: side,
+                     details: markAt == .centre ? [] : [WorkItem.Detail(name: tx("Centre"), value: markText(piece.centre))],
+                     tag: piece.kind == .end ? tx("End") : (piece.carriesJoint ? tx("Sheet joint") : nil))
+        }
+        return WorkList(title: tx("Layout marks"), reference: reference, items: items, text: summary(p),
+                        storageKey: WorkList.key("layout", [String(p.length), String(p.spacing), String(p.width), String(p.count), String(fromRight)]))
     }
 
     private func summary(_ p: LayoutPlan) -> String {

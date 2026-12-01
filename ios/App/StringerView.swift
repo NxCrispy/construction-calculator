@@ -140,6 +140,7 @@ struct StringerLayoutView: View {
                             }
                         }
                     } label: { Text(tx("Step layout")) }
+                    WorkListButton(list: stepList(r, f, s, input))
                 } footer: {
                     if showSteps { Text(tx("Across: from the face of the bottom riser. Heights: up from where the stringer bears. Each line from the exact layout.")) }
                 }
@@ -327,6 +328,22 @@ private struct StairSheetView: View {
         case .lShaped: return tx("L-shaped")
         case .uShaped: return tx("U-shaped")
         }
+    }
+
+
+    /// Step marks full screen, with check-offs as each step is laid out.
+    private func stepList(_ r: StairResult, _ f: Int, _ s: Stringer, _ input: StairInput) -> WorkList {
+        let steps = r.steps(f)
+        let items = steps.enumerated().map { k, st in
+            WorkItem(id: "step\(k)", number: k == s.flight.risers - 1 ? (f == r.flights.count - 1 ? tx("Top") : tx("Landing")) : "\(k + 1)",
+                     value: store.length(st.x), caption: tx("Across"),
+                     details: [WorkItem.Detail(name: tx("Finished"), value: store.length(st.finished)),
+                               WorkItem.Detail(name: tx("Rough"), value: store.length(st.rough + (input.bearsOnSubfloor && f == 0 ? input.lowerFinish : 0)))])
+        }
+        let text = ([tx("Step layout"), tx("Across: from the face of the bottom riser. Heights: up from where the stringer bears.")]
+                    + items.map { $0.number + "\t" + $0.value + "\t" + $0.details.map(\.value).joined(separator: "\t") }).joined(separator: "\n")
+        return WorkList(title: tx("Step layout"), reference: tx("Across: from the face of the bottom riser. Heights: up from where the stringer bears."),
+                        items: items, text: text, storageKey: WorkList.key("stairs", steps.map { "\($0.x)/\($0.rough)" } + ["\(f)"]))
     }
 
     private func row(_ a: String, _ b: String) -> some View {

@@ -137,6 +137,21 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Full-screen list": "Liste plein écran",
+        "Full-screen cut list": "Liste de coupe plein écran",
+        "Show all": "Tout afficher",
+        "One at a time": "Un à la fois",
+        "Keep the screen on": "Garder l'écran allumé",
+        "Share": "Partager",
+        "Uncheck all": "Tout décocher",
+        "{0} of {1} done": "{0} sur {1} faits",
+        "Not done": "Pas fait",
+        "Mark as done": "Marquer comme fait",
+        "From the start post, along the rail": "À partir du poteau de départ, le long de la rampe",
+        "From the start post": "À partir du poteau de départ",
+        "Marks are {0}, to the stud {1}.": "Repères {0}, à la {1} du montant.",
+        "From the {0} edge and the {1}": "À partir du bord {0} et du {1}",
+        "Across: from the face of the bottom riser. Heights: up from where the stringer bears.": "Horizontal : depuis la face de la première contremarche. Hauteurs : depuis l'appui du limon.",
         "Type the number": "Entrer le nombre",
         "Number": "Nombre",
         "OK": "OK",

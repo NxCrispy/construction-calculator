@@ -691,9 +691,21 @@ struct WallPanelsTool: View {
                     }
                 }
             } label: { Text(tx("Installation marks")) }
+            WorkListButton(list: installList(l))
         } footer: {
             if showInstall { Text(tx("Every mark is measured from the same edge, from the exact layout (no adding up rounded sizes).")) }
         }
+    }
+
+    /// Installation marks full screen, with check-offs.
+    private func installList(_ l: PanelLayout) -> WorkList {
+        let rows = installRows(l)
+        let items = rows.enumerated().map { k, row in WorkItem(id: "m\(k)", number: "\(k + 1)", value: row.1, caption: row.0) }
+        let side = fromRight ? tx("right") : tx("left"), end = fromTop ? tx("top") : tx("bottom")
+        let reference = tx("From the {0} edge and the {1}", side, end)
+        let text = ([tx("Installation marks"), reference] + rows.map { $0.0 + "\t" + $0.1 }).joined(separator: "\n")
+        return WorkList(title: tx("Installation marks"), reference: reference, items: items, text: text,
+                        storageKey: WorkList.key("panels", rows.map { $0.0 + $0.1 }))
     }
 
     private func installRows(_ l: PanelLayout) -> [(String, String)] {

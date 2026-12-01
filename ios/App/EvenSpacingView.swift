@@ -244,12 +244,26 @@ struct EvenSpacingTool: View {
                     UIPasteboard.general.string = lines.joined(separator: "\n")
                 }
             } label: { Text(tx("Layout marks")) }
+            WorkListButton(list: workList(l))
         } footer: {
             if showMarks {
                 Text(stairs && alongRail ? tx("All from the start post, along the rail. Each mark is worked out on its own, never added up.")
                      : tx("All from the start post. Each mark is worked out on its own, never added up."))
             }
         }
+    }
+
+    /// The marks full screen, with check-offs.
+    private func workList(_ l: SpacingLayout) -> WorkList {
+        let kind = [tx("Edge"), tx("Centre"), tx("Far edge")][min(max(markKind, 0), 2)]
+        let reference = (stairs && alongRail ? tx("From the start post, along the rail") : tx("From the start post")) + " · " + kind
+        let items = (0..<min(l.count, 500)).map { i in
+            WorkItem(id: "p\(i)", number: "\(i + 1)", value: store.length(markValue(l, i)), caption: kind,
+                     details: markKind == 1 ? [] : [WorkItem.Detail(name: tx("Centre"), value: store.length(shown(l.centre(i))))])
+        }
+        let text = ([tx("Even spacing"), reference] + items.map { $0.number + "\t" + $0.value }).joined(separator: "\n")
+        return WorkList(title: tx("Layout marks"), reference: reference, items: items, text: text,
+                        storageKey: WorkList.key("even", [String(l.span), String(l.width), String(l.count), String(l.flush)]))
     }
 
     private var options: some View {

@@ -393,6 +393,7 @@ struct WallFramingTool: View {
             if w.studs.count > 6 {
                 Button(allStuds ? tx("Show less") : tx("Show all {0} studs", "\(w.studs.count)")) { allStuds.toggle() }
             }
+            WorkListButton(list: workList(w), label: tx("Full-screen cut list"))
         } header: {
             Text(tx("Stud cut list"))
         } footer: {
@@ -503,6 +504,23 @@ struct WallFramingTool: View {
     private func angleText(_ d: Double) -> String { store.number(d, places: 2) + "°" }
 
     private func pitchText(_ p: Double) -> String { store.number(p, places: 3) + ":12" }
+
+    /// Every stud full screen: mark, long and short points, angle, with check-offs as they're cut.
+    private func workList(_ w: FramedWall) -> WorkList {
+        let origin = fromRight ? tx("from the right") : tx("from the left")
+        let ref = centreMarks ? tx("centre") : tx("edge")
+        let items = w.studs.map { st in
+            var details = [WorkItem.Detail(name: tx("Long point"), value: store.length(st.long)),
+                           WorkItem.Detail(name: tx("Short point"), value: store.length(st.short))]
+            if st.angleFromSquare > 0.01 { details.append(WorkItem.Detail(name: tx("Angle"), value: angleText(st.angleFromSquare))) }
+            return WorkItem(id: "s\(st.number)", number: "#\(st.number)", value: markText(st.mark), caption: tx("Mark") + " (" + ref + ")",
+                            details: details,
+                            tag: st.cut == .special ? tx("Special cut") : (st.kind == .end ? tx("End") : nil))
+        }
+        return WorkList(title: tx("Stud cut list"), reference: tx("Marks are {0}, to the stud {1}.", origin, ref),
+                        items: items, text: shareText(w),
+                        storageKey: WorkList.key("wall", w.studs.map { "\($0.mark)/\($0.long)/\($0.short)" }))
+    }
 
     private func shareText(_ w: FramedWall) -> String {
         let name: String = {
