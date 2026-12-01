@@ -26,6 +26,9 @@ struct TrimHomeView: View {
     @Environment(\.trimPush) private var push
 
     private let columns = [GridItem(.adaptive(minimum: 96), spacing: 10)]
+    @State private var managing = false
+    @State private var renaming: SavedProfile?
+    @State private var newName = ""
 
     var body: some View {
         List {
@@ -44,7 +47,22 @@ struct TrimHomeView: View {
             }
             Section {
                 LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(TrimTemplate.allCases.filter { $0 != .custom }) { t in
+                    // Yours first: the ones you order often.
+                    ForEach(trims.library.saved) { saved in
+                        Button { startSaved(saved) } label: {
+                            VStack(spacing: 4) {
+                                TrimThumbnail(item: saved.item).frame(height: 64)
+                                Text(saved.name.isEmpty ? tx("Trim") : saved.name).font(.caption2).foregroundStyle(.primary)
+                                    .lineLimit(2).multilineTextAlignment(.center)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button(tx("Rename"), systemImage: "pencil") { newName = saved.name; renaming = saved }
+                            Button(tx("Remove from the list"), systemImage: "trash", role: .destructive) { trims.deleteSaved(saved.id) }
+                        }
+                    }
+                    ForEach(trims.library.shownTemplates) { t in
                         Button { start(t.profile, template: t) } label: {
                             VStack(spacing: 4) {
                                 TrimThumbnail(item: TrimItem(template: t, profile: t.profile)).frame(height: 64)
@@ -53,13 +71,20 @@ struct TrimHomeView: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button(tx("Remove from the list"), systemImage: "eye.slash") { trims.setTemplate(t, shown: false) }
+                        }
                     }
                 }
                 .padding(.vertical, 4)
             } header: {
-                Text(tx("Standard profiles"))
+                HStack {
+                    Text(tx("Standard profiles"))
+                    Spacer()
+                    Button(tx("Edit")) { managing = true }.font(.subheadline).textCase(nil)
+                }
             } footer: {
-                Text(tx("Every template is fully editable: lengths, angles and folds."))
+                Text(tx("Every profile is fully editable. Edit the list to remove the ones you don't use; to add one, open a trim and choose ⋯ › Add to standard profiles."))
             }
             if !trims.library.orders.isEmpty {
                 Section(tx("Orders")) {
@@ -70,14 +95,6 @@ struct TrimHomeView: View {
                                 Button(tx("Duplicate")) { trims.duplicateOrder(order.id) }.tint(.gray)
                             }
                     }
-                }
-            }
-            if !trims.library.saved.isEmpty {
-                Section(tx("Saved profiles")) {
-                    ForEach(trims.library.saved) { saved in
-                        profileRow(saved)
-                    }
-                    .onDelete { trims.deleteSaved(at: $0) }
                 }
             }
             if !trims.library.recent.isEmpty {
@@ -94,6 +111,12 @@ struct TrimHomeView: View {
         }
         .navigationTitle(tx("Trim Designer"))
         .charcoalBackground()
+        .sheet(isPresented: $managing) { TrimProfilesEditor() }
+        .alert(tx("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField(tx("Name"), text: $newName)
+            Button(tx("Save")) { if let r = renaming { trims.renameSaved(r.id, to: newName) }; renaming = nil }
+            Button(tx("Cancel"), role: .cancel) { renaming = nil }
+        }
         .navigationDestination(for: TrimRoute.self) { Self.destination($0) }
     }
 
@@ -105,13 +128,18 @@ struct TrimHomeView: View {
         }
     }
 
+    /// Quick start from one of your profiles: a new order, straight into the editor.
+    private func startSaved(_ saved: SavedProfile) {
+        var item = saved.item
+        item.description = saved.name
+        let order = trims.newOrder()
+        let added = trims.addItem(item, to: order.id)
+        push([.order(order.id), .item(order.id, added.id)])
+    }
+
     private func profileRow(_ saved: SavedProfile) -> some View {
         Button {
-            var item = saved.item
-            item.description = saved.name
-            let order = trims.newOrder()
-            let added = trims.addItem(item, to: order.id)
-            push([.order(order.id), .item(order.id, added.id)])
+            startSaved(saved)
         } label: {
             HStack {
                 TrimThumbnail(item: saved.item).frame(width: 54, height: 40)
@@ -196,7 +224,7 @@ struct TrimOrderView: View {
                             trims.updateItem(orderID, item.id) { $0.ordered.toggle() }
                         }
                         Button(tx("Duplicate")) { trims.duplicateItem(orderID, item.id) }
-                        Button(tx("Save as template")) {
+                        Button(tx("Add to standard profiles")) {
                             trims.saveProfile(item, name: item.description.isEmpty ? tx("My trim") : item.description)
                         }
                     }
@@ -267,7 +295,7 @@ struct TrimOrderView: View {
             }
         }
         .sheet(isPresented: $showTemplates) {
-            TrimTemplatePicker(saved: trims.library.saved) { item in
+            TrimTemplatePicker(saved: trims.library.saved, templates: trims.library.shownTemplates) { item in
                 showTemplates = false
                 let added = trims.addItem(item, to: orderID)
                 push([.item(orderID, added.id)])
@@ -305,6 +333,7 @@ struct TrimItemRow: View {
 struct TrimTemplatePicker: View {
     @Environment(\.dismiss) private var dismiss
     let saved: [SavedProfile]
+    var templates: [TrimTemplate] = TrimTemplate.allCases.filter { $0 != .custom }
     var onPick: (TrimItem) -> Void
     private let columns = [GridItem(.adaptive(minimum: 100), spacing: 12)]
 
@@ -312,7 +341,8 @@ struct TrimTemplatePicker: View {
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(TrimTemplate.allCases) { t in
+                    // Blank first, then yours, then the built-in ones still on the list.
+                    ForEach([TrimTemplate.custom]) { t in
                         Button {
                             var item = TrimItem(template: t, profile: t.profile)
                             item.description = t == .custom ? "" : TrimNames.template(t, .device)
@@ -339,6 +369,19 @@ struct TrimTemplatePicker: View {
                             VStack(spacing: 4) {
                                 TrimThumbnail(item: s.item).frame(height: 70)
                                 Text(s.name).font(.caption).lineLimit(2)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    ForEach(templates) { t in
+                        Button {
+                            var item = TrimItem(template: t, profile: t.profile)
+                            item.description = TrimNames.template(t, .device)
+                            onPick(item)
+                        } label: {
+                            VStack(spacing: 4) {
+                                TrimThumbnail(item: TrimItem(template: t, profile: t.profile)).frame(height: 70)
+                                Text(TrimNames.template(t, .device)).font(.caption).lineLimit(2).multilineTextAlignment(.center)
                             }
                         }
                         .buttonStyle(.plain)
@@ -474,5 +517,76 @@ struct TrimPDFPreview: UIViewRepresentable {
     }
     func updateUIView(_ v: PDFView, context: Context) {
         if v.document?.documentURL != url { v.document = PDFDocument(url: url) }
+    }
+}
+
+// MARK: - Editing the standard profiles
+
+/// Your profiles (rename, reorder, remove) and the built-in ones (show or hide).
+struct TrimProfilesEditor: View {
+    @Environment(TrimStore.self) private var trims
+    @Environment(\.dismiss) private var dismiss
+    @State private var renaming: SavedProfile?
+    @State private var newName = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    if trims.library.saved.isEmpty {
+                        Text(tx("None yet. Open a trim you order often and choose ⋯ › Add to standard profiles."))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    ForEach(trims.library.saved) { saved in
+                        Button { newName = saved.name; renaming = saved } label: {
+                            HStack {
+                                TrimThumbnail(item: saved.item).frame(width: 54, height: 40)
+                                Text(saved.name.isEmpty ? tx("Trim") : saved.name).foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: "pencil").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .onDelete { trims.deleteSaved(at: $0) }
+                    .onMove { trims.moveSaved(from: $0, to: $1) }
+                } header: {
+                    Text(tx("Your profiles"))
+                } footer: {
+                    Text(tx("Tap to rename, drag to reorder, swipe to remove."))
+                }
+                Section {
+                    ForEach(TrimTemplate.allCases.filter { $0 != .custom }) { t in
+                        Toggle(isOn: Binding(get: { !(trims.library.hiddenTemplates ?? []).contains(t.rawValue) },
+                                             set: { trims.setTemplate(t, shown: $0) })) {
+                            HStack {
+                                TrimThumbnail(item: TrimItem(template: t, profile: t.profile)).frame(width: 54, height: 40)
+                                Text(TrimNames.template(t, .device))
+                            }
+                        }
+                    }
+                } header: {
+                    Text(tx("Built-in profiles"))
+                } footer: {
+                    Text(tx("Turn off the ones you never order. They come back any time."))
+                }
+                if trims.library.hiddenTemplates?.isEmpty == false {
+                    Section { Button(tx("Show all built-in profiles")) { trims.showAllTemplates() } }
+                }
+            }
+            .navigationTitle(tx("Standard profiles"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { EditButton() }
+                ToolbarItem(placement: .topBarTrailing) { Button(tx("Done")) { dismiss() }.bold() }
+            }
+            .charcoalBackground()
+            .alert(tx("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField(tx("Name"), text: $newName)
+                Button(tx("Save")) { if let r = renaming { trims.renameSaved(r.id, to: newName) }; renaming = nil }
+                Button(tx("Cancel"), role: .cancel) { renaming = nil }
+            }
+        }
+        .tint(.brand)
+        .preferredColorScheme(.dark)
     }
 }

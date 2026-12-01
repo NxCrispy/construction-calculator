@@ -184,6 +184,21 @@ do {
     }
 }
 
+// A vented section is drawn with holes and its measurement says VENTED.
+do {
+    var it = item(.fascia, "Soffit vent")
+    it.profile.segments[0].vented = true
+    var o = TrimDrawOptions(); o.dimensions = true; o.clean = true
+    let l = TrimLayout.fitted(it, in: CGRect(x: 0, y: 0, width: 300, height: 220), format: TrimFormat(precision: 16, marks: true, language: .en),
+                              language: .en, fontSize: 8, options: o)
+    check(l.ventedSections == [0], "vent: section 1 drawn with holes")
+    check(l.dimensions.contains { $0.text.hasSuffix("VENTED") }, "vent: measurement marked VENTED")
+    var order2 = order
+    order2.items = [it]
+    try? TrimPDF.make(order2, options: TrimPDFOptions(paper: .letter, language: .en, colour: true, layout: .form))
+        .write(to: outDir.appendingPathComponent("vent-form.pdf"))
+}
+
 // Every template fits a small order-form box.
 for t in TrimTemplate.allCases where t != .custom {
     var it = item(t)

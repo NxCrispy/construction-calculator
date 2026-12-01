@@ -114,7 +114,7 @@ struct TrimItemScreen: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
-                            Button(tx("Save as template"), systemImage: "square.and.arrow.down") {
+                            Button(tx("Add to standard profiles"), systemImage: "square.and.arrow.down") {
                                 name = item.description.isEmpty ? (item.template.map { TrimNames.template($0, .device) } ?? "") : item.description
                                 askName = true
                             }
@@ -125,7 +125,7 @@ struct TrimItemScreen: View {
                         .accessibilityLabel(tx("More"))
                     }
                 }
-                .alert(tx("Save as template"), isPresented: $askName) {
+                .alert(tx("Add to standard profiles"), isPresented: $askName) {
                     TextField(tx("Name"), text: $name)
                     Button(tx("Save")) { trims.saveProfile(item, name: name.isEmpty ? tx("My trim") : name) }
                     Button(tx("Cancel"), role: .cancel) {}
@@ -156,7 +156,7 @@ struct TrimItemScreen: View {
 
 // MARK: - The drawing editor
 
-enum TrimEditorMode { case draw, select, face, fold, erase }
+enum TrimEditorMode { case draw, select, face, fold, erase, vent }
 
 private enum TrimDrag {
     case none, pan(CGPoint), dimension(Int), finish(Vec2), draw(fromStart: Bool), swing(Int), rotate(Int, aroundEnd: Bool)
@@ -261,6 +261,7 @@ struct TrimEditor: View {
         case .face: return tx("Tap the finished side")
         case .fold: return tx("Tap a corner")
         case .erase: return tx("Tap a measurement to hide it")
+        case .vent: return tx("Tap a section to vent it")
         }
     }
 
@@ -383,6 +384,14 @@ struct TrimEditor: View {
                     }
                     Button(tx("Fit to screen"), systemImage: "arrow.up.left.and.arrow.down.right") { fit() }
                 }
+                Section {
+                    if case .segment(let i) = selection, item.profile.segments.indices.contains(i) {
+                        Button(item.profile.segments[i].vented ? tx("Remove the vent holes") : tx("Vent this section"),
+                               systemImage: "circle.grid.3x3") { toggleVent(i) }
+                    }
+                    Button(tx("Vent sections"), systemImage: "circle.grid.3x3") { calc.endEdit(); mode = .vent; selection = nil }
+                        .disabled(item.profile.segments.isEmpty)
+                }
                 Button(tx("Settings"), systemImage: "slider.horizontal.3") { showSettings = true }
             } label: {
                 toolLabel(tx("More"), "ellipsis.circle")
@@ -465,6 +474,8 @@ struct TrimEditor: View {
                 Text(tx("Tap a corner to fold it back (tap it again to unfold).")).font(.footnote).foregroundStyle(.secondary)
             case .erase:
                 Text(tx("Tap a measurement or an angle to hide it on the order sheet; tap a faded one to bring it back. The flat length doesn't change.")).font(.footnote).foregroundStyle(.secondary)
+            case .vent:
+                Text(tx("Tap a section to have vent holes punched in it (tap again to remove). It's drawn with holes and marked VENTED on the order sheet.")).font(.footnote).foregroundStyle(.secondary)
             case .face:
                 Text(tx("Tap the side of the drawing that is finished (painted). Delete removes it.")).font(.footnote).foregroundStyle(.secondary)
             case .select:
@@ -473,6 +484,10 @@ struct TrimEditor: View {
             if !p.segments.isEmpty {
                 HStack {
                     Text(tx("{0} sections", "\(p.segments.count)"))
+                    let vents = p.segments.filter(\.vented).count
+                    if vents > 0 {
+                        Label(tx("{0} vented", "\(vents)"), systemImage: "circle.grid.3x3").foregroundStyle(.secondary)
+                    }
                     Spacer()
                     Text(tx("Flat {0}", format.short(p.flatLength))).foregroundStyle(.brand)
                 }
@@ -952,9 +967,19 @@ struct TrimEditor: View {
             if case .bend(let i)? = currentLayout().hitTest(p) { toggleFold(i) }
         case .erase:
             erase(at: p)
+        case .vent:
+            switch currentLayout().hitTest(p) {
+            case .segment(let i)?, .dimension(let i)?: toggleVent(i)
+            default: break
+            }
         case .select:
             select(at: p)
         }
+    }
+
+    private func toggleVent(_ i: Int) {
+        change { if $0.profile.segments.indices.contains(i) { $0.profile.segments[i].vented.toggle() } }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     /// Hides (or brings back) the measurement under the finger. Only what's printed changes, never the shape.
@@ -1042,7 +1067,7 @@ struct TrimEditor: View {
                 default:
                     drag = .pan(view.offset)
                 }
-            case .face, .fold, .erase:
+            case .face, .fold, .erase, .vent:
                 drag = .pan(view.offset)
             }
             dragged(.changed, p, t)

@@ -340,4 +340,22 @@ func runTrimTests() {
     check(seg?.length == 3 && seg?.hideLength == false && seg?.hideAngle == false, "trim save: old sections open")
     let roundTrip = try? JSONDecoder().decode(TrimProfile.self, from: JSONEncoder().encode(flat))
     check(roundTrip?.segments[1].hideLength == true && roundTrip?.endHem?.hideLength == false, "trim save: hidden measurements are kept")
+
+    // Vented sections: saved, old files open unvented, flat length unchanged.
+    check(seg?.vented == false, "trim save: old sections open without vents")
+    flat.segments[2].vented = true
+    let vented = try? JSONDecoder().decode(TrimProfile.self, from: JSONEncoder().encode(flat))
+    check(vented?.segments[2].vented == true && vented?.segments[0].vented == false, "trim save: vented section is kept")
+    check(abs(flat.flatLength - 6.375) < 1e-9, "trim: venting doesn't change the flat length")
+
+    // Standard profiles: hidden built-ins are saved; a library from before opens with everything shown.
+    var lib = TrimLibrary()
+    check(lib.shownTemplates.count == TrimTemplate.allCases.count - 1, "profiles: all built-ins shown by default")
+    lib.hiddenTemplates = [TrimTemplate.jChannel.rawValue]
+    let libBack = try? JSONDecoder().decode(TrimLibrary.self, from: JSONEncoder().encode(lib))
+    check(libBack?.shownTemplates.contains(.jChannel) == false && libBack?.shownTemplates.contains(.fascia) == true, "profiles: hidden built-in stays hidden")
+    var old = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(TrimLibrary())) as! [String: Any]
+    old.removeValue(forKey: "hiddenTemplates")
+    let oldLib = try? JSONDecoder().decode(TrimLibrary.self, from: JSONSerialization.data(withJSONObject: old))
+    check(oldLib != nil && oldLib?.shownTemplates.count == TrimTemplate.allCases.count - 1, "profiles: older library opens")
 }

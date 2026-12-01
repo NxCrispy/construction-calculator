@@ -67,6 +67,8 @@ struct TrimSegment: Codable, Equatable, Identifiable {
     /// Hidden with the eraser: not printed (still part of the flat length).
     var hideLength = false
     var hideAngle = false
+    /// Vent holes punched along this section (soffit, ridge, starter trims): printed so the shop knows where.
+    var vented = false
 }
 
 extension TrimSegment {
@@ -79,6 +81,7 @@ extension TrimSegment {
         dimensionOffset = try c.decodeIfPresent(Double.self, forKey: .dimensionOffset)
         hideLength = try c.decodeIfPresent(Bool.self, forKey: .hideLength) ?? false
         hideAngle = try c.decodeIfPresent(Bool.self, forKey: .hideAngle) ?? false
+        vented = try c.decodeIfPresent(Bool.self, forKey: .vented) ?? false
     }
 }
 
@@ -366,6 +369,16 @@ struct TrimLibrary: Codable, Equatable {
     /// Stock piece lengths in inches (editable — no supplier length is assumed).
     var stockPresets: [Double] = [96, 120, 144]
     var settings = TrimSettings()
+    /// Built-in profiles taken off the Standard profiles list (raw values). Optional so older files still open.
+    var hiddenTemplates: [String]?
+}
+
+extension TrimLibrary {
+    /// Built-in profiles still shown, in their usual order (the blank custom one is separate).
+    var shownTemplates: [TrimTemplate] {
+        let hidden = Set(hiddenTemplates ?? [])
+        return TrimTemplate.allCases.filter { $0 != .custom && !hidden.contains($0.rawValue) }
+    }
 }
 
 extension Encodable {

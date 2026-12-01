@@ -38,6 +38,8 @@ struct TrimStyle {
     var error: CGColor
     var grid: CGColor?
     var lineWidth: CGFloat = 2
+    /// What's behind the drawing (vent holes are cut out in it). Nil: white paper.
+    var background: CGColor?
     var fontSize: CGFloat = 12
 
     static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor { CGColor(red: r, green: g, blue: b, alpha: a) }
@@ -45,7 +47,7 @@ struct TrimStyle {
     /// Editor: amber lines on charcoal.
     static let screen = TrimStyle(line: rgb(1, 0.667, 0), finish: rgb(1, 1, 1), dimension: rgb(0.557, 0.557, 0.576),
                                   text: rgb(1, 1, 1), subtle: rgb(0.557, 0.557, 0.576), selection: rgb(0.35, 0.78, 1),
-                                  error: rgb(1, 0.27, 0.23), grid: rgb(0.5, 0.5, 0.55, 0.13))
+                                  error: rgb(1, 0.27, 0.23), grid: rgb(0.5, 0.5, 0.55, 0.13), background: rgb(22 / 255, 23 / 255, 26 / 255))
 
     /// Paper: black ink on white, optional colour accents.
     static func paper(colour: Bool) -> TrimStyle {
@@ -118,6 +120,8 @@ struct TrimLayout {
     let main: [CGPoint]
     /// Each section's own ends (they differ from the corners only at a fold back), and the sheet as drawn.
     let sections: [(CGPoint, CGPoint)]
+    /// Sections with vent holes.
+    let ventedSections: [Int]
     let sheet: [CGPoint]
     let startHem: [CGPoint]
     let endHem: [CGPoint]
@@ -268,6 +272,7 @@ struct TrimLayout {
         self.view = view
         main = g.points.map(view.point)
         sections = g.sections.map { (view.point($0.0), view.point($0.1)) }
+        ventedSections = item.profile.segments.indices.filter { item.profile.segments[$0].vented && $0 < g.sections.count }
         sheet = g.path.map(view.point)
         startHem = g.startHem.map(view.point)
         endHem = g.endHem.map(view.point)
@@ -314,7 +319,8 @@ struct TrimLayout {
                 if i > 0, let b = seg.bend, b.included < 0.5, abs(seg.length - profile.segments[i - 1].length) < 1e-6 { continue }
                 if seg.hideLength && !options.showHidden { continue }
                 let (p0, p1) = sections[i]
-                let text = format.short(seg.length)
+                // A vented section says so on its measurement, so the shop can't miss it.
+                let text = format.short(seg.length) + (seg.vented ? " " + tr("VENTED", language) : "")
                 let size = TrimText.size(text, font)
                 let worldLeft = Self.worldLeft(p0, p1)
                 var mark: TrimDimensionMark
@@ -740,6 +746,25 @@ enum TrimRenderer {
         for (end, path) in [(TrimEnd.start, layout.startHem), (TrimEnd.end, layout.endHem)] {
             let selected = options.selection == .hem(end)
             stroke(path, color: errorHems.contains(end) ? style.error : (selected ? style.selection : style.line), width: selected ? w + 1.5 : w)
+        }
+        // Vent holes: a row of open circles along the section.
+        for i in layout.ventedSections {
+            let (a, b) = layout.sections[i]
+            let len = hypot(b.x - a.x, b.y - a.y)
+            let r = max(w * (options.thumbnail ? 0.9 : 1.25), options.thumbnail ? 1.1 : 1.9)
+            let step = r * 3.6
+            guard len > step else { continue }
+            let n = Int((len - step) / step) + 1
+            let start = (len - Double(n - 1) * step) / 2
+            ctx.setStrokeColor(errorSegments.contains(i) ? style.error : style.line)
+            ctx.setLineWidth(max(0.8, w * 0.55))
+            for k in 0..<n {
+                let t = (start + Double(k) * step) / len
+                let c = CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+                ctx.setFillColor(style.background ?? CGColor(gray: 1, alpha: 1))
+                ctx.fillEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+                ctx.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+            }
         }
         if layout.main.count == 1 && !options.thumbnail, let p = layout.main.first {
             ctx.setFillColor(style.line)

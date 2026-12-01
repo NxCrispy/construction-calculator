@@ -222,6 +222,20 @@ final class TrimStore {
     }
 
     func deleteSaved(at offsets: IndexSet) { library.saved.remove(atOffsets: offsets) }
+    func deleteSaved(_ id: UUID) { library.saved.removeAll { $0.id == id } }
+    func moveSaved(from source: IndexSet, to destination: Int) { library.saved.move(fromOffsets: source, toOffset: destination) }
+    func renameSaved(_ id: UUID, to name: String) {
+        guard let i = library.saved.firstIndex(where: { $0.id == id }) else { return }
+        library.saved[i].name = name
+    }
+
+    /// Takes a built-in profile off the Standard profiles list, or puts it back.
+    func setTemplate(_ t: TrimTemplate, shown: Bool) {
+        var hidden = Set(library.hiddenTemplates ?? [])
+        if shown { hidden.remove(t.rawValue) } else { hidden.insert(t.rawValue) }
+        library.hiddenTemplates = TrimTemplate.allCases.map(\.rawValue).filter(hidden.contains)
+    }
+    func showAllTemplates() { library.hiddenTemplates = nil }
 
     func noteRecent(_ item: TrimItem) {
         guard !item.profile.segments.isEmpty else { return }
