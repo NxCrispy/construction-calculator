@@ -91,15 +91,14 @@ struct ToolScreen<Content: View>: View {
     var body: some View {
         content()
             .toolbar { ToolbarItem(placement: .principal) { SectionSwitcher() } }
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .top, spacing: 0) { switchBar }
             .onAppear { store.noteTool(tool) }
     }
 
-    /// "Switch tool": straight to another tool, without going back through the list.
+    /// The tool's name; tap it to go straight to another tool without going back through the list.
     private var switchBar: some View {
         HStack {
-            Spacer()
             Menu {
                 let favourites = store.favouriteTools.filter { $0 != tool }
                 if !favourites.isEmpty {
@@ -111,15 +110,15 @@ struct ToolScreen<Content: View>: View {
                 }
                 Section(tx("All tools")) { ForEach(store.orderedTools.filter { $0 != tool }) { t in pick(t) } }
             } label: {
-                HStack(spacing: 4) {
-                    Text(tx("Switch tool"))
-                    Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+                HStack(spacing: 6) {
+                    Text(tool.title).font(.title2.bold()).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+                    Image(systemName: "chevron.down.circle.fill").font(.body).foregroundStyle(Color.brand)
                 }
-                .font(.subheadline.weight(.medium))
-                .padding(.vertical, 6)
-                .padding(.horizontal, 4)
+                .padding(.vertical, 4)
                 .contentShape(Rectangle())
             }
+            .accessibilityHint(tx("Switch tool"))
+            Spacer()
         }
         .padding(.horizontal, 16)
         .background(Color.charcoal)
