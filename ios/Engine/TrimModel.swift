@@ -310,6 +310,8 @@ struct TrimOrder: Codable, Equatable, Identifiable {
     var company = ""
     var supplier = ""
     var orderNumber = ""
+    /// The shop's own order number for the bending job (top-left box on the order form).
+    var shopOrderNumber = ""
     var contact = ""
     var notes = ""
     var date = Date()
@@ -337,6 +339,7 @@ extension TrimOrder {
         company = try c.decodeIfPresent(String.self, forKey: .company) ?? ""
         supplier = try c.decodeIfPresent(String.self, forKey: .supplier) ?? ""
         orderNumber = try c.decodeIfPresent(String.self, forKey: .orderNumber) ?? ""
+        shopOrderNumber = try c.decodeIfPresent(String.self, forKey: .shopOrderNumber) ?? ""
         contact = try c.decodeIfPresent(String.self, forKey: .contact) ?? ""
         notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
         date = try c.decodeIfPresent(Date.self, forKey: .date) ?? date

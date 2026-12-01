@@ -137,12 +137,13 @@ enum TrimOrderForm {
             TrimText.draw(t, topLeft: CGPoint(x: barX - 12 - tw, y: H * (0.012 + 0.019 * CGFloat(k))), font: tagFont, color: ink, in: ctx)
         }
 
-        // Top left box: company (and revision).
+        // Top left box: the shop's order number for the bending job (blank to write in by hand).
         let logo = CGRect(x: left + formW * 0.017, y: H * 0.09, width: formW * 0.19, height: H * 0.038)
         stroke(logo, 1.6, black, ctx)
-        var boxText = order.company
-        if order.revision > 0 { boxText += (boxText.isEmpty ? "" : "\n") + tr("Rev. {0}", l, "\(order.revision)") }
-        fit(boxText, in: logo.insetBy(dx: 5, dy: 3), size: 10, bold: true, color: black, ctx: ctx)
+        TrimText.draw(tr("SHOP ORDER No.", l), topLeft: CGPoint(x: logo.minX + 4, y: logo.minY + 2.5), font: font(5.5, bold: true),
+                      color: ink, in: ctx)
+        fit(order.shopOrderNumber, in: CGRect(x: logo.minX + 4, y: logo.minY + 9, width: logo.width - 8, height: logo.height - 10),
+            size: 12, bold: true, color: black, ctx: ctx)
 
         // Header table.
         let df = DateFormatter()
@@ -180,7 +181,9 @@ enum TrimOrderForm {
         // Bottom: jobsite and notes, the schematic note, page number.
         var info: [String] = []
         if !order.jobsite.isEmpty { info.append(tr("Jobsite", l) + " : " + order.jobsite) }
+        if !order.company.isEmpty { info.append(tr("Company", l) + " : " + order.company) }
         if !order.supplier.isEmpty { info.append(tr("Supplier", l) + " : " + order.supplier) }
+        if order.revision > 0 { info.append(tr("Rev. {0}", l, "\(order.revision)")) }
         if !order.notes.isEmpty { info.append(tr("Notes", l) + " : " + order.notes) }
         fit(info.joined(separator: "   ·   "), in: CGRect(x: left, y: H * 0.941, width: formW, height: H * 0.02), size: 8, minSize: 6,
             color: black, ctx: ctx, alignLeft: true)

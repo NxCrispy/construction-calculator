@@ -137,6 +137,9 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "SHOP ORDER No.": "N° COMMANDE ATELIER",
+        "Shop order number": "N° de commande de l'atelier",
+        "Contract number": "N° de contrat",
         "VENTED {0} CENTRE": "VENTILÉ {0} CENTRE",
         "section {0}: {1} centred": "section {0} : {1} centré",
         "section {0}: full width": "section {0} : pleine largeur",
