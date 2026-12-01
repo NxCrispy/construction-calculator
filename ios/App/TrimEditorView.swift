@@ -254,11 +254,44 @@ struct TrimEditor: View {
             Button { showIssues = true } label: { TrimStatusBadge(status: TrimValidation.status(issues)) }
                 .buttonStyle(.plain)
                 .accessibilityHint(tx("Shows what needs attention"))
-            Spacer()
-            Text(modeTitle).font(.caption).foregroundStyle(.secondary)
+            Spacer(minLength: 6)
+            // Turn the whole drawing: always at hand, up top.
+            HStack(spacing: 2) {
+                Button {
+                    change { $0.profile.mirror(thickness: thickness, radius: radius) }
+                    fit()
+                } label: { shapeIcon("arrow.left.and.right.righttriangle.left.righttriangle.right") }
+                .accessibilityLabel(tx("Mirror"))
+                Menu {
+                    Button(tx("90° clockwise")) { rotate(-90) }
+                    Button(tx("90° counter-clockwise")) { rotate(90) }
+                    Button(tx("180°")) { rotate(180) }
+                    Button(tx("45° clockwise")) { rotate(-45) }
+                    Button(tx("45° counter-clockwise")) { rotate(45) }
+                    Button(tx("15° clockwise")) { rotate(-15) }
+                    Button(tx("15° counter-clockwise")) { rotate(15) }
+                } label: { shapeIcon("rotate.right") }
+                .accessibilityLabel(tx("Rotate"))
+                Button {
+                    change { $0.profile.reverse(thickness: thickness, radius: radius) }
+                    selection = nil
+                } label: { shapeIcon("arrow.left.arrow.right") }
+                .accessibilityLabel(tx("Reverse"))
+            }
+            .disabled(item.profile.segments.isEmpty)
+            Spacer(minLength: 6)
+            Text(modeTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
+    }
+
+    private func shapeIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(item.profile.segments.isEmpty ? Color.secondary : Color.brand)
+            .frame(width: 38, height: 30)
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var modeTitle: String {
@@ -372,23 +405,6 @@ struct TrimEditor: View {
                     if case .segment = selection { Button(tx("Insert after selected"), systemImage: "plus.square") { addSection(nil) } }
                 }
                 Section {
-                    Button(tx("Mirror"), systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right") {
-                        change { $0.profile.mirror(thickness: thickness, radius: radius) }
-                        fit()
-                    }
-                    Menu {
-                        Button(tx("90° clockwise")) { rotate(-90) }
-                        Button(tx("90° counter-clockwise")) { rotate(90) }
-                        Button(tx("180°")) { rotate(180) }
-                        Button(tx("45° clockwise")) { rotate(-45) }
-                        Button(tx("45° counter-clockwise")) { rotate(45) }
-                        Button(tx("15° clockwise")) { rotate(-15) }
-                        Button(tx("15° counter-clockwise")) { rotate(15) }
-                    } label: { Label(tx("Rotate"), systemImage: "rotate.right") }
-                    Button(tx("Reverse"), systemImage: "arrow.left.arrow.right") {
-                        change { $0.profile.reverse(thickness: thickness, radius: radius) }
-                        selection = nil
-                    }
                     Button(tx("Fit to screen"), systemImage: "arrow.up.left.and.arrow.down.right") { fit() }
                 }
                 Section {
