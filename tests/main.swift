@@ -158,6 +158,20 @@ check(fixUnit.tokens == [.number("5"), .unit(.foot), .op(.add), .number("3"), .u
 fixUnit.press(.op(.multiply))
 check(fixUnit.editIndex == nil && fixUnit.tokens.count == 5, "fix: another key just lets go")
 
+// Pasting a copied measurement into a box.
+check(PastedMeasure.value("7' 3 1/2\"")?.value == 87.5, "paste: 7' 3 1/2\"")
+check(PastedMeasure.value("12 ft - 3 1/2 in")?.value == 140.5, "paste: 12 ft - 3 1/2 in")
+check(PastedMeasure.value("2435.2 mm").map { abs($0.value - 2435.2 / 25.4) < 1e-9 } == true, "paste: 2435.2 mm")
+check(PastedMeasure.value("16")?.dimension == 0, "paste: a plain number")
+check(PastedMeasure.value("3/8 in")?.value == 0.375, "paste: 3/8 in")
+check(PastedMeasure.value("5 pi 2 po")?.value == 62, "paste: French pi / po")
+check(PastedMeasure.value("hello") == nil && PastedMeasure.value("") == nil, "paste: text that isn't a measurement")
+// A tool box worked out like the keypad does: 12 ft − 3 1/2 in = 11 ft 8 1/2 in.
+var box = CalculatorState()
+box.tokens = [.answer(Quantity(value: 144, dimension: 1))]
+for k: Key in [.op(.subtract), .digit(3), .fraction(1, 2), .unit(.inch)] { box.press(k) }
+check((try? Evaluator.evaluate(box.tokens))?.value == 140.5, "box: 12 ft − 3 1/2 in = 140 1/2 in")
+
 var fractionSwap = CalculatorState()
 fractionSwap.press(.digit(7))
 fractionSwap.press(.fraction(3, 8))

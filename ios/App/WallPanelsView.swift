@@ -459,8 +459,8 @@ struct WallPanelsTool: View {
         switch style {
         case .frames:
             Section {
-                Stepper(tx("Columns: {0}", "\(cols)"), value: $cols, in: 1...12)
-                Stepper(tx("Rows: {0}", "\(rows)"), value: $rows, in: 1...6)
+                QuantityStepper(tx("Columns: {0}", "\(cols)"), value: $cols, in: 1...12)
+                QuantityStepper(tx("Rows: {0}", "\(rows)"), value: $rows, in: 1...6)
                 presetChips($presetRaw, rowsAvailable: rows >= 2)
                 if preset == .custom {
                     ratioEditor(text: $colRatios, count: cols, name: tx("Column"))
@@ -494,8 +494,8 @@ struct WallPanelsTool: View {
             }
         case .grid:
             Section {
-                Stepper(tx("Columns: {0}", "\(gCols)"), value: $gCols, in: 1...12)
-                Stepper(tx("Rows: {0}", "\(gRows)"), value: $gRows, in: 1...6)
+                QuantityStepper(tx("Columns: {0}", "\(gCols)"), value: $gCols, in: 1...12)
+                QuantityStepper(tx("Rows: {0}", "\(gRows)"), value: $gRows, in: 1...6)
                 presetChips($gPresetRaw, rowsAvailable: gRows >= 2)
                 if gridPreset == .custom {
                     ratioEditor(text: $gColRatios, count: gCols, name: tx("Column"))
@@ -531,7 +531,7 @@ struct WallPanelsTool: View {
                 if bBySpacing {
                     MeasureField(title: tx("Target space"), key: "wp.space")
                 } else {
-                    Stepper(tx("Spaces: {0}", "\(bSpaces)"), value: $bSpaces, in: 1...60)
+                    QuantityStepper(tx("Spaces: {0}", "\(bSpaces)"), value: $bSpaces, in: 1...60)
                 }
                 Toggle(tx("Battens at both ends"), isOn: $sideBattens)
                 Toggle(tx("Top rail"), isOn: $topRail)
@@ -550,7 +550,7 @@ struct WallPanelsTool: View {
                 }
                 .pickerStyle(.segmented)
                 if sByGap { MeasureField(title: tx("Target gap"), key: "wp.sgap") } else {
-                    Stepper(tx("Slats: {0}", "\(sCount)"), value: $sCount, in: 1...300)
+                    QuantityStepper(tx("Slats: {0}", "\(sCount)"), value: $sCount, in: 1...300)
                 }
                 HStack(spacing: 8) {
                     ForEach(PanelCalc.SlatEdge.allCases, id: \.self) { e in

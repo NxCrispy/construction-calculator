@@ -137,6 +137,17 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Type the number": "Entrer le nombre",
+        "Number": "Nombre",
+        "OK": "OK",
+        "{0} to {1}": "{0} à {1}",
+        "Enter a number from {0} to {1}.": "Entrez un nombre de {0} à {1}.",
+        "Minus": "Moins",
+        "Plus": "Plus",
+        "New calculation": "Nouveau calcul",
+        "Clear every measurement in this tool?": "Effacer toutes les mesures de cet outil?",
+        "Paste": "Coller",
+        "Use {0} pieces (gap {1})": "Utiliser {0} pièces (espace {1})",
         "SHOP ORDER No.": "N° COMMANDE ATELIER",
         "Shop order number": "N° de commande de l'atelier",
         "Contract number": "N° de contrat",

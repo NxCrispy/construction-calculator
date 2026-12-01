@@ -737,7 +737,7 @@ struct ConcreteTool: View {
                 }
             }
             Section {
-                Stepper(tx("Quantity: {0}", "\(quantity)"), value: $quantity, in: 1...500)
+                QuantityStepper(tx("Quantity: {0}", "\(quantity)"), value: $quantity, in: 1...500)
                 MeasureField(title: tx("Extra for waste"), key: "cc.waste", kind: .number, suffix: "%", placeholder: "10%")
             }
             if res.isValid { resultsSection(res) }
@@ -843,17 +843,17 @@ struct ConcreteTool: View {
         switch kind {
         case .slabRect:
             Section {
-                Stepper(tx("Openings: {0}", "\(slabOpenings)"), value: $slabOpenings, in: 0...12)
+                QuantityStepper(tx("Openings: {0}", "\(slabOpenings)"), value: $slabOpenings, in: 0...12)
             } footer: {
                 if slabOpenings > 0 { Text(tx("Full-depth openings, spread along the slab.")) }
             }
         case .footStepped:
             Section {
-                Stepper(tx("Steps: {0}", "\(stepCount)"), value: $stepCount, in: 2...8)
+                QuantityStepper(tx("Steps: {0}", "\(stepCount)"), value: $stepCount, in: 2...8)
             } footer: { Text(tx("Each step: its own length and depth. Changes in height add no concrete.")) }
         case .wallRun:
             Section {
-                Stepper(tx("Walls: {0}", "\(wallCount)"), value: $wallCount, in: 2...8)
+                QuantityStepper(tx("Walls: {0}", "\(wallCount)"), value: $wallCount, in: 2...8)
                 Picker(tx("Measured to"), selection: $referenceRaw) {
                     Text(tx("Outside")).tag(ConcreteCalc.Reference.outside.rawValue)
                     Text(tx("Inside")).tag(ConcreteCalc.Reference.inside.rawValue)
@@ -872,7 +872,7 @@ struct ConcreteTool: View {
             } footer: { Text(tx("Corners are counted once.")) }
         case .stairSolid, .stairFill, .stairSuspended:
             Section {
-                Stepper(tx("Risers: {0}", "\(risers)"), value: $risers, in: kind == .stairSolid ? 1...30 : 2...30)
+                QuantityStepper(tx("Risers: {0}", "\(risers)"), value: $risers, in: kind == .stairSolid ? 1...30 : 2...30)
                 if kind == .stairSolid {
                     Picker(tx("At the top"), selection: $stairTopRaw) {
                         Text(tx("Concrete step")).tag(ConcreteCalc.StairTop.tread.rawValue)
@@ -886,7 +886,7 @@ struct ConcreteTool: View {
             }
         case .wallStraight:
             Section {
-                Stepper(tx("Openings: {0}", "\(openings)"), value: $openings, in: 0...12)
+                QuantityStepper(tx("Openings: {0}", "\(openings)"), value: $openings, in: 0...12)
             } footer: {
                 if openings > 0 { Text(tx("Openings go through the wall and are spread evenly.")) }
             }
@@ -901,7 +901,7 @@ struct ConcreteTool: View {
                             edgesRaw = s
                         }))
                 }
-                Stepper(tx("Interior footings: {0}", "\(monoStrips)"), value: $monoStrips, in: 0...6)
+                QuantityStepper(tx("Interior footings: {0}", "\(monoStrips)"), value: $monoStrips, in: 0...6)
             } footer: { Text(tx("Only the concrete below the slab is added for each footing; corners count once. Interior footings run across the width, same size as the edges.")) }
         case .postHole:
             Section {

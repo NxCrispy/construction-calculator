@@ -95,7 +95,7 @@ struct EvenSpacingTool: View {
                     MeasureField(title: f.title, key: f.key, kind: f.kind, suffix: f.kind == .number ? "°" : "")
                 }
                 if fixed {
-                    Stepper(tx("Pieces: {0}", "\(quantity)"), value: $quantity, in: flush ? 2...999 : 0...999)
+                    QuantityStepper(tx("Pieces: {0}", "\(quantity)"), value: $quantity, in: flush ? 2...999 : 0...999)
                     Toggle(tx("Check a max gap"), isOn: $checkMax)
                 }
                 if !fixed || checkMax {
@@ -194,6 +194,11 @@ struct EvenSpacingTool: View {
         if let m = l.maxGap {
             if !l.withinMax {
                 Label(tx("Over the max gap you entered."), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange)
+                // The fewest pieces that keep every gap within it, from the same exact numbers.
+                if fixed, let fix = EvenSpacing.layout(span: l.span, width: l.width, method: .maxGap(m), flush: l.flush).0, fix.count > l.count {
+                    Button(tx("Use {0} pieces (gap {1})", "\(fix.count)", store.length(fix.gap))) { quantity = fix.count }
+                        .buttonStyle(.borderedProminent).controlSize(.small)
+                }
             } else if l.count > 0, EvenSpacing.rounded(l, step: step).largestGap > m + 1e-9 {
                 Label(tx("Rounded marks can leave a gap over your max. Use a finer precision or measure exactly."),
                       systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange)

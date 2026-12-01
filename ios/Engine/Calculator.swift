@@ -611,3 +611,90 @@ struct CalculatorState {
         history.removeAll { $0.id == item.id }
     }
 }
+
+// MARK: - Pasting a measurement
+
+enum PastedMeasure {
+    /// Turns copied text into keypad presses: "7' 3 1/2\"", "12 ft - 3 1/2 in", "2435.2 mm", "16".
+    /// Returns nil for text that isn't a measurement.
+    static func keys(_ text: String) -> [Key]? {
+        var t = text.lowercased()
+            .replacingOccurrences(of: "\u{2212}", with: "-").replacingOccurrences(of: "\u{2032}", with: "'")
+            .replacingOccurrences(of: "\u{2033}", with: "\"").replacingOccurrences(of: "\u{201D}", with: "\"")
+            .replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: ",", with: ".")
+            .replacingOccurrences(of: "≈", with: "")
+        t = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t.count < 120 else { return nil }
+        var keys: [Key] = []
+        var i = t.startIndex
+        func peekWord() -> String {
+            var j = i
+            var w = ""
+            while j < t.endIndex, t[j].isLetter { w.append(t[j]); j = t.index(after: j) }
+            return w
+        }
+        while i < t.endIndex {
+            let c = t[i]
+            if c == " " { i = t.index(after: i); continue }
+            if c.isNumber || c == "." {
+                // A number, maybe "3 1/2" or "1/2" or "2.5".
+                var num = ""
+                while i < t.endIndex, t[i].isNumber || t[i] == "." { num.append(t[i]); i = t.index(after: i) }
+                if i < t.endIndex, t[i] == "/" {
+                    i = t.index(after: i)
+                    var den = ""
+                    while i < t.endIndex, t[i].isNumber { den.append(t[i]); i = t.index(after: i) }
+                    guard let n = Int(num), let d = Int(den), d > 0 else { return nil }
+                    keys.append(.fraction(n, d))
+                    continue
+                }
+                for ch in num { keys.append(ch == "." ? .dot : .digit(Int(String(ch))!)) }
+                // "3 1/2": a fraction right after a whole number joins it.
+                var j = i
+                while j < t.endIndex, t[j] == " " { j = t.index(after: j) }
+                if j < t.endIndex, t[j].isNumber {
+                    var k = j
+                    var top = ""
+                    while k < t.endIndex, t[k].isNumber { top.append(t[k]); k = t.index(after: k) }
+                    if k < t.endIndex, t[k] == "/" {
+                        k = t.index(after: k)
+                        var den = ""
+                        while k < t.endIndex, t[k].isNumber { den.append(t[k]); k = t.index(after: k) }
+                        if let n = Int(top), let d = Int(den), d > 0 { keys.append(.fraction(n, d)); i = k }
+                    }
+                }
+                continue
+            }
+            switch c {
+            case "'": keys.append(.unit(.foot)); i = t.index(after: i); continue
+            case "\"": keys.append(.unit(.inch)); i = t.index(after: i); continue
+            case "+": keys.append(.op(.add)); i = t.index(after: i); continue
+            case "-": keys.append(.op(.subtract)); i = t.index(after: i); continue
+            case "×", "*": keys.append(.op(.multiply)); i = t.index(after: i); continue
+            case "÷": keys.append(.op(.divide)); i = t.index(after: i); continue
+            default: break
+            }
+            if c.isLetter {
+                let w = peekWord()
+                let units: [String: LengthUnit] = ["ft": .foot, "feet": .foot, "foot": .foot, "pi": .foot, "pieds": .foot, "pied": .foot,
+                                                   "in": .inch, "inch": .inch, "inches": .inch, "po": .inch, "pouce": .inch, "pouces": .inch,
+                                                   "mm": .millimeter, "cm": .centimeter, "m": .meter]
+                guard let u = units[w] else { return nil }
+                keys.append(.unit(u))
+                i = t.index(i, offsetBy: w.count)
+                continue
+            }
+            return nil
+        }
+        return keys.isEmpty ? nil : keys
+    }
+
+    /// The measurement in copied text, worked out (nil if it isn't one).
+    static func value(_ text: String) -> Quantity? {
+        guard let keys = keys(text) else { return nil }
+        var state = CalculatorState()
+        for k in keys { state.press(k) }
+        guard state.errorMessage == nil, !state.tokens.isEmpty else { return nil }
+        return try? Evaluator.evaluate(state.tokens)
+    }
+}

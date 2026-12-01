@@ -33,10 +33,49 @@ final class CalculatorStore {
         didSet { UserDefaults.standard.set(useMarks, forKey: "useMarks") }
     }
 
-    /// Values typed into the tools (kept while the app is open).
-    var toolValues: [String: Quantity] = [:]
+    /// Values typed into the tools. Saved, so unfinished work is still there after closing the app.
+    var toolValues: [String: Quantity] = [:] {
+        didSet { if persistent { saveToolValues() } }
+    }
     /// Whether each length was typed with feet. Typed in inches → it shows in inches (16 in, not 1 ft 4 in).
-    var toolTypedFeet: [String: Bool] = [:]
+    var toolTypedFeet: [String: Bool] = [:] {
+        didSet { if persistent { saveToolValues() } }
+    }
+    /// The box Previous / Next just opened, to scroll it into view.
+    var toolScrollTarget: String?
+    private static let toolValuesKey = "toolValues.v1"
+    private static let toolFeetKey = "toolTypedFeet.v1"
+
+    private func saveToolValues() {
+        // Trim Designer's keypad boxes are temporary; the trims are saved on their own.
+        let keep = toolValues.filter { !$0.key.hasPrefix("trim.") }
+        if let data = try? JSONEncoder().encode(keep) { UserDefaults.standard.set(data, forKey: Self.toolValuesKey) }
+        let feet = toolTypedFeet.filter { !$0.key.hasPrefix("trim.") }
+        if let data = try? JSONEncoder().encode(feet) { UserDefaults.standard.set(data, forKey: Self.toolFeetKey) }
+    }
+
+    /// New calculation: clears one tool's boxes (its keys start with these prefixes).
+    func clearTool(_ prefixes: Set<String>) {
+        toolEdit = nil
+        toolValues = toolValues.filter { k, _ in !prefixes.contains { k.hasPrefix($0) } }
+        toolTypedFeet = toolTypedFeet.filter { k, _ in !prefixes.contains { k.hasPrefix($0) } }
+        if haptics { notify.notificationOccurred(.success) }
+    }
+
+    /// Pastes a copied measurement into a box ("7' 3 1/2\"", "2435 mm", "12 ft - 3 1/2 in").
+    func paste(into key: String, kind: ValueInput.Kind) {
+        guard let text = UIPasteboard.general.string, var q = PastedMeasure.value(text) else {
+            if haptics { notify.notificationOccurred(.error) }
+            return
+        }
+        if kind == .length && q.dimension == 0 { q = Quantity(value: q.value * (isMetric ? LengthUnit.millimeter.inches : 1), dimension: 1) }
+        guard (kind == .length && q.dimension == 1) || (kind == .number && q.dimension == 0) else {
+            if haptics { notify.notificationOccurred(.error) }
+            return
+        }
+        toolValues[key] = q
+        if haptics { notify.notificationOccurred(.success) }
+    }
     /// Spacings and small sizes show in inches unless you type feet.
     static let inchKeys: Set<String> = ["layout.spacing", "rake.spacing", "layout.width", "layout.first", "layout.sheet", "even.width", "even.gap",
                                         "stairs.tread", "stairs.max", "panels.gap", "panels.edge", "panels.moulding",
@@ -75,6 +114,12 @@ final class CalculatorStore {
         let savedPrecision = defaults.integer(forKey: "precision")
         precision = [2, 4, 8, 16, 32, 64].contains(savedPrecision) ? savedPrecision : 16
         haptics = defaults.object(forKey: "haptics") as? Bool ?? true
+        if persistent {
+            if let data = defaults.data(forKey: Self.toolValuesKey),
+               let values = try? JSONDecoder().decode([String: Quantity].self, from: data) { toolValues = values }
+            if let data = defaults.data(forKey: Self.toolFeetKey),
+               let feet = try? JSONDecoder().decode([String: Bool].self, from: data) { toolTypedFeet = feet }
+        }
         useMarks = defaults.bool(forKey: "useMarks")
     }
 

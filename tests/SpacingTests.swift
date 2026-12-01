@@ -45,4 +45,12 @@ func runSpacingTests() {
     check(n(long.farEdge(long.count - 1) + long.gap, 1200, 1e-9), "spacing: long railing closes exactly")
     let r = EvenSpacing.rounded(a!, step: 1.0 / 16)
     check(r.marks.count == 11 && r.largestGap <= 3.625 + 1.0 / 16 + 1e-9, "spacing: rounded marks stay within a sixteenth")
+    // One-tap fix: 10 pieces in 60 in with 1 1/2 in pieces leaves gaps over 4 in; the max-gap count is the fix.
+    let over = EvenSpacing.layout(span: 60, width: 1.5, method: .quantity(10, check: 4)).0!
+    let fix = EvenSpacing.layout(span: 60, width: 1.5, method: .maxGap(4)).0!
+    check(over.withinMax == false && fix.withinMax && fix.count > over.count, "spacing: suggested count fixes the max gap")
+    let one = EvenSpacing.layout(span: 60, width: 1.5, method: .quantity(fix.count - 1, check: 4)).0!
+    check(!one.withinMax, "spacing: suggested count is the fewest that works")
+    // 100 mm and 4 in are different limits.
+    check(abs(100 / 25.4 - 4) > 0.06, "spacing: 100 mm is not 4 in")
 }

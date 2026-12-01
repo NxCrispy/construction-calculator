@@ -295,9 +295,16 @@ struct ToolKeypad: View {
         if let edit = store.toolEdit {
             let index = order.firstIndex { $0.key == edit.key }
             let next: ToolField? = index.flatMap { $0 + 1 < order.count ? order[$0 + 1] : nil }
+            let previous: ToolField? = index.flatMap { $0 > 0 ? order[$0 - 1] : nil }
             let h: CGFloat = 46
             VStack(spacing: 7) {
                 HStack {
+                    if let previous {
+                        Button { go(to: previous) } label: {
+                            Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 30, height: 28)
+                        }
+                        .accessibilityLabel(tx("Previous"))
+                    }
                     Text(edit.title).font(.subheadline.weight(.semibold))
                     Spacer()
                     if let error = edit.state.errorMessage {
@@ -361,15 +368,19 @@ struct ToolKeypad: View {
                                 .accessibilityLabel("Delete")
                             Button("C") { store.pressTool(.clear) }
                                 .buttonStyle(KeyStyle(kind: .function, height: h))
-                            Button(next == nil ? "Done" : "Next") {
-                                guard store.finishEdit() else { return }
-                                if let next {
-                                    store.beginEdit(next.key, title: next.title, kind: next.kind)
-                                } else {
-                                    store.toolEdit = nil
-                                }
+                            // Work it out right in the box: 12 ft − 3 1/2 in.
+                            HStack(spacing: 5) {
+                                Button("−") { store.pressTool(.op(.subtract)) }
+                                    .buttonStyle(KeyStyle(kind: .function, height: h))
+                                    .accessibilityLabel(tx("Minus"))
+                                Button("+") { store.pressTool(.op(.add)) }
+                                    .buttonStyle(KeyStyle(kind: .function, height: h))
+                                    .accessibilityLabel(tx("Plus"))
                             }
-                            .buttonStyle(KeyStyle(kind: .equals, height: h * 2 + 7))
+                            Button(next == nil ? tx("Done") : tx("Next")) {
+                                if let next { go(to: next) } else if store.finishEdit() { store.toolEdit = nil }
+                            }
+                            .buttonStyle(KeyStyle(kind: .equals, height: h))
                         }
                         .frame(width: column)
                     }
@@ -384,6 +395,13 @@ struct ToolKeypad: View {
         }
     }
 
+    /// Previous / Next: check this box, open that one and bring it into view.
+    private func go(to field: ToolField) {
+        guard store.finishEdit() else { return }
+        store.beginEdit(field.key, title: field.title, kind: field.kind)
+        store.toolScrollTarget = field.key
+    }
+
     private func digit(_ d: Int, _ h: CGFloat) -> some View {
         Button("\(d)") { store.pressTool(.digit(d)) }
             .buttonStyle(KeyStyle(kind: .digit, height: h))
@@ -393,7 +411,46 @@ struct ToolKeypad: View {
 extension View {
     /// Adds the tool keypad at the bottom of a tool screen. `order` is the boxes Next goes through.
     func toolKeypad(_ order: [ToolField], showUnits: Bool = true) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { ToolKeypad(order: order, showUnits: showUnits) }
+        modifier(ToolKeypadHost(order: order, showUnits: showUnits))
+    }
+}
+
+/// The keypad at the bottom, the box picked with Previous / Next scrolled into view, and (on construction tools)
+/// a New calculation button that clears that tool's boxes after asking.
+struct ToolKeypadHost: ViewModifier {
+    @Environment(CalculatorStore.self) private var store
+    let order: [ToolField]
+    let showUnits: Bool
+    @State private var confirmReset = false
+
+    /// This tool's own boxes ("cc." for concrete…), from the keys it uses.
+    private var prefixes: Set<String> {
+        Set(order.compactMap { $0.key.split(separator: ".").first.map { String($0) + "." } }).subtracting(["trim."])
+    }
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content
+                .safeAreaInset(edge: .bottom, spacing: 0) { ToolKeypad(order: order, showUnits: showUnits) }
+                .onChange(of: store.toolScrollTarget) { _, key in
+                    guard let key else { return }
+                    withAnimation { proxy.scrollTo(key, anchor: .center) }
+                    store.toolScrollTarget = nil
+                }
+                .toolbar {
+                    if !prefixes.isEmpty {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { confirmReset = true } label: { Image(systemName: "arrow.counterclockwise") }
+                                .accessibilityLabel(tx("New calculation"))
+                                .disabled(!store.toolValues.keys.contains { k in prefixes.contains { k.hasPrefix($0) } })
+                        }
+                    }
+                }
+                .confirmationDialog(tx("Clear every measurement in this tool?"), isPresented: $confirmReset, titleVisibility: .visible) {
+                    Button(tx("New calculation"), role: .destructive) { store.clearTool(prefixes) }
+                    Button(tx("Cancel"), role: .cancel) {}
+                }
+        }
     }
 }
 

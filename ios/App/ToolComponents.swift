@@ -44,9 +44,18 @@ struct MeasureField: View {
             }
         }
         .listRowBackground(editing ? Color.brand.opacity(0.15) : nil)
+        .id(key)
         .swipeActions {
             if value != nil {
                 Button("Clear", role: .destructive) { store.toolValues[key] = nil }
+            }
+        }
+        .contextMenu {
+            if value != nil {
+                Button(tx("Copy"), systemImage: "doc.on.doc") { UIPasteboard.general.string = format(key) }
+            }
+            if UIPasteboard.general.hasStrings {
+                Button(tx("Paste"), systemImage: "doc.on.clipboard") { store.paste(into: key, kind: kind) }
             }
         }
     }
@@ -134,12 +143,51 @@ struct CountStepper: View {
     let set: (Int) -> Void
 
     var body: some View {
-        Stepper(value: Binding(get: { value }, set: { set($0) }), in: range) {
-            HStack {
-                Text(title)
-                Spacer()
-                Text("\(value)").font(.title3.weight(.semibold)).foregroundStyle(.brand)
+        QuantityStepper(title + ": \(value)", value: Binding(get: { value }, set: { set($0) }), in: range)
+    }
+}
+
+/// A count with − and + (hold to repeat) whose number you can also tap to type, e.g. 24 slats straight away.
+/// Typed numbers outside the range are refused with the allowed range shown.
+struct QuantityStepper: View {
+    let label: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    @State private var typing = false
+    @State private var text = ""
+    @State private var refused = false
+
+    init(_ label: String, value: Binding<Int>, in range: ClosedRange<Int>) {
+        self.label = label
+        self._value = value
+        self.range = range
+    }
+
+    var body: some View {
+        Stepper(value: $value, in: range) {
+            Button {
+                text = "\(value)"
+                typing = true
+            } label: {
+                HStack(spacing: 6) {
+                    Text(label).foregroundStyle(.primary)
+                    Image(systemName: "keyboard").font(.caption).foregroundStyle(.brand)
+                }
             }
+            .buttonStyle(.borderless)
+            .accessibilityHint(tx("Type the number"))
+        }
+        .alert(label, isPresented: $typing) {
+            TextField(tx("Number"), text: $text).keyboardType(.numberPad)
+            Button(tx("OK")) {
+                if let n = Int(text.trimmingCharacters(in: .whitespaces)), range.contains(n) { value = n } else { refused = true }
+            }
+            Button(tx("Cancel"), role: .cancel) {}
+        } message: {
+            Text(tx("{0} to {1}", "\(range.lowerBound)", "\(range.upperBound)"))
+        }
+        .alert(tx("Enter a number from {0} to {1}.", "\(range.lowerBound)", "\(range.upperBound)"), isPresented: $refused) {
+            Button(tx("OK"), role: .cancel) {}
         }
     }
 }
