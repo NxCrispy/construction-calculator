@@ -73,7 +73,7 @@ struct EvenSpacingTool: View {
                 }
                 .pickerStyle(.segmented)
                 SpacingDiagram(layout: l, rail: stairs ? (rail ?? StairRail(run: 48, rise: 36)) : nil, real: l != nil,
-                               stairs: stairs, given: given, picked: picked)
+                               stairs: stairs, given: given, picked: picked, sampleCount: fixed ? quantity : nil)
                     .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
                 Picker(tx("Method"), selection: $fixed) {
                     Text(tx("Max gap")).tag(false)
@@ -276,10 +276,15 @@ struct SpacingDiagram: View {
     let stairs: Bool
     let given: StairRail.Given
     let picked: Int?
+    /// Fixed quantity: the illustration shows that many pieces even before the sizes are in.
+    var sampleCount: Int? = nil
     let aspect = 1.6
 
     var body: some View {
-        let sample = EvenSpacing.layout(span: rail?.run ?? 60, width: 1.5, method: .maxGap(4)).0!
+        let sampleSpan = rail?.run ?? 60
+        let sample = sampleCount.flatMap { n in
+            EvenSpacing.layout(span: sampleSpan, width: min(1.5, sampleSpan / Double(max(n, 1)) * 0.5), method: .quantity(n, check: nil)).0
+        } ?? EvenSpacing.layout(span: sampleSpan, width: 1.5, method: .maxGap(4)).0!
         let l = layout ?? sample
         let run = rail?.run ?? l.span, rise = rail?.rise ?? 0
         let ratio = rise / max(run, 1e-9)
