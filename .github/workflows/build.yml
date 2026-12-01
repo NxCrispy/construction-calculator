@@ -16,7 +16,7 @@ jobs:
   build:
     name: Engine tests + compile (no Apple account needed)
     runs-on: xcode-27  # Xcode 27 and the iOS 27 SDK, same runner as ThinkKey
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
@@ -32,6 +32,14 @@ jobs:
         if: success() && contains(github.event.head_commit.message, '[shots]')
         continue-on-error: true
         timeout-minutes: 15
+        run: bash scripts/trim_screenshots.sh
+
+      - name: Whole-app screenshot gallery
+        if: success() && contains(github.event.head_commit.message, '[gallery]')
+        continue-on-error: true
+        timeout-minutes: 18
+        env:
+          GALLERY: "1"
         run: bash scripts/trim_screenshots.sh
 
       - name: Share trim drawings and PDFs for review

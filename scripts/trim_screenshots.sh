@@ -43,6 +43,35 @@ shot() {
     echo "screenshot failed for $name"
   fi
 }
+if [ "${GALLERY:-}" = "1" ]; then
+  # Every screen of the app, for a review gallery.
+  shot g01-calculator
+  shot g02-stairs -trimDemo stairs-straight
+  shot g03-stairs-l -trimDemo stairs-l
+  shot g04-roof -trimDemo roof-pitch
+  shot g05-diagonal -trimDemo diag-missing
+  shot g06-diag-corner -trimDemo diag-corner
+  shot g07-layout -trimDemo layout-16
+  shot g08-layout-miss -trimDemo layout-miss
+  shot g09-even -trimDemo even-level
+  shot g10-panels -trimDemo panels-frames
+  shot g11-panels-grid -trimDemo panels-grid
+  shot g12-panels-batten -trimDemo panels-batten
+  shot g13-wall -trimDemo wall-rake
+  shot g14-wall-gable -trimDemo wall-gable
+  shot g15-concrete -trimDemo concrete-slab
+  shot g16-concrete-stairs -trimDemo concrete-stairs
+  shot g17-concrete-pour -trimDemo concrete-pour
+  shot g18-trim-home -trimDemo home
+  shot g19-trim-order -trimDemo order
+  shot g20-trim-editor -trimDemo cap
+  shot g21-trim-keypad -trimDemo keypad
+  shot g22-trim-export -trimDemo export
+  shot g23-trim-details -trimDemo material
+  shot g24-french -trimDemo cap -AppleLanguages "(fr)" -AppleLocale fr_CA
+  date; xcrun simctl shutdown "$DEV" 2>/dev/null || true
+  exit 0
+fi
 shot home -trimDemo home
 shot order -trimDemo order
 shot editor -trimDemo editor
