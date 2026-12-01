@@ -123,6 +123,8 @@ struct TrimLayout {
     /// Sections with vent holes, and the vented band of each (fractions of the section).
     let ventSpans: [(Int, (Double, Double))]
     var ventedSections: [Int] { ventSpans.map(\.0) }
+    /// How each vented section is punched.
+    let ventStyles: [Int: TrimVentStyle]
     let sheet: [CGPoint]
     let startHem: [CGPoint]
     let endHem: [CGPoint]
@@ -141,6 +143,26 @@ struct TrimLayout {
     }
 
     /// Bounds of everything drawn, in view points.
+    /// What a vent says on the order: VENTED, its width (centred or not), the kind of holes and the shop note.
+    static func ventText(_ seg: TrimSegment, format: TrimFormat, language: TrimLanguage, width: Double? = nil,
+                         centred: Bool = false) -> String {
+        var t: String
+        if let w = width {
+            t = centred ? tr("VENTED {0} CENTRE", language, format.short(w)) : tr("VENTED {0}", language, format.short(w))
+        } else {
+            t = tr("VENTED", language)
+        }
+        switch seg.ventStyle {
+        case .hatch: break
+        case .holes: t += " · " + tr("HOLES", language)
+        case .slots: t += " · " + tr("SLOTS", language)
+        case .louvers: t += " · " + tr("LOUVERS", language)
+        }
+        let note = seg.ventNote.trimmingCharacters(in: .whitespaces)
+        if !note.isEmpty { t += " · " + note.uppercased() }
+        return t
+    }
+
     /// Middle of the metal as drawn (hems and folds included), without any text.
     var shapeCenter: CGPoint? {
         let pts = main + startHem + endHem + sheet
@@ -273,6 +295,8 @@ struct TrimLayout {
         self.view = view
         main = g.points.map(view.point)
         sections = g.sections.map { (view.point($0.0), view.point($0.1)) }
+        ventStyles = Dictionary(uniqueKeysWithValues: item.profile.segments.indices.filter { item.profile.segments[$0].vented }
+            .map { ($0, item.profile.segments[$0].ventStyle) })
         ventSpans = item.profile.segments.indices.compactMap { i in
             guard i < g.sections.count, let span = item.profile.segments[i].ventSpan else { return nil }
             return (i, span)
@@ -325,13 +349,8 @@ struct TrimLayout {
                 let (p0, p1) = sections[i]
                 // A vented section says so on its measurement, so the shop can't miss it.
                 var text = format.short(seg.length)
-                if seg.vented {
-                    if let span = seg.ventSpan, span.1 - span.0 < 1 - 1e-9, let w = seg.ventWidth {
-                        text += " " + tr("VENTED {0} CENTRE", language, format.short(w))
-                    } else {
-                        text += " " + tr("VENTED", language)
-                    }
-                }
+                let narrowBand = seg.ventSpan.map { $0.1 - $0.0 < 1 - 1e-9 } ?? false
+                if seg.vented && !narrowBand { text += " " + Self.ventText(seg, format: format, language: language) }
                 let size = TrimText.size(text, font)
                 let worldLeft = Self.worldLeft(p0, p1)
                 var mark: TrimDimensionMark
@@ -377,6 +396,48 @@ struct TrimLayout {
                     dimLines += mark.extensions
                 }
                 dimensions.append(mark)
+
+                // A vent band narrower than the section gets its own measurements, beside the section's:
+                // how far in it starts (unless centred) and how wide it is.
+                if seg.vented, narrowBand, let band = seg.ventBand {
+                    let along = CGPoint(x: p1.x - p0.x, y: p1.y - p0.y)
+                    func at(_ d: Double) -> CGPoint {
+                        let t = CGFloat(d / max(seg.length, 1e-9))
+                        return CGPoint(x: p0.x + along.x * t, y: p0.y + along.y * t)
+                    }
+                    let b0 = at(band.start), b1 = at(band.start + band.width)
+                    let mid = CGPoint(x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2)
+                    let outside: CGFloat = (mid.x - centroid.x) * worldLeft.x + (mid.y - centroid.y) * worldLeft.y >= 0 ? 1 : -1
+                    var pieces: [(CGPoint, CGPoint, String)] = []
+                    if seg.ventOffset != nil, band.start > 1e-6 { pieces.append((p0, b0, format.short(band.start))) }
+                    let bandText = Self.ventText(seg, format: format, language: language, width: band.width,
+                                                 centred: seg.ventOffset == nil)
+                    pieces.append((b0, b1, bandText))
+                    // Same side as nothing else, if it fits: try the other side of the section first, then further out.
+                    let sideOfSection: CGFloat = {
+                        let d = (mark.textCenter.x - mid.x) * worldLeft.x + (mark.textCenter.y - mid.y) * worldLeft.y
+                        return d >= 0 ? 1 : -1
+                    }()
+                    for (a, b, t) in pieces {
+                        let sz = TrimText.size(t, font)
+                        var best: (TrimDimensionMark, CGFloat)?
+                        for side in [-sideOfSection, sideOfSection] {
+                            for step in 0..<5 {
+                                let distance = fontSize * (1.4 + 1.2 * CGFloat(step) + (side == sideOfSection ? 1.6 : 0))
+                                let m = Self.aligned(a, b, normal: worldLeft * side, distance: distance, text: t, size: sz,
+                                                     target: .dimension(i), fontSize: fontSize, level: options.levelLayout)
+                                let score = CGFloat(conflicts(m)) * 100 + CGFloat(step) + (side == -sideOfSection ? 0 : 0.5)
+                                    + (side == outside ? 0 : 0.2)
+                                if score < (best?.1 ?? .infinity) { best = (m, score) }
+                            }
+                        }
+                        let m = best!.0
+                        occupied.append(m.textRect)
+                        dimLines.append((m.a, m.b))
+                        dimLines += m.extensions
+                        dimensions.append(m)
+                    }
+                }
             }
 
             // Folded edges: one dimension for the whole fold.
@@ -771,13 +832,52 @@ enum TrimRenderer {
             let gap = (to - from) / CGFloat(n)
             ctx.setStrokeColor(errorSegments.contains(i) ? style.error : style.line)
             ctx.setLineWidth(max(0.7, w * 0.5))
-            for k in 0...n {
-                let d = from + CGFloat(k) * gap
-                let c = CGPoint(x: a.x + ux * d, y: a.y + uy * d)
-                ctx.move(to: CGPoint(x: c.x - uy * half, y: c.y + ux * half))
-                ctx.addLine(to: CGPoint(x: c.x + uy * half, y: c.y - ux * half))
+            let ventStyle = layout.ventStyles[i] ?? .hatch
+            let hole = max(half * 0.75, 1.6)
+            let bg = style.background ?? CGColor(gray: 1, alpha: 1)
+            switch ventStyle {
+            case .hatch:
+                for k in 0...n {
+                    let d = from + CGFloat(k) * gap
+                    let c = CGPoint(x: a.x + ux * d, y: a.y + uy * d)
+                    ctx.move(to: CGPoint(x: c.x - uy * half, y: c.y + ux * half))
+                    ctx.addLine(to: CGPoint(x: c.x + uy * half, y: c.y - ux * half))
+                }
+                ctx.strokePath()
+            case .holes:
+                let m = max(Int((to - from) / (hole * 3)), 1)
+                for k in 0...m {
+                    let d = from + (to - from) * CGFloat(k) / CGFloat(m)
+                    let c = CGPoint(x: a.x + ux * d, y: a.y + uy * d)
+                    let r = CGRect(x: c.x - hole, y: c.y - hole, width: hole * 2, height: hole * 2)
+                    ctx.setFillColor(bg); ctx.fillEllipse(in: r); ctx.strokeEllipse(in: r)
+                }
+            case .slots:
+                let slot = hole * 3.2
+                let m = max(Int((to - from) / (slot * 1.6)), 1)
+                for k in 0..<m {
+                    let d = from + (to - from) * (CGFloat(k) + 0.5) / CGFloat(m)
+                    let c = CGPoint(x: a.x + ux * d, y: a.y + uy * d)
+                    let path = CGMutablePath()
+                    let r = CGRect(x: -slot / 2, y: -hole, width: slot, height: hole * 2)
+                    path.addRoundedRect(in: r, cornerWidth: hole, cornerHeight: hole,
+                                        transform: CGAffineTransform(a: ux, b: uy, c: -uy, d: ux, tx: c.x, ty: c.y))
+                    ctx.setFillColor(bg); ctx.addPath(path); ctx.fillPath(); ctx.addPath(path); ctx.strokePath()
+                }
+            case .louvers:
+                let lw = hole * 3
+                let m = max(Int((to - from) / (lw * 1.5)), 1)
+                for k in 0..<m {
+                    let d = from + (to - from) * (CGFloat(k) + 0.5) / CGFloat(m)
+                    let c = CGPoint(x: a.x + ux * d, y: a.y + uy * d)
+                    let s0 = CGPoint(x: c.x - ux * lw / 2, y: c.y - uy * lw / 2)
+                    let s1 = CGPoint(x: c.x + ux * lw / 2, y: c.y + uy * lw / 2)
+                    // A hood standing off the metal on the drawing's left of the section.
+                    let top = CGPoint(x: c.x - uy * hole * 1.8, y: c.y + ux * hole * 1.8)
+                    ctx.move(to: s0); ctx.addQuadCurve(to: s1, control: top)
+                }
+                ctx.strokePath()
             }
-            ctx.strokePath()
         }
         if layout.main.count == 1 && !options.thumbnail, let p = layout.main.first {
             ctx.setFillColor(style.line)

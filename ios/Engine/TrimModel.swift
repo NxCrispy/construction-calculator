@@ -69,17 +69,47 @@ struct TrimSegment: Codable, Equatable, Identifiable {
     var hideAngle = false
     /// Vent holes punched along this section (soffit, ridge, starter trims): printed so the shop knows where.
     var vented = false
-    /// Width of the vented band, centred on the section. Nil: the whole section.
+    /// Width of the vented band. Nil: the whole section.
     var ventWidth: Double?
+    /// Where the band starts, measured from the section's first end. Nil: centred.
+    var ventOffset: Double?
+    /// How the vent is punched (drawn that way, and named on the order).
+    var ventStyle: TrimVentStyle = .hatch
+    /// Hole spec for the shop, e.g. 1/4" holes @ 1/2" o.c. (printed with the vent).
+    var ventNote = ""
+}
+
+/// Vent perforation, as drawn and as named on the order.
+enum TrimVentStyle: String, Codable, CaseIterable, Identifiable {
+    case hatch, holes, slots, louvers
+    var id: String { rawValue }
 }
 
 extension TrimSegment {
     /// The vented band as fractions of the section (0...1), or nil when not vented.
     var ventSpan: (Double, Double)? {
-        guard vented else { return nil }
-        guard let w = ventWidth, w > 0, w < length - 1e-9, length > 0 else { return (0, 1) }
+        guard vented, length > 0 else { return vented ? (0, 1) : nil }
+        guard let w = ventWidth, w > 0, w < length - 1e-9 else { return (0, 1) }
+        if let o = ventOffset {
+            let start = min(max(o, 0), length - w)
+            return (start / length, (start + w) / length)
+        }
         let half = w / length / 2
         return (0.5 - half, 0.5 + half)
+    }
+
+    /// Band start and width in inches (whole section when not narrowed).
+    var ventBand: (start: Double, width: Double)? {
+        guard let s = ventSpan else { return nil }
+        return (s.0 * length, (s.1 - s.0) * length)
+    }
+
+    /// Sets the band from two distances along the section; the whole section clears the narrowing.
+    mutating func setVentBand(start: Double, end: Double) {
+        let a = max(0, min(start, end)), b = min(length, max(start, end))
+        if a < 1e-6 && b > length - 1e-6 { ventWidth = nil; ventOffset = nil; return }
+        ventWidth = b - a
+        ventOffset = a
     }
 }
 
@@ -95,6 +125,9 @@ extension TrimSegment {
         hideAngle = try c.decodeIfPresent(Bool.self, forKey: .hideAngle) ?? false
         vented = try c.decodeIfPresent(Bool.self, forKey: .vented) ?? false
         ventWidth = try c.decodeIfPresent(Double.self, forKey: .ventWidth)
+        ventOffset = try c.decodeIfPresent(Double.self, forKey: .ventOffset)
+        ventStyle = try c.decodeIfPresent(TrimVentStyle.self, forKey: .ventStyle) ?? .hatch
+        ventNote = try c.decodeIfPresent(String.self, forKey: .ventNote) ?? ""
     }
 }
 

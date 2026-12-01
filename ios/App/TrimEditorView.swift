@@ -8,7 +8,7 @@ enum TrimKeys {
     static func seg(_ i: Int) -> String { "trim.seg.\(i)" }
     static func bend(_ i: Int) -> String { "trim.bend.\(i)" }
     static func hem(_ e: TrimEnd, _ field: String) -> String { "trim.hem.\(e.rawValue).\(field)" }
-    static func vent(_ i: Int) -> String { "trim.vent.\(i)" }
+    static func vent(_ i: Int, _ field: String = "width") -> String { "trim.vent.\(i).\(field)" }
 
     static func apply(_ key: String, _ q: Quantity?, to item: inout TrimItem, anchor: TrimAnchor) {
         let p = key.split(separator: ".").map(String.init)
@@ -29,10 +29,27 @@ enum TrimKeys {
                 item.profile.setBend(i, b, anchor: anchor, thickness: t, radius: r)
             }
         case "vent":
-            // Width of the vented band, centred; the full section (or more) means the whole section.
+            // trim.vent.<i>.width: the band's width (keeps its start, or stays centred);
+            // trim.vent.<i>.start: how far in from the section's first end it starts.
             if let i = int(2), item.profile.segments.indices.contains(i) {
-                let len = item.profile.segments[i].length
-                item.profile.segments[i].ventWidth = (v ?? 0) > 0 && (v ?? 0) < len - 1e-9 ? v : nil
+                var seg = item.profile.segments[i]
+                let len = seg.length
+                let band = seg.ventBand ?? (0, len)
+                if p.count > 3, p[3] == "start" {
+                    let start = min(max(v ?? 0, 0), len)
+                    let width = min(band.width, len - start)
+                    seg.ventWidth = width < len - 1e-9 ? width : nil
+                    seg.ventOffset = seg.ventWidth == nil ? nil : start
+                } else {
+                    let w = v ?? 0
+                    if w <= 0 || w >= len - 1e-9 {
+                        seg.ventWidth = nil; seg.ventOffset = nil
+                    } else {
+                        seg.ventWidth = w
+                        if let o = seg.ventOffset { seg.ventOffset = min(o, len - w) }
+                    }
+                }
+                item.profile.segments[i] = seg
             }
         case "hem":
             guard p.count >= 4, let end = TrimEnd(rawValue: p[2]), var hem = item.profile.hem(end) else { return }
@@ -97,6 +114,8 @@ struct TrimItemScreen: View {
     @State private var tab = 0
     @State private var anchor: TrimAnchor = .start
     @State private var askName = false
+    @State private var editingVentNote: Int?
+    @State private var ventNoteText = ""
     @State private var name = ""
 
     var body: some View {
@@ -132,6 +151,17 @@ struct TrimItemScreen: View {
                         .accessibilityLabel(tx("More"))
                     }
                 }
+                .alert(tx("Hole spec"), isPresented: Binding(get: { editingVentNote != nil }, set: { if !$0 { editingVentNote = nil } })) {
+                    TextField(tx("1/4\" holes @ 1/2\" o.c."), text: $ventNoteText)
+                    Button(tx("Save")) {
+                        if let i = editingVentNote {
+                            let note = ventNoteText.trimmingCharacters(in: .whitespaces)
+                            change { if $0.profile.segments.indices.contains(i) { $0.profile.segments[i].ventNote = note } }
+                        }
+                        editingVentNote = nil
+                    }
+                    Button(tx("Cancel"), role: .cancel) { editingVentNote = nil }
+                } message: { Text(tx("Printed with the vent on the order, for the shop.")) }
                 .alert(tx("Add to standard profiles"), isPresented: $askName) {
                     TextField(tx("Name"), text: $name)
                     Button(tx("Save")) { trims.saveProfile(item, name: name.isEmpty ? tx("My trim") : name) }
@@ -167,6 +197,7 @@ enum TrimEditorMode { case draw, select, face, fold, erase, vent }
 
 private enum TrimDrag {
     case none, pan(CGPoint), dimension(Int), finish(Vec2), draw(fromStart: Bool), swing(Int), rotate(Int, aroundEnd: Bool)
+    case ventEnd(Int, end: Bool)
 }
 
 struct TrimEditor: View {
@@ -352,6 +383,15 @@ struct TrimEditor: View {
                             cg.addLines(between: stroke)
                             cg.strokePath()
                         }
+                        // Vent band handles: drag either end along the section.
+                        for h in ventHandles() {
+                            let r = CGRect(x: h.x - 9, y: h.y - 9, width: 18, height: 18)
+                            cg.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                            cg.fillEllipse(in: r)
+                            cg.setStrokeColor(TrimStyle.screen.selection)
+                            cg.setLineWidth(2.5)
+                            cg.strokeEllipse(in: r)
+                        }
                         if let line = rubber {
                             let (a, b) = line
                             cg.setStrokeColor(TrimStyle.screen.selection)
@@ -500,19 +540,45 @@ struct TrimEditor: View {
             case .vent:
                 if case .segment(let i)? = selection, p.segments.indices.contains(i), p.segments[i].vented {
                     let seg = p.segments[i]
+                    let band = seg.ventBand ?? (0, seg.length)
                     HStack(spacing: 8) {
                         Text(tx("Section {0}", "\(i + 1)")).font(.subheadline.bold())
                         Spacer()
-                        Button(seg.ventWidth.map { tx("{0} centred", format.short($0)) } ?? tx("Full width")) {
-                            begin(TrimKeys.vent(i), title: tx("Vent width (centred)"), current: seg.ventWidth ?? seg.length)
+                        Button(tx("Width {0}", format.short(band.width))) {
+                            begin(TrimKeys.vent(i, "width"), title: tx("Vent width"), current: band.width)
                         }
                         .buttonStyle(.bordered)
-                        if seg.ventWidth != nil {
-                            Button(tx("Full width")) { change { $0.profile.segments[i].ventWidth = nil } }.buttonStyle(.bordered)
+                        Button(seg.ventWidth == nil ? tx("Full width") : (seg.ventOffset == nil ? tx("Centred") : tx("In {0}", format.short(band.start)))) {
+                            begin(TrimKeys.vent(i, "start"), title: tx("Vent starts in from the end"), current: band.start)
                         }
-                        Button(tx("Remove"), role: .destructive) { toggleVent(i); selection = nil }.buttonStyle(.bordered)
+                        .buttonStyle(.bordered)
+                        .disabled(seg.ventWidth == nil)
                     }
-                    Text(tx("Vent width: type how wide the vented band is, centred on the section (like \"15 in centre\"). Full width vents the whole section.")).font(.footnote).foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        Menu {
+                            Picker(tx("Vent type"), selection: Binding(get: { seg.ventStyle },
+                                                                       set: { v in change { $0.profile.segments[i].ventStyle = v } })) {
+                                Text(tx("Hatched")).tag(TrimVentStyle.hatch)
+                                Text(tx("Round holes")).tag(TrimVentStyle.holes)
+                                Text(tx("Slots")).tag(TrimVentStyle.slots)
+                                Text(tx("Louvers")).tag(TrimVentStyle.louvers)
+                            }
+                        } label: {
+                            Label([tx("Hatched"), tx("Round holes"), tx("Slots"), tx("Louvers")][TrimVentStyle.allCases.firstIndex(of: seg.ventStyle) ?? 0],
+                                  systemImage: "circle.grid.3x3")
+                        }
+                        .buttonStyle(.bordered)
+                        Button(seg.ventNote.isEmpty ? tx("Hole spec") : seg.ventNote) { ventNoteText = seg.ventNote; editingVentNote = i }
+                            .buttonStyle(.bordered).lineLimit(1)
+                        Spacer()
+                        if seg.ventWidth != nil {
+                            Button(tx("Full width")) { change { $0.profile.segments[i].setVentBand(start: 0, end: seg.length) } }
+                                .buttonStyle(.bordered)
+                        }
+                        Button(role: .destructive) { toggleVent(i); selection = nil } label: { Image(systemName: "trash") }
+                            .buttonStyle(.bordered).accessibilityLabel(tx("Remove"))
+                    }
+                    Text(tx("Drag the round handles on the drawing to set where the vent starts and ends (snaps to 1/16\"), or tap Width and the start to type them. Hole spec prints on the order, e.g. 1/4\" holes @ 1/2\" o.c.")).font(.footnote).foregroundStyle(.secondary)
                 } else {
                     Text(tx("Tap a section to vent it. It's hatched on the drawing and marked VENTED on the order sheet; then set how wide the vented band is.")).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -1020,6 +1086,44 @@ struct TrimEditor: View {
         }
     }
 
+    /// Screen points of the two ends of the selected vent band (vent mode only).
+    private func ventHandles() -> [CGPoint] {
+        guard mode == .vent, case .segment(let i)? = selection, item.profile.segments.indices.contains(i),
+              let span = item.profile.segments[i].ventSpan else { return [] }
+        let l = currentLayout()
+        guard i < l.sections.count else { return [] }
+        let (a, b) = l.sections[i]
+        return [span.0, span.1].map { t in CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
+    }
+
+    /// Which band end is under the finger: (section, is it the far end).
+    private func ventHandle(at p: CGPoint) -> (Int, Bool)? {
+        guard case .segment(let i)? = selection else { return nil }
+        let h = ventHandles()
+        guard h.count == 2 else { return nil }
+        let d0 = hypot(h[0].x - p.x, h[0].y - p.y), d1 = hypot(h[1].x - p.x, h[1].y - p.y)
+        guard min(d0, d1) < 30 else { return nil }
+        return (i, d1 < d0)
+    }
+
+    /// Moves one end of the vent band to the finger, along the section, snapped to 1/16" (1 mm metric).
+    private func moveVentEnd(_ i: Int, isEnd: Bool, to p: CGPoint) {
+        let l = currentLayout()
+        guard i < l.sections.count, item.profile.segments.indices.contains(i) else { return }
+        let seg = item.profile.segments[i]
+        let (a, b) = l.sections[i]
+        let dx = b.x - a.x, dy = b.y - a.y
+        let len2 = max(dx * dx + dy * dy, 1)
+        let t = Double(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)
+        let step = format.metric ? 1 / 25.4 : 1.0 / 16
+        let along = min(max((t * seg.length / step).rounded() * step, 0), seg.length)
+        let band = seg.ventBand ?? (0, seg.length)
+        let minWidth = step * 4
+        var start = band.start, end = band.start + band.width
+        if isEnd { end = max(along, start + minWidth) } else { start = min(along, end - minWidth) }
+        trims.updateItem(orderID, itemID, undoable: false) { $0.profile.segments[i].setVentBand(start: start, end: end) }
+    }
+
     private func toggleVent(_ i: Int) {
         change { if $0.profile.segments.indices.contains(i) { $0.profile.segments[i].vented.toggle() } }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -1110,6 +1214,12 @@ struct TrimEditor: View {
                 default:
                     drag = .pan(view.offset)
                 }
+            case .vent where ventHandle(at: start) != nil:
+                // Drag an end of the vent band along its section.
+                let (i, isEnd) = ventHandle(at: start)!
+                trims.checkpoint(orderID, itemID)
+                calc.endEdit()
+                drag = .ventEnd(i, end: isEnd)
             case .face, .fold, .erase, .vent:
                 drag = .pan(view.offset)
             }
@@ -1130,6 +1240,8 @@ struct TrimEditor: View {
                 trims.updateItem(orderID, itemID, undoable: false) {
                     $0.profile.finishLabelOffset = Vec2(x: origin.x + Double(t.x), y: origin.y + Double(t.y))
                 }
+            case .ventEnd(let i, let isEnd):
+                moveVentEnd(i, isEnd: isEnd, to: p)
             case .swing(let k):
                 swing(k, to: view.world(p))
                 selection = .segment(max(0, k - 1))

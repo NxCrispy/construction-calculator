@@ -232,8 +232,15 @@ enum TrimPDF {
         if !vents.isEmpty {
             let parts = vents.map { i -> String in
                 let seg = item.profile.segments[i]
-                if let w = seg.ventWidth, w > 0, w < seg.length { return tr("section {0}: {1} centred", l, "\(i + 1)", f.short(w)) }
-                return tr("section {0}: full width", l, "\(i + 1)")
+                var where_: String
+                if let band = seg.ventBand, band.width < seg.length - 1e-9 {
+                    where_ = seg.ventOffset == nil ? tr("section {0}: {1} centred", l, "\(i + 1)", f.short(band.width))
+                        : tr("section {0}: {1} starting {2} in", l, "\(i + 1)", f.short(band.width), f.short(band.start))
+                } else {
+                    where_ = tr("section {0}: full width", l, "\(i + 1)")
+                }
+                let kind = TrimLayout.ventText(seg, format: f, language: l)
+                return where_ + " (" + kind + ")"
             }
             out.append((tr("Vented", l), parts.joined(separator: "; ")))
         }

@@ -354,6 +354,16 @@ func runTrimTests() {
     check(band.ventSpan.map { abs($0.0 - 4.5 / 24) < 1e-9 && abs($0.1 - 19.5 / 24) < 1e-9 } == true, "vent: 15 in centred on 24 in")
     band.ventWidth = 30
     check(band.ventSpan.map { $0 == (0, 1) } == true, "vent: wider than the section means the whole section")
+    // Off-centre band (dragged or typed): starts 3 in from the first end, 15 in wide.
+    band.setVentBand(start: 3, end: 18)
+    check(band.ventOffset == 3 && band.ventWidth == 15 && band.ventSpan.map { abs($0.0 - 3.0 / 24) < 1e-9 && abs($0.1 - 18.0 / 24) < 1e-9 } == true,
+          "vent: band from 3 in to 18 in")
+    band.setVentBand(start: 0, end: 24)
+    check(band.ventWidth == nil && band.ventOffset == nil, "vent: dragged out to both ends = whole section")
+    band.ventStyle = .slots
+    band.ventNote = "1/4\" x 1\" slots"
+    let styled = try? JSONDecoder().decode(TrimSegment.self, from: JSONEncoder().encode(band))
+    check(styled?.ventStyle == .slots && styled?.ventNote == band.ventNote, "vent: type and hole spec are saved")
 
     // Standard profiles: hidden built-ins are saved; a library from before opens with everything shown.
     var lib = TrimLibrary()
