@@ -23,7 +23,8 @@ extension Tool {
 
     /// The tool a saved calculation belongs to.
     static func owning(_ calc: SavedToolCalc) -> Tool? {
-        allCases.first { t in t.keyPrefix.map { calc.prefixes.contains($0) } ?? false }
+        if calc.prefixes.contains("rc.") { return .pitch }       // Rafters & cuts lives in Roof Builder
+        return allCases.first { t in t.keyPrefix.map { calc.prefixes.contains($0) } ?? false }
     }
 }
 

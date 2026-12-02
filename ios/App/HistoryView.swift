@@ -105,7 +105,7 @@ struct HistoryView: View {
     private func open(_ calc: SavedToolCalc) {
         guard let tool = Tool.owning(calc) else { return }
         store.openTool(calc)
-        if tool == .pitch { store.openPitchSlope = true }
+        if calc.prefixes.contains("rc.") { store.roofRouteRequest = .rafters } else if tool == .pitch { store.openPitchSlope = true }
         store.switchTool(to: tool)
         dismiss()
     }

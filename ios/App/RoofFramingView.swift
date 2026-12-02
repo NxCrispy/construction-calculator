@@ -465,11 +465,11 @@ struct RafterBoardDrawing: View {
         let L = pts.map(\.0).max() ?? 1
         let D = cut.lumber.depth
         // Ends shown at full size; the middle squeezed into a short gap.
-        let notchEnd = (cut.seat ?? 0) + cut.tail + D * 2.5
-        let leftEnd = min(L, max(notchEnd, D * 3.5))
-        let rightStart = max(leftEnd, L - D * 3.5)
-        let broken = rightStart - leftEnd > D * 2
-        let gap = broken ? D * 1.2 : 0
+        let notchEnd = (cut.seat ?? 0) + cut.tail + D * 1.4
+        let leftEnd = min(L, max(notchEnd, D * 2.2))
+        let rightStart = max(leftEnd, L - D * 2)
+        let broken = rightStart - leftEnd > D * 1.5
+        let gap = broken ? D * 0.8 : 0
         func ax(_ a: Double) -> Double {
             guard broken else { return a }
             if a <= leftEnd { return a }
