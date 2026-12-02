@@ -8,7 +8,11 @@ import Foundation
 
 enum RoofTemplate: String, Codable, CaseIterable, Identifiable {
     case gable, shed, asymGable, hip, pyramid
+    /// Drawn by hand or traced on a blueprint.
+    case custom
     var id: String { rawValue }
+    /// The shapes built from dimensions.
+    static var shapes: [RoofTemplate] { [.gable, .shed, .asymGable, .hip, .pyramid] }
 }
 
 /// What you enter for a roof. Each template only uses the inputs it needs.
@@ -36,6 +40,8 @@ struct RoofInputs: Codable, Equatable {
     var openings: [RoofOpening] = []
     /// Where the roof meets a wall (for wall flashing), measured along it.
     var wallFlashing: Double = 0
+    /// Custom roofs: the traced points, lines and planes.
+    var traced: TracedRoof?
 
     /// The pitch used: typed, or from the two wall heights (rise per 12 of the outside-to-outside depth).
     var effectivePitch: Double? {
@@ -79,6 +85,7 @@ enum RoofIssue2: String, Equatable {
     case flatGable = "A gable roof needs a pitch on at least one side."
     case noRidge = "These pitches and wall heights don't meet over the building. Check the pitches and the wall plate difference."
     case square = "A pyramid roof is square: one width for every side."
+    case traceProblems = "The traced roof isn't finished: see the checks."
     case backLower = "The back wall must be the high one: it's lower than the front wall."
 }
 
@@ -135,6 +142,7 @@ struct RoofModel: Equatable {
         case .gable, .asymGable: run = id == "A" ? ridgeOffset : width - ridgeOffset
         case .shed: run = width
         case .hip, .pyramid: run = width / 2
+        case .custom: return nil
         }
         let rise = run * s
         return Rafter(run: run, rise: rise, length: (run * run + rise * rise).squareRoot(), angle: atan(s) * 180 / .pi)
@@ -152,6 +160,11 @@ struct RoofModel: Equatable {
     // MARK: Building the roof
 
     static func make(_ i: RoofInputs) -> (RoofModel?, RoofIssue2?) {
+        if i.template == .custom {
+            guard let t = i.traced else { return (nil, .missing) }
+            let (m, problems, _) = t.solve()
+            return (problems.isEmpty ? m : nil, problems.isEmpty ? nil : .traceProblems)
+        }
         let square = i.template == .pyramid
         guard let L0 = square ? i.width : i.length, let W0 = i.width, let p1 = i.effectivePitch else { return (nil, .missing) }
         if i.template == .shed && i.pitchFromWalls, (i.frontHeight ?? 0) < 0 || (i.backHeight ?? 0) < 0 { return (nil, .negative) }
@@ -164,6 +177,7 @@ struct RoofModel: Equatable {
         case .gable, .asymGable: return gable(i, L0, W0, p1, p2)
         case .shed: return (shed(i, L0, W0, p1), nil)
         case .hip, .pyramid: return (hip(i, L0, W0, p1), nil)
+        case .custom: return (nil, .missing)
         }
     }
 
@@ -347,6 +361,7 @@ extension RoofInputs {
         backHeight = try c.decodeIfPresent(Double.self, forKey: .backHeight)
         openings = (try? c.decodeIfPresent([RoofOpening].self, forKey: .openings)) ?? []
         wallFlashing = (try? c.decodeIfPresent(Double.self, forKey: .wallFlashing)) ?? 0
+        traced = try? c.decodeIfPresent(TracedRoof.self, forKey: .traced)
     }
 }
 

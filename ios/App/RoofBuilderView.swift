@@ -12,6 +12,9 @@ enum RoofRoute: Hashable {
     case framingPick
     case rafters
     case sheathing(UUID)
+    case trace(UUID)
+    case review(UUID)
+    case blueprintImport
 }
 
 extension RoofTemplate {
@@ -22,6 +25,7 @@ extension RoofTemplate {
         case .asymGable: return tx("Asymmetrical gable")
         case .hip: return tx("Regular hip")
         case .pyramid: return tx("Pyramid hip")
+        case .custom: return tx("Drawn roof")
         }
     }
     var subtitle: String {
@@ -31,6 +35,7 @@ extension RoofTemplate {
         case .asymGable: return tx("Different pitch or wall height per side")
         case .hip: return tx("Ridge and four hips, equal pitches")
         case .pyramid: return tx("Square, single peak")
+        case .custom: return tx("Drawn or traced on a blueprint")
         }
     }
 }
@@ -101,6 +106,9 @@ struct RoofBuilderView: View {
             case .framingPick: RoofProjectsView(framing: true)
             case .rafters: RafterCalculatorView()
             case .sheathing(let id): RoofSheathingView(projectID: id)
+            case .trace(let id): RoofTraceView(projectID: id)
+            case .review(let id): RoofReviewView(projectID: id)
+            case .blueprintImport: BlueprintImportView()
             }
         }
         .navigationDestination(item: $opened) { RoofProjectView(id: $0) }
@@ -128,6 +136,9 @@ struct RoofBuilderView: View {
             case .framingPick: RoofProjectsView(framing: true)
             case .rafters: RafterCalculatorView()
             case .sheathing(let id): RoofSheathingView(projectID: id)
+            case .trace(let id): RoofTraceView(projectID: id)
+            case .review(let id): RoofReviewView(projectID: id)
+            case .blueprintImport: BlueprintImportView()
             }
         }
     }
@@ -214,7 +225,7 @@ struct RoofTemplatePicker: View {
                 } header: { Text(tx("How")) }
                 Section {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        ForEach(RoofTemplate.allCases) { t in
+                        ForEach(RoofTemplate.shapes) { t in
                             Button { pick(t) } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     RoofTemplateIcon(template: t).frame(height: 58)
@@ -276,6 +287,10 @@ struct RoofTemplateIcon: View {
                 line.addRect(CGRect(x: x0, y: y0, width: s, height: s))
                 line.move(to: CGPoint(x: x0, y: y0)); line.addLine(to: CGPoint(x: x0 + s, y: y0 + s))
                 line.move(to: CGPoint(x: x0 + s, y: y0)); line.addLine(to: CGPoint(x: x0, y: y0 + s))
+            case .custom:
+                line.addLines([p(0.12, 0.3), p(0.55, 0.12), p(0.9, 0.35), p(0.78, 0.88), p(0.3, 0.8), p(0.12, 0.3)])
+                line.move(to: p(0.55, 0.12)); line.addLine(to: p(0.5, 0.5)); line.addLine(to: p(0.78, 0.88))
+                line.move(to: p(0.5, 0.5)); line.addLine(to: p(0.12, 0.3))
             }
             c.stroke(base, with: .color(.white.opacity(0.4)), lineWidth: 1)
             c.stroke(line, with: .color(.brand), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
@@ -314,6 +329,7 @@ struct RoofProjectView: View {
         i.gable1 = v("rp.g1") ?? 0
         i.gable2 = project?.splitGables == true ? (v("rp.g2") ?? 0) : i.gable1
         i.wallFlashing = v("rp.wf") ?? 0
+        i.traced = project?.inputs.traced
         i.openings = (project?.inputs.openings ?? []).enumerated().map { n, o in
             var o = o
             o.width = v("rp.o\(n).w") ?? 0; o.height = v("rp.o\(n).h") ?? 0
@@ -325,6 +341,14 @@ struct RoofProjectView: View {
 
     private var fields: [ToolField] {
         var f: [ToolField] = []
+        if template == .custom {
+            for n in (project?.inputs.openings ?? []).indices {
+                let name = tx("Opening {0}", "\(n + 1)")
+                f += [ToolField(key: "rp.o\(n).w", title: name + " · " + tx("width")), ToolField(key: "rp.o\(n).h", title: name + " · " + tx("height, up the slope")),
+                      ToolField(key: "rp.o\(n).l", title: name + " · " + tx("from the left edge")), ToolField(key: "rp.o\(n).e", title: name + " · " + tx("up from the eave"))]
+            }
+            return f
+        }
         if template != .pyramid { f.append(ToolField(key: "rp.L", title: fromWalls ? tx("Front and back wall length") : tx("Building length"))) }
         f.append(ToolField(key: "rp.W", title: template == .pyramid ? tx("Building width (square)")
                            : (fromWalls ? tx("Depth, front to back (outside)") : (template == .shed ? tx("Building width (run)") : tx("Building width")))))
@@ -347,6 +371,8 @@ struct RoofProjectView: View {
         case .gable, .asymGable:
             f.append(ToolField(key: "rp.e1", title: project?.splitEaves == true ? tx("Eave overhang, side 1") : tx("Eave overhang")))
             if project?.splitEaves == true { f.append(ToolField(key: "rp.e2", title: tx("Eave overhang, side 2"))) }
+        case .custom:
+            break
         }
         if gableType || template == .shed {
             f.append(ToolField(key: "rp.g1", title: project?.splitGables == true ? tx("Gable overhang, end 1") : tx("Gable overhang")))
@@ -447,10 +473,39 @@ struct RoofProjectView: View {
         .onDisappear { store.toolEdit = nil }
     }
 
+    @ViewBuilder
     private func measurements(issue: RoofIssue2?) -> some View {
+        if template == .custom { tracedSection } else { shapeMeasurements(issue: issue) }
+    }
+
+    /// A drawn or traced roof: open the drawing, and what's still missing.
+    private var tracedSection: some View {
+        let traced = project?.inputs.traced ?? TracedRoof()
+        let problems = traced.solve().problems
+        return Section {
+            NavigationLink(value: RoofRoute.trace(id)) {
+                Label(traced.blueprint == nil ? tx("Open the drawing") : tx("Open the blueprint tracing"), systemImage: "pencil.and.outline")
+            }
+            NavigationLink(value: RoofRoute.review(id)) {
+                HStack {
+                    Label(tx("Review and confirm"), systemImage: "checklist")
+                    Spacer()
+                    Text(traced.confirmed ? tx("Confirmed") : tx("Not confirmed")).font(.callout)
+                        .foregroundStyle(traced.confirmed ? Color.green : Color.orange)
+                }
+            }
+            ForEach(Array(problems.enumerated()), id: \.offset) { _, p in
+                Label(TraceText.problem(p), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange)
+            }
+        } header: { Text(tx("Roof drawing")) } footer: {
+            Text(tx("Every plane needs a pitch and an eave. Results stay marked unconfirmed until you check them on the review screen."))
+        }
+    }
+
+    private func shapeMeasurements(issue: RoofIssue2?) -> some View {
         Section {
             Picker(tx("Roof type"), selection: Binding(get: { template }, set: { t in store.updateRoof(id) { $0.inputs.template = t } })) {
-                ForEach(RoofTemplate.allCases) { Text($0.title).tag($0) }
+                ForEach(RoofTemplate.shapes) { Text($0.title).tag($0) }
             }
             .pickerStyle(.menu)
             if template == .shed {
