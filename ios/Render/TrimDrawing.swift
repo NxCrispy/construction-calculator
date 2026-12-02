@@ -374,7 +374,7 @@ struct TrimLayout {
                     }
                     mark = best!.0
                 } else if let manual = seg.dimensionOffset {
-                    mark = Self.aligned(p0, p1, normal: worldLeft * (manual >= 0 ? 1 : -1), distance: max(8, CGFloat(abs(manual))),
+                    mark = Self.aligned(p0, p1, normal: worldLeft * (manual >= 0 ? 1 : -1), distance: min(max(8, CGFloat(abs(manual))), fontSize * 9),
                                         text: text, size: size, target: .dimension(i), fontSize: fontSize, level: options.levelLayout)
                 } else {
                     // Try both sides at a few distances; keep the spot that overlaps the least (outside the shape first).

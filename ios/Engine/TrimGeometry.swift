@@ -4,6 +4,8 @@ import Foundation
 // It turns stored lengths and angles into points. Nothing here is rounded.
 
 enum TrimAnchor: String, CaseIterable, Identifiable {
+    /// The longer side stays put and the shorter side moves (folding a small flap moves the flap, not the trim).
+    case auto
     case start, end
     var id: String { rawValue }
 }
@@ -252,16 +254,27 @@ extension TrimProfile {
     private func geo(_ t: Double, _ r: Double) -> TrimGeometry { TrimGeometry(self, thickness: t, radius: r) }
 
     /// Changes a section's length. `anchor` says which end of that section stays put.
-    mutating func setLength(_ i: Int, to value: Double, anchor: TrimAnchor = .start, thickness t: Double = 0, radius r: Double = 0) {
+    /// Which end stays put for a change at section `i` (`bend`: the corner at its start). `.auto` keeps the side
+    /// with more material still, so the short side is the one that moves.
+    func resolve(_ anchor: TrimAnchor, section i: Int, bend: Bool) -> TrimAnchor {
+        guard anchor == .auto, segments.indices.contains(i) else { return anchor == .auto ? .start : anchor }
+        let before = segments[..<i].reduce(0) { $0 + $1.length } + (startHem?.length ?? 0)
+        let after = segments[(bend ? i : i + 1)...].reduce(0) { $0 + $1.length } + (endHem?.length ?? 0)
+        return before >= after ? .start : .end
+    }
+
+    mutating func setLength(_ i: Int, to value: Double, anchor requested: TrimAnchor = .start, thickness t: Double = 0, radius r: Double = 0) {
         guard segments.indices.contains(i) else { return }
+        let anchor = resolve(requested, section: i, bend: false)
         let keep = geo(t, r).points[i + 1]
         segments[i].length = value
         if anchor == .end { start = start + (keep - geo(t, r).points[i + 1]) }
     }
 
     /// Changes the bend at the start of section `i` (i ≥ 1). With `.end`, section i and everything after it stay put.
-    mutating func setBend(_ i: Int, _ bend: TrimBend, anchor: TrimAnchor = .start, thickness t: Double = 0, radius r: Double = 0) {
+    mutating func setBend(_ i: Int, _ bend: TrimBend, anchor requested: TrimAnchor = .start, thickness t: Double = 0, radius r: Double = 0) {
         guard i >= 1, segments.indices.contains(i) else { return }
+        let anchor = resolve(requested, section: i, bend: true)
         let before = geo(t, r)
         segments[i].bend = bend
         guard anchor == .end else { return }

@@ -112,7 +112,7 @@ struct TrimItemScreen: View {
     let itemID: UUID
     var startTab = 0
     @State private var tab = 0
-    @State private var anchor: TrimAnchor = .start
+    @State private var anchor: TrimAnchor = .auto
     @State private var askName = false
     @State private var name = ""
 
@@ -599,6 +599,7 @@ struct TrimEditor: View {
 
     private var anchorPicker: some View {
         Picker(tx("When it changes"), selection: $anchor) {
+            Text(tx("Move the shorter side")).tag(TrimAnchor.auto)
             Text(tx("Keep start fixed")).tag(TrimAnchor.start)
             Text(tx("Keep end fixed")).tag(TrimAnchor.end)
         }
@@ -1239,7 +1240,8 @@ struct TrimEditor: View {
                 let (a, b) = l.sections[i]
                 let n = TrimLayout.worldLeft(a, b)
                 let d = (p.x - a.x) * n.x + (p.y - a.y) * n.y
-                let offset = Double(d >= 0 ? max(d, 8) : min(d, -8))
+                // Kept near its section: a measurement dragged far away would make Fit shrink the drawing to nothing.
+                let offset = Double(d >= 0 ? min(max(d, 8), 120) : max(min(d, -8), -120))
                 trims.updateItem(orderID, itemID, undoable: false) { $0.profile.segments[i].dimensionOffset = offset }
             case .finish(let origin):
                 trims.updateItem(orderID, itemID, undoable: false) {

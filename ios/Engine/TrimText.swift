@@ -137,6 +137,7 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Move the shorter side": "Bouger le côté le plus court",
         "Add an opening": "Ajouter une ouverture",
         "An estimated layout, not a verified installation plan: follow the panel maker's gaps, edge support and nailing. The sheet count is a good packing, not a guaranteed minimum.": "Une disposition estimée, pas un plan de pose vérifié : suivez les jeux, les appuis de rive et le clouage du fabricant. Le nombre de feuilles est un bon arrangement, pas un minimum garanti.",
         "Area estimate": "Estimation par la surface",

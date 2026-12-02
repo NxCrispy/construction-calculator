@@ -78,3 +78,18 @@ func runRoofLayoutTests() {
     check(n(cost?.subtotal, 740) && n(cost?.total, 851), "takeoff: price × quantity + tax")
     check(RoofTakeoff.cost(tk.lines, prices: [:], tax: 15) == nil, "takeoff: no prices, no total")
 }
+
+// Trim editor: changing a corner moves the shorter side.
+func runTrimAnchorTests() {
+    var p = TrimProfile()
+    p.segments = [TrimSegment(length: 1), TrimSegment(length: 1.25, bend: TrimBend(included: 60, turn: .right)),
+                  TrimSegment(length: 3, bend: TrimBend(included: 60, turn: .left))]
+    check(p.resolve(.auto, section: 1, bend: true) == .end, "trim anchor: corner by a 1\" flap moves the flap")
+    check(p.resolve(.auto, section: 2, bend: true) == .end, "trim anchor: 2 1/4\" before the corner, 3\" after: the 3\" stays put")
+    check(p.resolve(.start, section: 1, bend: true) == .start, "trim anchor: a chosen side is kept")
+    let g0 = TrimGeometry(p, thickness: 0, radius: 0)
+    var q = p
+    q.setBend(1, TrimBend(included: 0, turn: .right), anchor: .auto)
+    let g1 = TrimGeometry(q, thickness: 0, radius: 0)
+    check((g1.points.last! - g0.points.last!).length < 1e-9, "trim anchor: folding the flap leaves the rest of the trim where it was")
+}
