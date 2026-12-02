@@ -108,7 +108,7 @@ enum BlueprintText {
 
     /// How far a second known distance is from what the calibrated scale says, as a fraction (0.02 = 2 %).
     static func disagreement(scale: Double, measured units: Double, known inches: Double) -> Double? {
-        guard known > 0, scale > 0 else { return nil }
-        return abs(units * scale - known) / known
+        guard inches > 0, scale > 0 else { return nil }
+        return abs(units * scale - inches) / inches
     }
 }

@@ -412,6 +412,18 @@ struct NavDemoRoot: View {
         if screen == "nav-roof-framing" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.loadRoof(hip); store.roofRouteRequest = .framing(hip) }
         }
+        if screen == "nav-roof-trace" || screen == "nav-roof-review" {
+            // An L-shaped roof drawn by hand: a 40' × 24' gable with a 16' × 12' wing… kept simple: a traced hip.
+            var t = TracedRoof()
+            let pts = [(0.0, 0.0), (480, 0), (480, 288), (0, 288), (144, 144), (336, 144)].map { TracePoint(x: $0.0, y: $0.1) }
+            t.points = pts
+            func L(_ a: Int, _ b: Int, _ k: RoofEdgeKind) -> TraceLine { TraceLine(a: pts[a].id, b: pts[b].id, kind: k) }
+            t.lines = [L(0, 1, .eave), L(1, 2, .eave), L(2, 3, .eave), L(3, 0, .eave), L(0, 4, .hip), L(3, 4, .hip), L(1, 5, .hip), L(2, 5, .hip), L(4, 5, .ridge)]
+            for (n, f) in t.faces().faces.enumerated() { t.planes.append(TracePlane(key: TracedRoof.key(f), pitch: n == 0 ? nil : 6, source: n == 1 ? .detected : .manual)) }
+            let drawn = store.newRoof(.custom)
+            store.updateRoof(drawn) { $0.name = "Chalet (drawn)"; $0.inputs.traced = t }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.roofRouteRequest = screen == "nav-roof-trace" ? .trace(drawn) : .review(drawn) }
+        }
         if screen == "nav-roof-mat" {
             UserDefaults.standard.set(true, forKey: "rmf.ice"); UserDefaults.standard.set(true, forKey: "rmf.ridgevent")
             store.toolValues["rm.$.sheathing"] = Quantity(value: 24.5, dimension: 0)

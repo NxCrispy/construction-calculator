@@ -40,11 +40,15 @@ struct TracedRoof: Codable, Equatable {
     var page: Int = 0
     /// Checked on the review screen: until then, results are marked unconfirmed.
     var confirmed = false
+    /// Known distances on the drawing: the first sets the scale, the others check it.
+    var references: [TraceReference] = []
 
     func point(_ id: UUID) -> TracePoint? { points.first { $0.id == id } }
 
     /// Real plan position in inches (y up).
     func plan(_ p: TracePoint) -> (x: Double, y: Double) { (p.x * scale, -p.y * scale) }
+    /// Drawing position with y up: the shape of things, before the scale is known.
+    func raw(_ p: TracePoint) -> (x: Double, y: Double) { (p.x, -p.y) }
 
     func length(_ l: TraceLine) -> Double? {
         guard let a = point(l.a), let b = point(l.b) else { return nil }
@@ -62,7 +66,7 @@ struct TracedRoof: Codable, Equatable {
         var out: [UUID: [(to: UUID, angle: Double)]] = [:]
         for l in lines {
             guard let a = point(l.a), let b = point(l.b), l.a != l.b else { continue }
-            let pa = plan(a), pb = plan(b)
+            let pa = raw(a), pb = raw(b)
             out[l.a, default: []].append((l.b, atan2(pb.y - pa.y, pb.x - pa.x)))
             out[l.b, default: []].append((l.a, atan2(pa.y - pb.y, pa.x - pb.x)))
         }
@@ -86,7 +90,7 @@ struct TracedRoof: Codable, Equatable {
                 }
                 guard cycle.count >= 3 else { continue }
                 let area = signedArea(cycle)
-                if area > 1e-6 { faces.append(cycle) }
+                if area > 1e-9 { faces.append(cycle) }
             }
         }
         // Lines not on any face border: dangling.
@@ -97,7 +101,7 @@ struct TracedRoof: Codable, Equatable {
     }
 
     func signedArea(_ ids: [UUID]) -> Double {
-        let p = ids.compactMap { point($0) }.map { plan($0) }
+        let p = ids.compactMap { point($0) }.map { raw($0) }
         guard p.count >= 3 else { return 0 }
         var a = 0.0
         for i in p.indices { let q = p[(i + 1) % p.count]; a += p[i].x * q.y - q.x * p[i].y }
@@ -159,14 +163,16 @@ struct TracedRoof: Codable, Equatable {
         return n < letters.count ? String(letters[n]) : "P\(n + 1)"
     }
 
+    /// Centre in drawing units, y up.
     func centre(_ f: [UUID]) -> (x: Double, y: Double) {
-        let p = f.compactMap { point($0) }.map { plan($0) }
+        let p = f.compactMap { point($0) }.map { raw($0) }
         return (p.map(\.x).reduce(0, +) / Double(max(p.count, 1)), p.map(\.y).reduce(0, +) / Double(max(p.count, 1)))
     }
 
     /// Solves the roof. Each plane: height = pitch × level distance from its eave line, eaves at the plate (0).
-    func solve(tolerance: Double = 0.5) -> (model: RoofModel?, problems: [Problem], heights: [UUID: Double]) {
+    func solve(tolerance: Double = 0.5) -> (model: RoofModel?, problems: [Problem], heights: [UUID: Double], disagreeing: Set<UUID>) {
         var problems: [Problem] = []
+        if scale <= 0 { problems.append(.noScale) }
         let (faces, open) = faces()
         if faces.isEmpty { problems.append(.notClosed) }
         if !open.isEmpty { problems.append(.openLines(open.count)) }
@@ -194,7 +200,8 @@ struct TracedRoof: Codable, Equatable {
             guard len > 1e-9 else { problems.append(.noEave(name)); continue }
             // Unit normal into the plane (toward its centre).
             var nx = -dy / len, ny = dx / len
-            let c = centre(face)
+            let cr = centre(face)
+            let c = (x: cr.x * scale, y: cr.y * scale)
             if (c.x - first.0.0) * nx + (c.y - first.0.1) * ny < 0 { nx = -nx; ny = -ny }
             let inLine = eaves.allSatisfy { e in
                 abs((e.0.0 - first.0.0) * nx + (e.0.1 - first.0.1) * ny) < 0.25 && abs((e.1.0 - first.0.0) * nx + (e.1.1 - first.0.1) * ny) < 0.25
@@ -209,11 +216,11 @@ struct TracedRoof: Codable, Equatable {
             planeData.append((name, face, pitch))
         }
         // Where planes meet, their heights must agree.
-        let disagree = heights.values.filter { ($0.max() ?? 0) - ($0.min() ?? 0) > tolerance }.count
-        if disagree > 0 { problems.append(.heightsDisagree(disagree)) }
+        let off = Set(heights.filter { ($0.value.max() ?? 0) - ($0.value.min() ?? 0) > tolerance }.keys)
+        if !off.isEmpty { problems.append(.heightsDisagree(off.count)) }
         let z = heights.mapValues { $0.reduce(0, +) / Double($0.count) }
 
-        guard !planeData.isEmpty, planeData.count == named.count else { return (nil, problems, z) }
+        guard scale > 0, !planeData.isEmpty, planeData.count == named.count else { return (nil, problems, z, off) }
         // Build the shared roof model.
         let ids = Array(Set(planeData.flatMap(\.face)))
         let index = Dictionary(uniqueKeysWithValues: ids.enumerated().map { ($1, $0) })
@@ -244,7 +251,7 @@ struct TracedRoof: Codable, Equatable {
         inputs.traced = self
         let model = RoofModel(inputs: inputs, length: (xs.max() ?? 0) - (xs.min() ?? 0), width: (ys.max() ?? 0) - (ys.min() ?? 0),
                               points: pts, planes: planes, edges: edges, ridgeOffset: 0, ridgeHeight: pts.map(\.z).max() ?? 0)
-        return (model, problems, z)
+        return (model, problems, z, off)
     }
 
     // MARK: Editing helpers
@@ -294,5 +301,38 @@ extension TracedRoof {
         blueprint = try? c.decodeIfPresent(UUID.self, forKey: .blueprint)
         page = (try? c.decodeIfPresent(Int.self, forKey: .page)) ?? 0
         confirmed = (try? c.decodeIfPresent(Bool.self, forKey: .confirmed)) ?? false
+        references = (try? c.decodeIfPresent([TraceReference].self, forKey: .references)) ?? []
     }
+}
+
+/// Two points on the drawing and the real distance between them.
+struct TraceReference: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var ax: Double, ay: Double, bx: Double, by: Double
+    var inches: Double
+    var source: ValueSource = .manual
+    var units: Double { ((ax - bx) * (ax - bx) + (ay - by) * (ay - by)).squareRoot() }
+}
+
+extension TracedRoof {
+    /// Sets the scale from the first reference.
+    mutating func calibrate() {
+        if let r = references.first, let s = TracedRoof.scale(from: (r.ax, r.ay), to: (r.bx, r.by), inches: r.inches) { scale = s }
+    }
+    /// How far each other reference is from the scale (fraction).
+    var referenceChecks: [(TraceReference, Double)] {
+        references.dropFirst().compactMap { r in BlueprintText.disagreement(scale: scale, measured: r.units, known: r.inches).map { (r, $0) } }
+    }
+}
+
+/// A drawing attached to a roof project: the original file is kept as imported.
+struct RoofBlueprint: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var name: String
+    /// Stored file name in the app's blueprint folder.
+    var file: String
+    var isPDF: Bool
+    var pageCount: Int = 1
+    /// Quarter turns applied to the page image (photos taken sideways).
+    var rotation: Int = 0
 }

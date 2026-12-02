@@ -71,13 +71,13 @@ struct RoofBuilderView: View {
             Section {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     Button { showPitch = true } label: { tile(tx("Pitch & slope"), tx("Quick geometry"), "angle", ready: true) }
-                    NavigationLink(value: RoofRoute.rafters) { tile(tx("Rafters & cuts"), tx("Member details"), "ruler", ready: true) }
+                    Button { routed = .rafters } label: { tile(tx("Rafters & cuts"), tx("Member details"), "ruler", ready: true) }
                     Button { if store.roofProjects.isEmpty { choosing = true } else { showFramingPick = true } } label: {
                         tile(tx("Roof framing"), tx("Plan & layout"), "square.split.diagonal.2x2", ready: true)
                     }
                     tile(tx("Trusses"), tx("Placement schedule"), "triangle", ready: false)
                     Button { showMaterials = true } label: { tile(tx("Materials"), tx("Area & quick estimate"), "square.stack.3d.up", ready: true) }
-                    tile(tx("Import blueprint"), tx("PDF or image"), "doc.viewfinder", ready: false)
+                    Button { routed = .blueprintImport } label: { tile(tx("Import blueprint"), tx("PDF or image"), "doc.viewfinder", ready: true) }
                 }
                 .buttonStyle(.plain)
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
@@ -116,11 +116,19 @@ struct RoofBuilderView: View {
         .navigationDestination(isPresented: $showMaterials) { RoofMaterialsView(projectID: nil) }
         .navigationDestination(isPresented: $showFramingPick) { RoofProjectsView(framing: true) }
         .sheet(isPresented: $choosing) {
-            RoofTemplatePicker { template in
+            RoofTemplatePicker(pick: { template in
                 choosing = false
                 let id = store.newRoof(template)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { opened = id }
-            }
+                if template == .custom {
+                    store.updateRoof(id) { $0.inputs.traced = TracedRoof() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { routed = .trace(id) }
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { opened = id }
+                }
+            }, importBlueprint: {
+                choosing = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { routed = .blueprintImport }
+            })
         }
         .onAppear(perform: requested)
         .onChange(of: store.openPitchSlope) { requested() }
@@ -214,14 +222,15 @@ struct RoofProjectRow: View {
 struct RoofTemplatePicker: View {
     @Environment(\.dismiss) private var dismiss
     let pick: (RoofTemplate) -> Void
+    var importBlueprint: () -> Void = {}
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     method(tx("Enter building dimensions"), "ruler", ready: true)
-                    method(tx("Draw the roof"), "hand.draw", ready: false)
-                    method(tx("Import a blueprint"), "doc.viewfinder", ready: false)
+                    Button { pick(.custom) } label: { method(tx("Draw the roof"), "hand.draw", ready: true, go: true) }
+                    Button { importBlueprint() } label: { method(tx("Import a blueprint"), "doc.viewfinder", ready: true, go: true) }
                 } header: { Text(tx("How")) }
                 Section {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
@@ -253,11 +262,13 @@ struct RoofTemplatePicker: View {
         .tint(.brand)
     }
 
-    private func method(_ title: String, _ icon: String, ready: Bool) -> some View {
+    private func method(_ title: String, _ icon: String, ready: Bool, go: Bool = false) -> some View {
         HStack {
             Label(title, systemImage: icon).foregroundStyle(ready ? .primary : .secondary)
             Spacer()
-            if ready { Image(systemName: "checkmark").foregroundStyle(Color.brand) } else { Text(tx("Coming")).font(.caption).foregroundStyle(.secondary) }
+            if go { Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary) }
+            else if ready { Text(tx("Pick a shape below")).font(.caption).foregroundStyle(.secondary) }
+            else { Text(tx("Coming")).font(.caption).foregroundStyle(.secondary) }
         }
     }
 }

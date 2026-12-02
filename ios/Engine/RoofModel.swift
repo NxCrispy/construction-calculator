@@ -162,7 +162,8 @@ struct RoofModel: Equatable {
     static func make(_ i: RoofInputs) -> (RoofModel?, RoofIssue2?) {
         if i.template == .custom {
             guard let t = i.traced else { return (nil, .missing) }
-            let (m, problems, _) = t.solve()
+            let r = t.solve()
+            let m = r.model, problems = r.problems
             return (problems.isEmpty ? m : nil, problems.isEmpty ? nil : .traceProblems)
         }
         let square = i.template == .pyramid
@@ -334,6 +335,8 @@ struct RoofProject: Codable, Identifiable, Equatable {
     var splitGables = false
     /// How it's framed (lumber, ridge, birdsmouth, spacing, stock).
     var framing = FramingDetail()
+    /// Drawings imported for this roof (originals kept).
+    var blueprints: [RoofBlueprint] = []
 
     init(name: String, inputs: RoofInputs = RoofInputs()) {
         self.name = name
@@ -376,6 +379,7 @@ extension RoofProject {
         splitEaves = try c.decodeIfPresent(Bool.self, forKey: .splitEaves) ?? false
         splitGables = try c.decodeIfPresent(Bool.self, forKey: .splitGables) ?? false
         framing = (try? c.decodeIfPresent(FramingDetail.self, forKey: .framing)) ?? FramingDetail()
+        blueprints = (try? c.decodeIfPresent([RoofBlueprint].self, forKey: .blueprints)) ?? []
     }
 }
 
