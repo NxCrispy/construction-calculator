@@ -38,6 +38,7 @@ struct RoofBuilderView: View {
     @State private var choosing = false
     @State private var opened: UUID?
     @State private var showPitch = false
+    @State private var showMaterials = false
 
     var body: some View {
         List {
@@ -58,11 +59,11 @@ struct RoofBuilderView: View {
             }
             Section {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    NavigationLink(value: RoofRoute.pitch) { tile(tx("Pitch & slope"), tx("Quick geometry"), "angle", ready: true) }
+                    Button { showPitch = true } label: { tile(tx("Pitch & slope"), tx("Quick geometry"), "angle", ready: true) }
                     tile(tx("Rafters & cuts"), tx("Member details"), "ruler", ready: false)
                     tile(tx("Roof framing"), tx("Plan & layout"), "square.split.diagonal.2x2", ready: false)
                     tile(tx("Trusses"), tx("Placement schedule"), "triangle", ready: false)
-                    NavigationLink(value: RoofRoute.materials(nil)) { tile(tx("Materials"), tx("Area & quick estimate"), "square.stack.3d.up", ready: true) }
+                    Button { showMaterials = true } label: { tile(tx("Materials"), tx("Area & quick estimate"), "square.stack.3d.up", ready: true) }
                     tile(tx("Import blueprint"), tx("PDF or image"), "doc.viewfinder", ready: false)
                 }
                 .buttonStyle(.plain)
@@ -92,6 +93,7 @@ struct RoofBuilderView: View {
         }
         .navigationDestination(item: $opened) { RoofProjectView(id: $0) }
         .navigationDestination(isPresented: $showPitch) { PitchTool() }
+        .navigationDestination(isPresented: $showMaterials) { RoofMaterialsView(projectID: nil) }
         .sheet(isPresented: $choosing) {
             RoofTemplatePicker { template in
                 choosing = false
@@ -580,7 +582,7 @@ struct RoofDrawing: View {
         if interactive && p.id == "B" && model.inputs.template == .asymGable {
             return store.inputLabel("rp.p2", tx("Pitch"), point.0, point.1, kind: .number, suffix: " / 12")
         }
-        return store.resultLabel("plane" + p.id, p.id, point.0, point.1, p.id + " · " + store.number(p.pitch, places: 2) + "/12", bare: true)
+        return store.resultLabel("plane" + p.id, p.id, point.0, point.1, p.id + " · " + store.number(p.pitch, places: 2) + " / 12", bare: true)
     }
 
     private func centroid(_ pts: [(Double, Double)]) -> (Double, Double) {
