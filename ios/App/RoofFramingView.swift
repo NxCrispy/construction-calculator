@@ -207,7 +207,7 @@ struct RoofFramingView: View {
                 Text(tx("Actual sizes are used for every cut. The size itself must come from your span tables or engineer."))
             }
             Section {
-                SpacingPresets(key: "rp.f.sp")
+                RoofSpacingPresets(key: "rp.f.sp")
                 MeasureField(title: tx("Spacing"), key: "rp.f.sp", placeholder: store.length(16))
                 MeasureField(title: tx("First rafter centre"), key: "rp.f.first", placeholder: store.length(d.spacingValue))
                 Picker(tx("Layout from"), selection: Binding(get: { d.fromEnd2 }, set: { on in setDetail { $0.fromEnd2 = on } })) {
@@ -274,7 +274,7 @@ struct RoofFramingView: View {
     }
 }
 
-struct SpacingPresets: View {
+struct RoofSpacingPresets: View {
     @Environment(CalculatorStore.self) private var store
     let key: String
     var body: some View {
