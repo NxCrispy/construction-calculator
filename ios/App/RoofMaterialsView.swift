@@ -48,6 +48,9 @@ extension CalculatorStore {
         t.ridgeVentStop = v("rm.rvs") ?? 6
         t.clipsPerSpan = v("rm.clips") ?? 0
         t.flashingPiece = v("rm.fp") ?? 120
+        t.valleyFlashing = flag("rmf.valley", true)
+        t.valleyPiece = v("rm.vp") ?? 120
+        t.valleyLap = v("rm.vl") ?? 6
         t.deductSheathing = flag("rmf.dSheath", true)
         t.deductCovering = flag("rmf.dCover", true)
         t.deductUnderlayment = flag("rmf.dUnder", true)
@@ -110,6 +113,7 @@ struct RoofMaterialsView: View {
     @AppStorage("rmf.fasciaRakes") private var watchFasciaRakes = true
     @AppStorage("rmf.soffit") private var watchSoffit = false
     @AppStorage("rmf.ridgevent") private var watchVent = false
+    @AppStorage("rmf.valley") private var watchValley = true
     @AppStorage("rmf.stagger") private var watchStagger = true
     @AppStorage("rmf.dSheath") private var watchDSheath = true
     @AppStorage("rmf.dCover") private var watchDCover = true
@@ -419,6 +423,11 @@ private struct RoofProductSettings: View {
             DisclosureGroup(tx("Ridge vent")) {
                 MeasureField(title: tx("Piece length"), key: "rm.rv", placeholder: store.length(t.ridgeVentPiece))
                 MeasureField(title: tx("Stop short at each end"), key: "rm.rvs", placeholder: store.length(t.ridgeVentStop))
+            }
+            FlagToggle(tx("Valley flashing"), key: "rmf.valley", default: true)
+            DisclosureGroup(tx("Valley flashing")) {
+                MeasureField(title: tx("Piece length"), key: "rm.vp", placeholder: store.length(t.valleyPiece))
+                MeasureField(title: tx("Lap between pieces"), key: "rm.vl", placeholder: store.length(t.valleyLap))
             }
             DisclosureGroup(tx("Wall flashing")) {
                 MeasureField(title: tx("Roof against walls, length"), key: "rp.wf", placeholder: "0")

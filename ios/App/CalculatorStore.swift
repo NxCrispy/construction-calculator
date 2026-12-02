@@ -228,7 +228,8 @@ final class CalculatorStore {
 
     static let roofKeys: [(key: String, path: WritableKeyPath<RoofInputs, Double?>)] = [
         ("rp.L", \.length), ("rp.W", \.width), ("rp.p", \.pitch), ("rp.p2", \.pitch2),
-        ("rp.hf", \.frontHeight), ("rp.hb", \.backHeight)]
+        ("rp.hf", \.frontHeight), ("rp.hb", \.backHeight),
+        ("rp.ww", \.wingWidth), ("rp.wl", \.wingLength), ("rp.wo", \.wingOffset), ("rp.br", \.breakRun)]
     static let roofFixedKeys: [(key: String, path: WritableKeyPath<RoofInputs, Double>)] = [
         ("rp.d", \.plateDifference), ("rp.e1", \.eave1), ("rp.e2", \.eave2), ("rp.g1", \.gable1), ("rp.g2", \.gable2), ("rp.wf", \.wallFlashing)]
 

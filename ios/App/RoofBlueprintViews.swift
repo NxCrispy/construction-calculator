@@ -816,6 +816,7 @@ extension TraceText {
         case .hip: return tx("Hips")
         case .valley: return tx("Valleys")
         case .high: return tx("High edge")
+        case .breakLine: return tx("Slope breaks")
         }
     }
 }

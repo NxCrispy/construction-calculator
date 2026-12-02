@@ -10,9 +10,14 @@ enum RoofTemplate: String, Codable, CaseIterable, Identifiable {
     case gable, shed, asymGable, hip, pyramid
     /// Drawn by hand or traced on a blueprint.
     case custom
+    /// A gable with a wing (T, or L when flush with an end), and with wings both sides.
+    case wing, crossGable
+    case gambrel, mansard, butterfly
     var id: String { rawValue }
     /// The shapes built from dimensions.
-    static var shapes: [RoofTemplate] { [.gable, .shed, .asymGable, .hip, .pyramid] }
+    static var shapes: [RoofTemplate] { [.gable, .shed, .asymGable, .hip, .pyramid, .wing, .crossGable, .gambrel, .mansard, .butterfly] }
+    /// Shapes with framing worked out (the others give geometry and materials).
+    var framed: Bool { [.gable, .shed, .asymGable, .hip, .pyramid].contains(self) }
 }
 
 /// What you enter for a roof. Each template only uses the inputs it needs.
@@ -42,6 +47,12 @@ struct RoofInputs: Codable, Equatable {
     var wallFlashing: Double = 0
     /// Custom roofs: the traced points, lines and planes.
     var traced: TracedRoof?
+    /// Wing roofs: the wing's width, how far it sticks out, and where it starts along the main roof (nil: centred).
+    var wingWidth: Double?
+    var wingLength: Double?
+    var wingOffset: Double?
+    /// Gambrel and mansard: level run of the steep lower slopes, from the walls.
+    var breakRun: Double?
 
     /// The pitch used: typed, or from the two wall heights (rise per 12 of the outside-to-outside depth).
     var effectivePitch: Double? {
@@ -53,6 +64,8 @@ struct RoofInputs: Codable, Equatable {
 
 enum RoofEdgeKind: String, Codable, CaseIterable {
     case ridge, hip, valley, eave, rake, high
+    /// Where the slope changes (gambrel, mansard).
+    case breakLine
 }
 
 struct RoofPoint: Equatable, Codable {
@@ -85,6 +98,10 @@ enum RoofIssue2: String, Equatable {
     case flatGable = "A gable roof needs a pitch on at least one side."
     case noRidge = "These pitches and wall heights don't meet over the building. Check the pitches and the wall plate difference."
     case square = "A pyramid roof is square: one width for every side."
+    case hipEndsTooFlat = "The ends are too flat for this length: the hips would cross before the ridge."
+    case wingTooHigh = "The wing's ridge comes out higher than the main ridge: make the wing narrower or flatter."
+    case wingOutside = "The wing has to sit within the main roof's length."
+    case breakTooWide = "The lower slopes are wider than half the building."
     case traceProblems = "The traced roof isn't finished: see the checks."
     case backLower = "The back wall must be the high one: it's lower than the front wall."
 }
@@ -141,8 +158,8 @@ struct RoofModel: Equatable {
         switch inputs.template {
         case .gable, .asymGable: run = id == "A" ? ridgeOffset : width - ridgeOffset
         case .shed: run = width
-        case .hip, .pyramid: run = width / 2
-        case .custom: return nil
+        case .hip, .pyramid: run = ["B", "D"].contains(id) ? (hipEndRun ?? min(length, width) / 2) : min(length, width) / 2
+        case .custom, .wing, .crossGable, .gambrel, .mansard, .butterfly: return nil
         }
         let rise = run * s
         return Rafter(run: run, rise: rise, length: (run * run + rise * rise).squareRoot(), angle: atan(s) * 180 / .pi)
@@ -151,15 +168,24 @@ struct RoofModel: Equatable {
     /// Hip rafter from a wall corner to the ridge (equal pitches, square corners): theoretical centreline.
     var hipRafter: Rafter? {
         guard inputs.template == .hip || inputs.template == .pyramid else { return nil }
-        let c = width / 2
+        let c = min(length, width) / 2
         let rise = ridgeHeight
-        let run = c * 2.0.squareRoot()
+        let e = hipEndRun ?? c
+        let run = (c * c + e * e).squareRoot()
         return Rafter(run: run, rise: rise, length: (run * run + rise * rise).squareRoot(), angle: atan2(rise, run) * 180 / .pi)
     }
 
     // MARK: Building the roof
 
     static func make(_ i: RoofInputs) -> (RoofModel?, RoofIssue2?) {
+        switch i.template {
+        case .wing: return wing(i, both: false)
+        case .crossGable: return wing(i, both: true)
+        case .gambrel: return gambrel(i)
+        case .mansard: return mansard(i)
+        case .butterfly: return butterfly(i)
+        default: break
+        }
         if i.template == .custom {
             guard let t = i.traced else { return (nil, .missing) }
             let r = t.solve()
@@ -177,8 +203,9 @@ struct RoofModel: Equatable {
         switch i.template {
         case .gable, .asymGable: return gable(i, L0, W0, p1, p2)
         case .shed: return (shed(i, L0, W0, p1), nil)
-        case .hip, .pyramid: return (hip(i, L0, W0, p1), nil)
-        case .custom: return (nil, .missing)
+        case .hip: return hip(i, L0, W0, p1, ends: i.pitch2 ?? p1)
+        case .pyramid: return hip(i, L0, W0, p1, ends: p1)
+        case .custom, .wing, .crossGable, .gambrel, .mansard, .butterfly: return (nil, .missing)
         }
     }
 
@@ -224,25 +251,30 @@ struct RoofModel: Equatable {
         return RoofModel(inputs: i, length: L, width: W, points: pts, planes: [a], edges: edges, ridgeOffset: W, ridgeHeight: W * s)
     }
 
-    /// Equal pitches on all four sides, the same overhang all around (so every hip passes over its wall corner).
-    private static func hip(_ i: RoofInputs, _ L0: Double, _ W0: Double, _ p: Double) -> RoofModel {
+    /// Four sides, the ends at their own pitch if given. One overhang on the sides; on the ends the overhang is
+    /// set so the fascia stays level all around (side overhang × side pitch ÷ end pitch), so every hip passes over its corner.
+    private static func hip(_ i: RoofInputs, _ L0: Double, _ W0: Double, _ p: Double, ends pe: Double) -> (RoofModel?, RoofIssue2?) {
         let swap = W0 > L0                          // the ridge runs along the longer side
         let L = max(L0, W0), W = min(L0, W0)
-        let s = p / 12, o = i.eave1, c = W / 2, zr = c * s, ze = -o * s
+        let s = p / 12, se = pe / 12
+        guard s > 0, se > 0 else { return (nil, .flatGable) }
+        let o = i.eave1, c = W / 2, zr = c * s, ze = -o * s
+        let e = zr / se, oe = o * s / se
+        guard L - 2 * e > -1e-9 else { return (nil, .hipEndsTooFlat) }
         func pt(_ x: Double, _ y: Double, _ z: Double) -> RoofPoint { swap ? RoofPoint(x: y, y: x, z: z) : RoofPoint(x: x, y: y, z: z) }
         let pts = [
-            pt(-o, -o, ze), pt(L + o, -o, ze), pt(L + o, W + o, ze), pt(-o, W + o, ze),   // 0–3 eave corners
-            pt(c, c, zr), pt(L - c, c, zr),                                              // 4, 5 ridge ends (same point on a pyramid)
+            pt(-oe, -o, ze), pt(L + oe, -o, ze), pt(L + oe, W + o, ze), pt(-oe, W + o, ze),   // 0–3 eave corners
+            pt(e, c, zr), pt(L - e, c, zr),                                                  // 4, 5 ridge ends (one point on a pyramid)
         ]
         func walls(_ q: [(Double, Double, Double)]) -> [RoofPoint] { q.map { pt($0.0, $0.1, $0.2) } }
-        let pyramid = abs(L - W) < 1e-9
+        let pyramid = abs(L - 2 * e) < 1e-9
         let planes = [
             RoofPlane(id: "A", pitch: p, outline: pyramid ? [0, 1, 4] : [0, 1, 5, 4],
-                      walls: walls(pyramid ? [(0, 0, 0), (L, 0, 0), (c, c, zr)] : [(0, 0, 0), (L, 0, 0), (L - c, c, zr), (c, c, zr)])),
-            RoofPlane(id: "B", pitch: p, outline: [1, 2, 5], walls: walls([(L, 0, 0), (L, W, 0), (L - c, c, zr)])),
+                      walls: walls(pyramid ? [(0, 0, 0), (L, 0, 0), (e, c, zr)] : [(0, 0, 0), (L, 0, 0), (L - e, c, zr), (e, c, zr)])),
+            RoofPlane(id: "B", pitch: pe, outline: [1, 2, 5], walls: walls([(L, 0, 0), (L, W, 0), (L - e, c, zr)])),
             RoofPlane(id: "C", pitch: p, outline: pyramid ? [2, 3, 4] : [2, 3, 4, 5],
-                      walls: walls(pyramid ? [(L, W, 0), (0, W, 0), (c, c, zr)] : [(L, W, 0), (0, W, 0), (c, c, zr), (L - c, c, zr)])),
-            RoofPlane(id: "D", pitch: p, outline: [3, 0, 4], walls: walls([(0, W, 0), (0, 0, 0), (c, c, zr)])),
+                      walls: walls(pyramid ? [(L, W, 0), (0, W, 0), (e, c, zr)] : [(L, W, 0), (0, W, 0), (e, c, zr), (L - e, c, zr)])),
+            RoofPlane(id: "D", pitch: pe, outline: [3, 0, 4], walls: walls([(0, W, 0), (0, 0, 0), (e, c, zr)])),
         ]
         var edges = [
             RoofEdge(id: "H1", kind: .hip, a: 0, b: 4), RoofEdge(id: "H2", kind: .hip, a: 1, b: 5),
@@ -252,10 +284,17 @@ struct RoofModel: Equatable {
         ]
         if !pyramid { edges.insert(RoofEdge(id: "R1", kind: .ridge, a: 4, b: 5), at: 0) }
         var inputs = i
-        inputs.eave2 = i.eave1; inputs.gable1 = i.eave1; inputs.gable2 = i.eave1
-        return RoofModel(inputs: inputs, length: swap ? W : L, width: swap ? L : W, points: pts, planes: planes, edges: edges,
-                         ridgeOffset: c, ridgeHeight: zr)
+        inputs.eave2 = i.eave1; inputs.gable1 = oe; inputs.gable2 = oe
+        return (RoofModel(inputs: inputs, length: swap ? W : L, width: swap ? L : W, points: pts, planes: planes, edges: edges,
+                          ridgeOffset: c, ridgeHeight: zr), nil)
     }
+
+    /// Ends' level run on a hip roof (where the hips meet the ridge, from the end walls).
+    var hipEndRun: Double? {
+        guard inputs.template == .hip || inputs.template == .pyramid, let b = planes.first(where: { $0.id == "B" }), b.pitch > 0 else { return nil }
+        return ridgeHeight / (b.pitch / 12)
+    }
+    var unequalHip: Bool { (inputs.template == .hip) && planes.count == 4 && abs(planes[0].pitch - planes[1].pitch) > 1e-9 }
 }
 
 // MARK: - Quick material estimates
@@ -365,6 +404,10 @@ extension RoofInputs {
         openings = (try? c.decodeIfPresent([RoofOpening].self, forKey: .openings)) ?? []
         wallFlashing = (try? c.decodeIfPresent(Double.self, forKey: .wallFlashing)) ?? 0
         traced = try? c.decodeIfPresent(TracedRoof.self, forKey: .traced)
+        wingWidth = try? c.decodeIfPresent(Double.self, forKey: .wingWidth)
+        wingLength = try? c.decodeIfPresent(Double.self, forKey: .wingLength)
+        wingOffset = try? c.decodeIfPresent(Double.self, forKey: .wingOffset)
+        breakRun = try? c.decodeIfPresent(Double.self, forKey: .breakRun)
     }
 }
 

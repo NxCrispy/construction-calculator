@@ -241,7 +241,7 @@ struct TracedRoof: Codable, Equatable {
                 let kind = line(a, b)?.kind ?? (edgeFaces[k] == 1 ? .eave : .ridge)
                 counters[kind, default: 0] += 1
                 let prefix: String
-                switch kind { case .ridge: prefix = "R"; case .hip: prefix = "H"; case .valley: prefix = "V"; case .eave: prefix = "E"; case .rake: prefix = "K"; case .high: prefix = "T" }
+                switch kind { case .ridge: prefix = "R"; case .hip: prefix = "H"; case .valley: prefix = "V"; case .eave: prefix = "E"; case .rake: prefix = "K"; case .high: prefix = "T"; case .breakLine: prefix = "B" }
                 edges.append(RoofEdge(id: prefix + "\(counters[kind]!)", kind: kind, a: index[a]!, b: index[b]!))
             }
         }

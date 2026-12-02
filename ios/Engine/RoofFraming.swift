@@ -255,8 +255,10 @@ struct RoofFraming: Equatable {
         var out: [FramingMember] = []
         let first = d.firstCentre ?? S
         switch i.template {
-        case .custom:
-            return RoofFraming(members: [], ridge: 0, note: "Framing for drawn and traced roofs comes with the advanced roof shapes.")
+        case .custom, .wing, .crossGable, .gambrel, .mansard, .butterfly:
+            return RoofFraming(members: [], ridge: 0, note: "Framing for this roof shape isn't worked out yet: geometry and materials only.")
+        case .hip where model.unequalHip:
+            return RoofFraming(members: [], ridge: model.total(.ridge), note: "Framing for hips with a different end pitch isn't worked out yet: geometry and materials only.")
         case .gable, .asymGable, .shed:
             let L = model.length, W = model.width
             let plan = LayoutCalc.plan(length: L, spacing: S, width: t, firstCentre: first, ends: true).0

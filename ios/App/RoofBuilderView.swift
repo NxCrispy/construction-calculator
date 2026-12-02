@@ -26,6 +26,11 @@ extension RoofTemplate {
         case .hip: return tx("Regular hip")
         case .pyramid: return tx("Pyramid hip")
         case .custom: return tx("Drawn roof")
+        case .wing: return tx("Gable with a wing (T or L)")
+        case .crossGable: return tx("Cross gable")
+        case .gambrel: return tx("Gambrel")
+        case .mansard: return tx("Mansard")
+        case .butterfly: return tx("Butterfly")
         }
     }
     var subtitle: String {
@@ -36,6 +41,11 @@ extension RoofTemplate {
         case .hip: return tx("Ridge and four hips, equal pitches")
         case .pyramid: return tx("Square, single peak")
         case .custom: return tx("Drawn or traced on a blueprint")
+        case .wing: return tx("A wing on one side, valleys where it meets")
+        case .crossGable: return tx("Wings on both sides")
+        case .gambrel: return tx("Two slopes a side, barn style")
+        case .mansard: return tx("Steep slopes all around, flat or hip top")
+        case .butterfly: return tx("Two slopes down to a middle valley")
         }
     }
 }
@@ -298,6 +308,22 @@ struct RoofTemplateIcon: View {
                 line.addRect(CGRect(x: x0, y: y0, width: s, height: s))
                 line.move(to: CGPoint(x: x0, y: y0)); line.addLine(to: CGPoint(x: x0 + s, y: y0 + s))
                 line.move(to: CGPoint(x: x0 + s, y: y0)); line.addLine(to: CGPoint(x: x0, y: y0 + s))
+            case .wing:
+                line.addLines([p(0.1, 0.12), p(0.9, 0.12), p(0.9, 0.5), p(0.62, 0.5), p(0.62, 0.9), p(0.38, 0.9), p(0.38, 0.5), p(0.1, 0.5), p(0.1, 0.12)])
+                line.move(to: p(0.1, 0.31)); line.addLine(to: p(0.9, 0.31))
+                line.move(to: p(0.5, 0.9)); line.addLine(to: p(0.5, 0.42)); line.addLine(to: p(0.38, 0.5))
+                line.move(to: p(0.5, 0.42)); line.addLine(to: p(0.62, 0.5))
+            case .crossGable:
+                line.addLines([p(0.38, 0.05), p(0.62, 0.05), p(0.62, 0.32), p(0.9, 0.32), p(0.9, 0.68), p(0.62, 0.68), p(0.62, 0.95), p(0.38, 0.95), p(0.38, 0.68), p(0.1, 0.68), p(0.1, 0.32), p(0.38, 0.32), p(0.38, 0.05)])
+                line.move(to: p(0.1, 0.5)); line.addLine(to: p(0.9, 0.5))
+                line.move(to: p(0.5, 0.05)); line.addLine(to: p(0.5, 0.95))
+            case .gambrel:
+                line.addLines([p(0.1, 0.9), p(0.22, 0.42), p(0.5, 0.15), p(0.78, 0.42), p(0.9, 0.9)]); base.addLines([p(0.1, 0.9), p(0.9, 0.9)])
+            case .mansard:
+                line.addLines([p(0.1, 0.9), p(0.2, 0.35), p(0.38, 0.22), p(0.62, 0.22), p(0.8, 0.35), p(0.9, 0.9)]); base.addLines([p(0.1, 0.9), p(0.9, 0.9)])
+            case .butterfly:
+                line.addLines([p(0.1, 0.2), p(0.5, 0.6), p(0.9, 0.2)]); base.addLines([p(0.1, 0.9), p(0.9, 0.9)])
+                base.move(to: p(0.1, 0.2)); base.addLine(to: p(0.1, 0.9)); base.move(to: p(0.9, 0.2)); base.addLine(to: p(0.9, 0.9))
             case .custom:
                 line.addLines([p(0.12, 0.3), p(0.55, 0.12), p(0.9, 0.35), p(0.78, 0.88), p(0.3, 0.8), p(0.12, 0.3)])
                 line.move(to: p(0.55, 0.12)); line.addLine(to: p(0.5, 0.5)); line.addLine(to: p(0.78, 0.88))
@@ -324,7 +350,7 @@ struct RoofProjectView: View {
     private var project: RoofProject? { store.roofProjects.first { $0.id == id } }
     private func v(_ k: String) -> Double? { store.toolValues[k]?.value }
     private var template: RoofTemplate { project?.inputs.template ?? .gable }
-    private var gableType: Bool { template == .gable || template == .asymGable }
+    private var gableType: Bool { [.gable, .asymGable, .gambrel, .butterfly].contains(template) }
     private var fromWalls: Bool { template == .shed && project?.inputs.pitchFromWalls == true }
 
     /// The project's measurements, read from the boxes.
@@ -334,6 +360,7 @@ struct RoofProjectView: View {
         i.length = v("rp.L"); i.width = v("rp.W"); i.pitch = v("rp.p"); i.pitch2 = v("rp.p2")
         i.pitchFromWalls = template == .shed && project?.inputs.pitchFromWalls == true
         i.frontHeight = v("rp.hf"); i.backHeight = v("rp.hb")
+        i.wingWidth = v("rp.ww"); i.wingLength = v("rp.wl"); i.wingOffset = v("rp.wo"); i.breakRun = v("rp.br")
         i.plateDifference = v("rp.d") ?? 0
         i.eave1 = v("rp.e1") ?? 0
         i.eave2 = template == .shed || project?.splitEaves == true ? (v("rp.e2") ?? 0) : i.eave1
@@ -374,12 +401,24 @@ struct RoofProjectView: View {
             f.append(ToolField(key: "rp.d", title: tx("Side 2 plate higher by")))
         }
         switch template {
-        case .hip, .pyramid:
+        case .hip: f.append(ToolField(key: "rp.p2", title: tx("End pitch (if different)"), kind: .number))
+        case .wing, .crossGable:
+            f += [ToolField(key: "rp.ww", title: tx("Wing width")), ToolField(key: "rp.wl", title: tx("Wing sticks out")),
+                  ToolField(key: "rp.wo", title: tx("Wing starts from end 1")), ToolField(key: "rp.p2", title: tx("Wing pitch (if different)"), kind: .number)]
+        case .gambrel, .mansard:
+            f += [ToolField(key: "rp.p2", title: template == .mansard ? tx("Top pitch (0 = flat)") : tx("Upper pitch"), kind: .number),
+                  ToolField(key: "rp.br", title: tx("Lower slope, level run"))]
+        default: break
+        }
+        switch template {
+        case .hip, .pyramid, .mansard:
             f.append(ToolField(key: "rp.e1", title: tx("Overhang, all around")))
+        case .wing, .crossGable:
+            break
         case .shed:
             f.append(ToolField(key: "rp.e1", title: tx("Low eave overhang")))
             f.append(ToolField(key: "rp.e2", title: tx("High side overhang")))
-        case .gable, .asymGable:
+        case .gable, .asymGable, .gambrel, .butterfly:
             f.append(ToolField(key: "rp.e1", title: project?.splitEaves == true ? tx("Eave overhang, side 1") : tx("Eave overhang")))
             if project?.splitEaves == true { f.append(ToolField(key: "rp.e2", title: tx("Eave overhang, side 2"))) }
         case .custom:
@@ -528,20 +567,35 @@ struct RoofProjectView: View {
             }
             ForEach(fields.filter { !$0.key.hasPrefix("rp.e") && !$0.key.hasPrefix("rp.g") }, id: \.key) { f in
                 MeasureField(title: f.title, key: f.key, kind: f.kind, suffix: f.kind == .number ? " / 12" : "",
-                             placeholder: f.key == "rp.d" ? "0" : tx("Enter"))
+                             placeholder: placeholder(f.key))
             }
             if !fromWalls { PitchPresets(key: "rp.p") }
             if let issue, issue != .missing {
                 Label(tx(issue.rawValue), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.red)
             }
         } header: { Text(tx("Building")) } footer: {
-            if template == .hip || template == .pyramid {
-                Text(tx("Equal pitches on every side. Unequal hip pitches come with the advanced geometry."))
+            if template == .hip {
+                Text(tx("Give the ends their own pitch if they differ: the hips follow, and the end overhang is set so the fascia stays level."))
+            } else if template == .wing || template == .crossGable {
+                Text(tx("The wing's valleys run from the inside corners up to where its ridge meets the main roof. Overhangs aren't added on wing roofs yet."))
+            } else if template == .gambrel || template == .mansard {
+                Text(tx("Lower slope run: level distance from the wall to the slope change."))
+            } else if template == .pyramid {
             } else if template == .asymGable {
                 Text(tx("The ridge goes where both slopes meet. Wall plate difference: leave 0 if both walls are the same height."))
             } else if fromWalls {
                 Text(tx("Wall heights to the top of the top plates. The rafters sit on both walls at the same height above plate."))
             }
+        }
+    }
+
+    private func placeholder(_ key: String) -> String {
+        switch key {
+        case "rp.d": return "0"
+        case "rp.wo": return tx("Centred")
+        case "rp.p2" where template == .hip || template == .wing || template == .crossGable: return tx("Same")
+        case "rp.p2" where template == .mansard: return tx("Flat")
+        default: return tx("Enter")
         }
     }
 
@@ -668,6 +722,8 @@ struct RoofProjectView: View {
             CopyRow(title: tx("Eaves ({0})", "\(m.count(.eave))"), value: store.length(m.total(.eave)))
             if m.count(.rake) > 0 { CopyRow(title: tx("Rakes ({0})", "\(m.count(.rake))"), value: store.length(m.total(.rake))) }
             if m.count(.high) > 0 { CopyRow(title: tx("High edge"), value: store.length(m.total(.high))) }
+            if m.count(.valley) > 0 { CopyRow(title: tx("Valleys ({0})", "\(m.count(.valley))"), value: store.length(m.total(.valley))) }
+            if m.count(.breakLine) > 0 { CopyRow(title: tx("Slope breaks ({0})", "\(m.count(.breakLine))"), value: store.length(m.total(.breakLine))) }
             ForEach(template == .asymGable ? ["A", "B"] : ["A"], id: \.self) { pid in
                 if let r = m.commonRafter(pid) {
                     CopyRow(title: template == .asymGable ? tx("Common rafter, side {0}", pid == "A" ? "1" : "2") : tx("Common rafter"),
