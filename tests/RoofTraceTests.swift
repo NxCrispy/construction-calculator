@@ -54,7 +54,7 @@ func runRoofTraceTests() {
     for f in h.faces().faces { h.planes.append(TracePlane(key: TracedRoof.key(f), pitch: 6)) }
     let hr = h.solve()
     check(hr.problems.isEmpty && hr.model?.planes.count == 4, "trace: hip traced into 4 planes")
-    check(n(hr.model?.totalArea.map { $0 / 144 }, 1073.312629) && n(hr.model?.total(.hip).map { $0 / 12 }, 72), "trace: hip area and 4 × 18' hips")
+    check(n(hr.model.map { $0.totalArea / 144 }, 1073.312629) && n(hr.model.map { $0.total(.hip) / 12 }, 72), "trace: hip area and 4 × 18' hips")
 
     // Reading drawings.
     check(BlueprintText.parse("40'-0\"") == [.length(480)], "drawing text: 40'-0\"")
