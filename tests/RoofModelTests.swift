@@ -15,7 +15,7 @@ func runRoofModelTests() {
         check(n(m.totalArea / sqft, 1073.312629), "roof model: gable 1,073.312629 ft²")
         check(n(m.total(.ridge) / ft, 40) && n(m.total(.eave) / ft, 80), "roof model: 40' ridge, 80' of eaves")
         check(n(m.total(.rake) / ft, 4 * 13.416408), "roof model: 4 rakes of 13.416408'")
-        check(n(m.commonRafter("A")?.length.map { $0 / ft }, 13.416408) && n(m.commonRafter("A")?.angle, 26.565051), "roof model: common rafter 13.416408', 26.565051°")
+        check(n(m.commonRafter("A").map { $0.length / ft }, 13.416408) && n(m.commonRafter("A")?.angle, 26.565051), "roof model: common rafter 13.416408', 26.565051°")
         check(n(m.ridgeHeight / ft, 6), "roof model: 6' rise")
         let mat = RoofMaterials.make(m, RoofMaterialSettings())
         check(mat?.sheetsMinimum == 34 && mat?.sheets == 37, "roof materials: 34 sheets minimum, 37 with 10%")
@@ -60,10 +60,10 @@ func runRoofModelTests() {
     } else { check(false, "roof model: hip builds") }
     // The same hip entered the other way round.
     h.length = 24 * ft; h.width = 40 * ft
-    check(n(RoofModel.make(h).0?.total(.ridge).map { $0 / ft }, 16), "roof model: hip entered sideways")
+    check(n(RoofModel.make(h).0.map { $0.total(.ridge) / ft }, 16), "roof model: hip entered sideways")
     // Hip with a 2' overhang all around: a 44 × 28 hip.
     h.length = 40 * ft; h.width = 24 * ft; h.eave1 = 24
-    check(n(RoofModel.make(h).0?.totalArea.map { $0 / sqft }, 44 * 28 * 1.25.squareRoot()), "roof model: hip overhang area")
+    check(n(RoofModel.make(h).0.map { $0.totalArea / sqft }, 44 * 28 * 1.25.squareRoot()), "roof model: hip overhang area")
 
     // Pyramid 20 × 20, 12/12: 4 triangles, no ridge.
     var p = RoofInputs(); p.template = .pyramid; p.width = 20 * ft; p.pitch = 12
@@ -74,14 +74,14 @@ func runRoofModelTests() {
 
     // Shed, flat and steep.
     var s = RoofInputs(); s.template = .shed; s.length = 20 * ft; s.width = 10 * ft; s.pitch = 0
-    check(n(RoofModel.make(s).0?.totalArea.map { $0 / sqft }, 200), "roof model: flat roof = plan area")
+    check(n(RoofModel.make(s).0.map { $0.totalArea / sqft }, 200), "roof model: flat roof = plan area")
     s.pitch = 24
-    check(n(RoofModel.make(s).0?.totalArea.map { $0 / sqft }, 200 * 5.0.squareRoot()), "roof model: very steep 24/12")
+    check(n(RoofModel.make(s).0.map { $0.totalArea / sqft }, 200 * 5.0.squareRoot()), "roof model: very steep 24/12")
     s.pitch = 4.5
     check(n(RoofModel.make(s).0?.ridgeHeight, 120 * 4.5 / 12), "roof model: fractional pitch 4 1/2")
     // Metric: 6000 × 9000 mm gable at 4/12 (1000 mm per 3000 mm).
     var mm = RoofInputs(); mm.length = 9000 / 25.4; mm.width = 6000 / 25.4; mm.pitch = 4
-    check(n(RoofModel.make(mm).0?.totalArea.map { $0 * 25.4 * 25.4 / 1e6 }, 54 * (1 + 1.0 / 9).squareRoot()), "roof model: metric gable m²")
+    check(n(RoofModel.make(mm).0.map { $0.totalArea * 25.4 * 25.4 / 1e6 }, 54 * (1 + 1.0 / 9).squareRoot()), "roof model: metric gable m²")
 
     // Missing and invalid input.
     check(RoofModel.make(RoofInputs()).1 == .missing, "roof model: nothing entered")
