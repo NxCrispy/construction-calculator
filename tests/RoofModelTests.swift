@@ -46,7 +46,7 @@ func runRoofModelTests() {
     // Side-2 plate 12" higher: r·0.5 = 12 + (288 − r) → r = 200", rise 100".
     a.plateDifference = 12
     check(n(RoofModel.make(a).0?.ridgeOffset, 200) && n(RoofModel.make(a).0?.ridgeHeight, 100), "roof model: different plate heights")
-    a.plateDifference = -200
+    a.plateDifference = -400   // side 2 so low the slopes cross outside the building
     check(RoofModel.make(a).1 == .noRidge, "roof model: impossible plate difference refused")
 
     // Regular hip 40 × 24, 6/12 (spec): hip run 16.970563', rise 6', length 18', 19.471221°.
