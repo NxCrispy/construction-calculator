@@ -13,12 +13,19 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
 
     var id: String { rawValue }
 
-    var title: String { self == .trim ? tx("Trim Designer") : (self == .rake ? tx("Wall framing") : rawValue) }
+    var title: String {
+        switch self {
+        case .trim: return tx("Trim Designer")
+        case .rake: return tx("Wall framing")
+        case .pitch: return tx("Roof Builder")      // was Roof pitch; the raw value stays for saved settings
+        default: return tx(rawValue)
+        }
+    }
 
     var icon: String {
         switch self {
         case .stairs: return "stairs"
-        case .pitch: return "angle"
+        case .pitch: return "house.lodge"
         case .diagonal: return "triangle"
         case .layout: return "ruler"
         case .even: return "rectangle.split.3x1"
@@ -32,7 +39,7 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
     var subtitle: String {
         switch self {
         case .stairs: return tx("Straight, landing, L, U: risers, stringer layout")
-        case .pitch: return tx("Pitch, angle, rafter, overhang, cut angles")
+        case .pitch: return tx("Pitch & slope, roof projects, area, materials")
         case .diagonal: return tx("Missing side, check a corner, square a layout")
         case .layout: return "Stud and joist marks on center"
         case .even: return tx("Balusters, pickets, slats: level or stairs")
@@ -161,7 +168,7 @@ struct ToolsView: View {
     private func destination(_ tool: Tool) -> some View {
         switch tool {
         case .stairs: StairsTool()
-        case .pitch: PitchTool()
+        case .pitch: RoofBuilderView()
         case .diagonal: DiagonalTool()
         case .layout: LayoutTool()
         case .even: EvenSpacingTool()

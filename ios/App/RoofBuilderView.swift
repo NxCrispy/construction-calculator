@@ -1,0 +1,911 @@
+import SwiftUI
+
+// Roof Builder: the home page, roof projects (shape → measurements → roof drawn from the shared model),
+// quick materials, saved projects. Pitch & slope is the existing roof pitch calculator.
+
+enum RoofRoute: Hashable {
+    case pitch
+    case project(UUID)
+    case materials(UUID?)
+    case projects
+}
+
+extension RoofTemplate {
+    var title: String {
+        switch self {
+        case .gable: return tx("Gable")
+        case .shed: return tx("Single slope")
+        case .asymGable: return tx("Asymmetrical gable")
+        case .hip: return tx("Regular hip")
+        case .pyramid: return tx("Pyramid hip")
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .gable: return tx("Same pitch both sides")
+        case .shed: return tx("One roof plane")
+        case .asymGable: return tx("Different pitch or wall height per side")
+        case .hip: return tx("Ridge and four hips, equal pitches")
+        case .pyramid: return tx("Square, single peak")
+        }
+    }
+}
+
+// MARK: - Home
+
+struct RoofBuilderView: View {
+    @Environment(CalculatorStore.self) private var store
+    @State private var choosing = false
+    @State private var opened: UUID?
+    @State private var showPitch = false
+
+    var body: some View {
+        List {
+            Section {
+                hero.listRowInsets(EdgeInsets())
+                Button { choosing = true } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "plus").font(.title2.weight(.semibold))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tx("New roof project")).font(.title3.weight(.semibold))
+                            Text(tx("Dimensions · drawing · blueprint")).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .foregroundStyle(Color.brand)
+                    .padding(.vertical, 6)
+                }
+            }
+            Section {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    NavigationLink(value: RoofRoute.pitch) { tile(tx("Pitch & slope"), tx("Quick geometry"), "angle", ready: true) }
+                    tile(tx("Rafters & cuts"), tx("Member details"), "ruler", ready: false)
+                    tile(tx("Roof framing"), tx("Plan & layout"), "square.split.diagonal.2x2", ready: false)
+                    tile(tx("Trusses"), tx("Placement schedule"), "triangle", ready: false)
+                    NavigationLink(value: RoofRoute.materials(nil)) { tile(tx("Materials"), tx("Area & quick estimate"), "square.stack.3d.up", ready: true) }
+                    tile(tx("Import blueprint"), tx("PDF or image"), "doc.viewfinder", ready: false)
+                }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
+            }
+            if !store.roofProjects.isEmpty {
+                Section {
+                    ForEach(store.roofProjects.prefix(3)) { p in
+                        NavigationLink(value: RoofRoute.project(p.id)) { RoofProjectRow(project: p) }
+                    }
+                    if store.roofProjects.count > 3 {
+                        NavigationLink(value: RoofRoute.projects) { Text(tx("All roof projects ({0})", "\(store.roofProjects.count)")) }
+                    }
+                } header: { Text(tx("Saved roof projects")) }
+            }
+        }
+        .navigationTitle(tx("Roof Builder"))
+        .charcoalBackground()
+        .navigationDestination(for: RoofRoute.self) { route in
+            switch route {
+            case .pitch: PitchTool()
+            case .project(let id): RoofProjectView(id: id)
+            case .materials(let id): RoofMaterialsView(projectID: id)
+            case .projects: RoofProjectsView()
+            }
+        }
+        .navigationDestination(item: $opened) { RoofProjectView(id: $0) }
+        .navigationDestination(isPresented: $showPitch) { PitchTool() }
+        .sheet(isPresented: $choosing) {
+            RoofTemplatePicker { template in
+                choosing = false
+                let id = store.newRoof(template)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { opened = id }
+            }
+        }
+        .onAppear(perform: requested)
+        .onChange(of: store.openPitchSlope) { requested() }
+        .onChange(of: store.openRoofRequest) { requested() }
+    }
+
+    /// History opening a Pitch & slope calculation, or "open this roof project".
+    private func requested() {
+        if store.openPitchSlope {
+            store.openPitchSlope = false
+            showPitch = true
+        }
+        if let id = store.openRoofRequest {
+            store.openRoofRequest = nil
+            opened = id
+        }
+    }
+
+    /// The latest project drawn in 3-D, or a sample hip roof before there is one.
+    private var hero: some View {
+        let latest = store.roofProjects.lazy.compactMap { RoofModel.make($0.inputs).0 }.first
+        var sample = RoofInputs(); sample.template = .hip; sample.length = 480; sample.width = 288; sample.pitch = 6
+        let model = latest ?? RoofModel.make(sample).0!
+        return RoofDrawing(model: model, view: .iso, interactive: false)
+            .opacity(latest == nil ? 0.55 : 1)
+            .frame(maxWidth: .infinity)
+    }
+
+    private func tile(_ title: String, _ subtitle: String, _ icon: String, ready: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: icon).font(.title3).foregroundStyle(ready ? Color.brand : .secondary)
+                Spacer()
+                if !ready {
+                    Text(tx("Coming")).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.white.opacity(0.08), in: Capsule())
+                }
+            }
+            Text(title).font(.headline).foregroundStyle(ready ? Color.brand : .secondary).lineLimit(1).minimumScaleFactor(0.8)
+            Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(ready ? 0.07 : 0.035), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.08), lineWidth: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(ready ? "" : tx("Coming in a later update"))
+    }
+}
+
+struct RoofProjectRow: View {
+    @Environment(CalculatorStore.self) private var store
+    let project: RoofProject
+    var body: some View {
+        let model = RoofModel.make(project.inputs).0
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(project.name)
+                Text(project.inputs.template.title + (project.inputs.pitch.map { " · " + store.number($0, places: 2) + "/12" } ?? ""))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let model { Text(store.area(model.totalArea, places: 0)).font(.callout.monospacedDigit()).foregroundStyle(Color.brand) }
+        }
+    }
+}
+
+// MARK: - New project
+
+struct RoofTemplatePicker: View {
+    @Environment(\.dismiss) private var dismiss
+    let pick: (RoofTemplate) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    method(tx("Enter building dimensions"), "ruler", ready: true)
+                    method(tx("Draw the roof"), "hand.draw", ready: false)
+                    method(tx("Import a blueprint"), "doc.viewfinder", ready: false)
+                } header: { Text(tx("How")) }
+                Section {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                        ForEach(RoofTemplate.allCases) { t in
+                            Button { pick(t) } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    RoofTemplateIcon(template: t).frame(height: 58)
+                                    Text(t.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                                    Text(t.subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
+                                }
+                                .padding(10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+                } header: { Text(tx("Roof shape")) } footer: {
+                    Text(tx("Cross gable, L and T shapes, saltbox, gambrel, mansard, butterfly and dormers come once these are proven. They need their own geometry, not a shortcut."))
+                }
+            }
+            .navigationTitle(tx("New roof project"))
+            .navigationBarTitleDisplayMode(.inline)
+            .charcoalBackground()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tx("Cancel")) { dismiss() } } }
+        }
+        .tint(.brand)
+    }
+
+    private func method(_ title: String, _ icon: String, ready: Bool) -> some View {
+        HStack {
+            Label(title, systemImage: icon).foregroundStyle(ready ? .primary : .secondary)
+            Spacer()
+            if ready { Image(systemName: "checkmark").foregroundStyle(Color.brand) } else { Text(tx("Coming")).font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+/// A small silhouette of a roof shape (elevation for gables, plan for hips).
+struct RoofTemplateIcon: View {
+    let template: RoofTemplate
+    var body: some View {
+        Canvas { c, size in
+            let w = size.width, h = size.height
+            func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: w * x, y: h * y) }
+            var line = Path(), base = Path()
+            switch template {
+            case .gable:
+                line.addLines([p(0.1, 0.9), p(0.5, 0.15), p(0.9, 0.9)]); base.addLines([p(0.1, 0.9), p(0.9, 0.9)])
+            case .shed:
+                line.addLines([p(0.1, 0.9), p(0.9, 0.2), p(0.9, 0.9)]); base.addLines([p(0.1, 0.9), p(0.9, 0.9)])
+            case .asymGable:
+                line.addLines([p(0.1, 0.9), p(0.34, 0.15), p(0.9, 0.9)]); base.addLines([p(0.1, 0.9), p(0.9, 0.9)])
+            case .hip:
+                line.addRect(CGRect(x: w * 0.1, y: h * 0.12, width: w * 0.8, height: h * 0.76))
+                line.addLines([p(0.1, 0.12), p(0.38, 0.5), p(0.62, 0.5), p(0.9, 0.12)])
+                line.move(to: p(0.38, 0.5)); line.addLine(to: p(0.1, 0.88))
+                line.move(to: p(0.62, 0.5)); line.addLine(to: p(0.9, 0.88))
+            case .pyramid:
+                let s = min(w, h) * 0.76, x0 = (w - s) / 2, y0 = (h - s) / 2
+                line.addRect(CGRect(x: x0, y: y0, width: s, height: s))
+                line.move(to: CGPoint(x: x0, y: y0)); line.addLine(to: CGPoint(x: x0 + s, y: y0 + s))
+                line.move(to: CGPoint(x: x0 + s, y: y0)); line.addLine(to: CGPoint(x: x0, y: y0 + s))
+            }
+            c.stroke(base, with: .color(.white.opacity(0.4)), lineWidth: 1)
+            c.stroke(line, with: .color(.brand), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+        }
+    }
+}
+
+// MARK: - Project
+
+struct RoofProjectView: View {
+    @Environment(CalculatorStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let id: UUID
+    @AppStorage("roof.view") private var view: RoofDrawing.Mode = .plan
+    @State private var selected: String?
+    @State private var renaming = false
+    @State private var newName = ""
+    @State private var confirmDelete = false
+
+    private var project: RoofProject? { store.roofProjects.first { $0.id == id } }
+    private func v(_ k: String) -> Double? { store.toolValues[k]?.value }
+    private var template: RoofTemplate { project?.inputs.template ?? .gable }
+    private var gableType: Bool { template == .gable || template == .asymGable }
+
+    /// The project's measurements, read from the boxes.
+    private var inputs: RoofInputs {
+        var i = RoofInputs()
+        i.template = template
+        i.length = v("rp.L"); i.width = v("rp.W"); i.pitch = v("rp.p"); i.pitch2 = v("rp.p2")
+        i.plateDifference = v("rp.d") ?? 0
+        i.eave1 = v("rp.e1") ?? 0
+        i.eave2 = template == .shed || project?.splitEaves == true ? (v("rp.e2") ?? 0) : i.eave1
+        i.gable1 = v("rp.g1") ?? 0
+        i.gable2 = project?.splitGables == true ? (v("rp.g2") ?? 0) : i.gable1
+        return i
+    }
+
+    private var fields: [ToolField] {
+        var f: [ToolField] = []
+        if template != .pyramid { f.append(ToolField(key: "rp.L", title: tx("Building length"))) }
+        f.append(ToolField(key: "rp.W", title: template == .pyramid ? tx("Building width (square)") : (template == .shed ? tx("Building width (run)") : tx("Building width"))))
+        f.append(ToolField(key: "rp.p", title: template == .asymGable ? tx("Pitch, side 1") : tx("Pitch (per 12)"), kind: .number))
+        if template == .asymGable {
+            f.append(ToolField(key: "rp.p2", title: tx("Pitch, side 2"), kind: .number))
+            f.append(ToolField(key: "rp.d", title: tx("Side 2 plate higher by")))
+        }
+        switch template {
+        case .hip, .pyramid:
+            f.append(ToolField(key: "rp.e1", title: tx("Overhang, all around")))
+        case .shed:
+            f.append(ToolField(key: "rp.e1", title: tx("Low eave overhang")))
+            f.append(ToolField(key: "rp.e2", title: tx("High side overhang")))
+        case .gable, .asymGable:
+            f.append(ToolField(key: "rp.e1", title: project?.splitEaves == true ? tx("Eave overhang, side 1") : tx("Eave overhang")))
+            if project?.splitEaves == true { f.append(ToolField(key: "rp.e2", title: tx("Eave overhang, side 2"))) }
+        }
+        if gableType || template == .shed {
+            f.append(ToolField(key: "rp.g1", title: project?.splitGables == true ? tx("Gable overhang, end 1") : tx("Gable overhang")))
+            if project?.splitGables == true { f.append(ToolField(key: "rp.g2", title: tx("Gable overhang, end 2"))) }
+        }
+        return f
+    }
+
+    var body: some View {
+        let inputs = inputs
+        let (model, issue) = RoofModel.make(inputs)
+        Form {
+            Section {
+                Picker(tx("View"), selection: $view) {
+                    Text(tx("Plan")).tag(RoofDrawing.Mode.plan)
+                    Text(tx("Section")).tag(RoofDrawing.Mode.section)
+                    Text(tx("3D")).tag(RoofDrawing.Mode.iso)
+                }
+                .pickerStyle(.segmented)
+                if let model {
+                    RoofDrawing(model: model, view: view, selected: $selected)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                } else {
+                    RoofEmptyDrawing(template: template)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                }
+                SystemPicker()
+            }
+            measurements(issue: issue)
+            overhangs
+            if let model {
+                results(model)
+                planes(model)
+                edgesAndRafters(model)
+                Section {
+                    NavigationLink(value: RoofRoute.materials(id)) {
+                        HStack {
+                            Label(tx("Materials"), systemImage: "square.stack.3d.up")
+                            Spacer()
+                            if let m = RoofMaterials.make(model, store.roofMaterialSettings) {
+                                Text(tx("{0} sheets · estimate", "\(m.sheets)")).foregroundStyle(Color.brand).font(.callout)
+                            }
+                        }
+                    }
+                } footer: {
+                    Text(tx("Framing, cut lists and blueprints come in the next updates and will use this same roof."))
+                }
+            }
+        }
+        .navigationTitle(project?.name ?? tx("Roof project"))
+        .charcoalBackground()
+        .toolKeypad(fields)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button(tx("Rename"), systemImage: "pencil") { newName = project?.name ?? ""; renaming = true }
+                    Button(tx("Duplicate"), systemImage: "plus.square.on.square") { store.duplicateRoof(id) }
+                    Button(tx("Delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
+                } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel(tx("Project"))
+            }
+        }
+        .alert(tx("Rename"), isPresented: $renaming) {
+            TextField(tx("Name"), text: $newName)
+            Button(tx("Save")) { let n = newName.trimmingCharacters(in: .whitespaces); if !n.isEmpty { store.updateRoof(id) { $0.name = n } } }
+            Button(tx("Cancel"), role: .cancel) {}
+        }
+        .confirmationDialog(tx("Delete this roof project?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(tx("Delete"), role: .destructive) { store.deleteRoof(id); dismiss() }
+            Button(tx("Cancel"), role: .cancel) {}
+        }
+        .onAppear { store.loadRoof(id) }
+        .onChange(of: inputs) { _, new in
+            guard store.loadedRoof == id else { return }
+            store.updateRoof(id) { p in
+                let t = p.inputs.template
+                p.inputs = new
+                p.inputs.template = t
+            }
+        }
+        .onDisappear { store.toolEdit = nil }
+    }
+
+    private func measurements(issue: RoofIssue2?) -> some View {
+        Section {
+            Picker(tx("Roof type"), selection: Binding(get: { template }, set: { t in store.updateRoof(id) { $0.inputs.template = t } })) {
+                ForEach(RoofTemplate.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.menu)
+            ForEach(fields.filter { !$0.key.hasPrefix("rp.e") && !$0.key.hasPrefix("rp.g") }, id: \.key) { f in
+                MeasureField(title: f.title, key: f.key, kind: f.kind, suffix: f.kind == .number ? " / 12" : "",
+                             placeholder: f.key == "rp.d" ? "0" : tx("Enter"))
+            }
+            PitchPresets(key: "rp.p")
+            if let issue, issue != .missing {
+                Label(tx(issue.rawValue), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.red)
+            }
+        } header: { Text(tx("Building")) } footer: {
+            if template == .hip || template == .pyramid {
+                Text(tx("Equal pitches on every side. Unequal hip pitches come with the advanced geometry."))
+            } else if template == .asymGable {
+                Text(tx("The ridge goes where both slopes meet. Wall plate difference: leave 0 if both walls are the same height."))
+            }
+        }
+    }
+
+    private var overhangs: some View {
+        Section {
+            ForEach(fields.filter { $0.key.hasPrefix("rp.e") || $0.key.hasPrefix("rp.g") }, id: \.key) { f in
+                MeasureField(title: f.title, key: f.key, placeholder: "0")
+            }
+            if gableType {
+                Toggle(tx("Different on each side"), isOn: Binding(get: { project?.splitEaves == true }, set: { on in store.updateRoof(id) { $0.splitEaves = on } }))
+            }
+            if gableType || template == .shed {
+                Toggle(tx("Different on each end"), isOn: Binding(get: { project?.splitGables == true }, set: { on in store.updateRoof(id) { $0.splitGables = on } }))
+            }
+        } header: { Text(tx("Overhangs (level)")) } footer: {
+            if template == .hip || template == .pyramid { Text(tx("One overhang all around, so each hip stays over its wall corner.")) }
+        }
+    }
+
+    private func results(_ m: RoofModel) -> some View {
+        Section {
+            CopyRow(title: tx("Sloped roof area"), value: store.area(m.totalArea), big: true)
+            if abs(m.totalArea - m.totalWallArea) > 1e-6 {
+                CopyRow(title: tx("To the wall lines"), value: store.area(m.totalWallArea))
+            }
+            CopyRow(title: tx("Footprint"), value: store.area(m.footprint))
+            CopyRow(title: tx("Roofing squares"), value: store.number(m.totalArea / 14_400, places: 2))
+            CopyRow(title: tx("Ridge height above plate"), value: store.length(m.ridgeHeight))
+            if template == .asymGable { CopyRow(title: tx("Ridge from wall 1"), value: store.length(m.ridgeOffset)) }
+        } header: { Text(tx("Roof")) } footer: { Text(tx("Areas are the real sloped surface, overhangs included. Touch and hold to copy.")) }
+    }
+
+    private func planes(_ m: RoofModel) -> some View {
+        Section {
+            ForEach(m.planes) { p in
+                Button { selected = selected == p.id ? nil : p.id } label: {
+                    HStack {
+                        Circle().fill(RoofDrawing.tint(p.id)).frame(width: 12, height: 12)
+                        Text(tx("Plane {0}", p.id)).foregroundStyle(.primary)
+                        Text(store.number(p.pitch, places: 2) + "/12").foregroundStyle(.secondary).font(.callout)
+                        Spacer()
+                        Text(store.area(m.area(p))).monospacedDigit().foregroundStyle(selected == p.id ? Color.brand : .primary)
+                    }
+                }
+                .listRowBackground(selected == p.id ? Color.brand.opacity(0.15) : nil)
+            }
+        } header: { Text(tx("Roof planes ({0})", "\(m.planes.count)")) } footer: { Text(tx("Tap a plane here or on the plan to pick it out.")) }
+    }
+
+    private func edgesAndRafters(_ m: RoofModel) -> some View {
+        Section {
+            if m.count(.ridge) > 0 { CopyRow(title: tx("Ridge"), value: store.length(m.total(.ridge))) }
+            if m.count(.hip) > 0 { CopyRow(title: tx("Hips ({0})", "\(m.count(.hip))"), value: store.length(m.total(.hip))) }
+            CopyRow(title: tx("Eaves ({0})", "\(m.count(.eave))"), value: store.length(m.total(.eave)))
+            if m.count(.rake) > 0 { CopyRow(title: tx("Rakes ({0})", "\(m.count(.rake))"), value: store.length(m.total(.rake))) }
+            if m.count(.high) > 0 { CopyRow(title: tx("High edge"), value: store.length(m.total(.high))) }
+            ForEach(template == .asymGable ? ["A", "B"] : ["A"], id: \.self) { pid in
+                if let r = m.commonRafter(pid) {
+                    CopyRow(title: template == .asymGable ? tx("Common rafter, side {0}", pid == "A" ? "1" : "2") : tx("Common rafter"),
+                            value: store.length(r.length), big: true)
+                    CopyRow(title: tx("Run · rise"), value: store.length(r.run) + " · " + store.length(r.rise))
+                }
+            }
+            if let h = m.hipRafter {
+                CopyRow(title: tx("Hip rafter"), value: store.length(h.length), big: true)
+                CopyRow(title: tx("Hip run · angle"), value: store.length(h.run) + " · " + store.number(h.angle, places: 2) + "°")
+            }
+        } header: { Text(tx("Lengths")) } footer: {
+            Text(tx("Edges are measured along the roof, overhangs included. Rafters are theoretical centreline lengths to the wall line: no ridge, birdsmouth or member deductions."))
+        }
+    }
+}
+
+/// 2/12 … 12/12 buttons for a pitch box.
+struct PitchPresets: View {
+    @Environment(CalculatorStore.self) private var store
+    let key: String
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach([3.0, 4, 5, 6, 7, 8, 9, 10, 12], id: \.self) { p in
+                    let on = store.toolValues[key].map { abs($0.value - p) < 1e-9 } ?? false
+                    Button {
+                        store.endEdit()
+                        store.toolValues[key] = Quantity(value: p, dimension: 0)
+                    } label: {
+                        Text("\(Int(p))/12").font(.subheadline.monospacedDigit())
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(Capsule().fill(on ? Color.brand.opacity(0.22) : Color.white.opacity(0.06)))
+                            .overlay(Capsule().stroke(on ? Color.brand : Color.clear, lineWidth: 1))
+                            .foregroundStyle(on ? Color.brand : Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+/// Before the measurements are in: the shape's outline with tappable boxes for the first ones.
+struct RoofEmptyDrawing: View {
+    @Environment(CalculatorStore.self) private var store
+    let template: RoofTemplate
+    var body: some View {
+        var labels: [DiagramLabel] = []
+        if template != .pyramid { labels.append(store.inputLabel("rp.L", tx("Length"), 0.5, 0.9)) }
+        labels.append(store.inputLabel("rp.W", tx("Width"), 0.1, 0.5))
+        labels.append(store.inputLabel("rp.p", tx("Pitch"), 0.5, 0.5, kind: .number, suffix: " / 12"))
+        return ToolDiagram(aspect: 1.6, labels: labels) { s in
+            s.stroke([(0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)], closed: true, width: 1, color: .white.opacity(0.3), dashed: true)
+        }
+    }
+}
+
+// MARK: - The roof drawing
+
+/// Plan, section across the building, or 3-D, all drawn from the same roof model.
+struct RoofDrawing: View {
+    @Environment(CalculatorStore.self) private var store
+    enum Mode: String, Hashable { case plan, section, iso }
+    let model: RoofModel
+    let view: Mode
+    var interactive = true
+    var selected: Binding<String?> = .constant(nil)
+
+    init(model: RoofModel, view: Mode, interactive: Bool = true, selected: Binding<String?> = .constant(nil)) {
+        self.model = model; self.view = view; self.interactive = interactive; self.selected = selected
+    }
+
+    static func tint(_ id: String) -> Color {
+        switch id {
+        case "A": return Color.brand
+        case "B": return Color(red: 0.42, green: 0.72, blue: 0.86)
+        case "C": return Color(red: 0.55, green: 0.8, blue: 0.55)
+        default: return Color(red: 0.76, green: 0.6, blue: 0.9)
+        }
+    }
+
+    let aspect = 1.6
+
+    /// Fits points (u right, v up) into the drawing with room `pad` around for measurements.
+    private struct Fit {
+        let s, ox, oy, aspect: Double
+        init(_ pts: [(Double, Double)], pad: (l: Double, r: Double, b: Double, t: Double), aspect: Double) {
+            let minU = (pts.map(\.0).min() ?? 0) - pad.l, maxU = (pts.map(\.0).max() ?? 1) + pad.r
+            let minV = (pts.map(\.1).min() ?? 0) - pad.b, maxV = (pts.map(\.1).max() ?? 1) + pad.t
+            let w = max(maxU - minU, 1e-9), h = max(maxV - minV, 1e-9)
+            self.aspect = aspect
+            s = min(aspect * 0.92 / w, 0.9 / h)
+            ox = (aspect - w * s) / 2 - minU * s
+            oy = (1 - h * s) / 2 + maxV * s
+        }
+        func p(_ u: Double, _ v: Double) -> Sketch.P { ((ox + u * s) / aspect, oy - v * s) }
+    }
+
+    private func project(_ q: RoofPoint) -> (Double, Double) {
+        switch view {
+        case .plan: return (q.x, q.y)
+        case .section: return (q.y, q.z)
+        case .iso: return ((q.x - q.y) * 0.866, (q.x + q.y) * 0.5 + q.z)
+        }
+    }
+
+    var body: some View {
+        let size = max(model.length, model.width)
+        let d = 0.1 * size
+        switch view {
+        case .plan: return AnyView(plan(d))
+        case .section: return AnyView(section(d))
+        case .iso: return AnyView(iso())
+        }
+    }
+
+    private func planeLabel(_ p: RoofPlane, at point: Sketch.P) -> DiagramLabel {
+        if interactive && p.id == "A" { return store.inputLabel("rp.p", tx("Pitch"), point.0, point.1, kind: .number, suffix: " / 12") }
+        if interactive && p.id == "B" && model.inputs.template == .asymGable {
+            return store.inputLabel("rp.p2", tx("Pitch"), point.0, point.1, kind: .number, suffix: " / 12")
+        }
+        return store.resultLabel("plane" + p.id, p.id, point.0, point.1, p.id + " · " + store.number(p.pitch, places: 2) + "/12", bare: true)
+    }
+
+    private func centroid(_ pts: [(Double, Double)]) -> (Double, Double) {
+        (pts.map(\.0).reduce(0, +) / Double(pts.count), pts.map(\.1).reduce(0, +) / Double(pts.count))
+    }
+
+    private func plan(_ d: Double) -> some View {
+        let all = model.points.map(project)
+        let f = Fit(all, pad: (d * 1.4, d * 0.3, d * 1.4, d * 0.3), aspect: aspect)
+        let ext = model.inputs
+        let left = -(ext.template == .hip || ext.template == .pyramid ? ext.eave1 : ext.gable1)
+        let bottom = -ext.eave1
+        var labels: [DiagramLabel] = []
+        if interactive {
+            if model.inputs.template != .pyramid {
+                labels.append(store.inputLabel("rp.L", tx("Length"), f.p(model.length / 2, bottom - d).0, f.p(0, bottom - d).1))
+            }
+            labels.append(store.inputLabel("rp.W", tx("Width"), f.p(left - d, 0).0, f.p(0, model.width / 2).1))
+        }
+        for p in model.planes {
+            let c = centroid(model.outline(p).map(project))
+            labels.append(planeLabel(p, at: f.p(c.0, c.1)))
+        }
+        let sel = selected.wrappedValue
+        return ToolDiagram(aspect: aspect, labels: labels, onTap: interactive ? { tap in select(at: tap, f) } : nil) { s in
+            for p in model.planes {
+                let pts = model.outline(p).map { project($0) }.map { f.p($0.0, $0.1) }
+                s.fill(pts, color: Self.tint(p.id).opacity(sel == p.id ? 0.42 : 0.16))
+            }
+            // Wall lines under the overhangs.
+            let walls = [(0.0, 0.0), (model.length, 0), (model.length, model.width), (0, model.width)].map { f.p($0.0, $0.1) }
+            s.stroke(walls, closed: true, width: 1, color: .white.opacity(0.45), dashed: true)
+            for e in model.edges {
+                let a = project(model.points[e.a]), b = project(model.points[e.b])
+                let main = e.kind == .ridge || e.kind == .hip || e.kind == .valley
+                s.stroke([f.p(a.0, a.1), f.p(b.0, b.1)], width: main ? 3 : 1.5)
+            }
+            if let sel, let p = model.planes.first(where: { $0.id == sel }) {
+                s.stroke(model.outline(p).map { project($0) }.map { f.p($0.0, $0.1) }, closed: true, width: 3, color: .white)
+            }
+            // Building length and width at the wall lines.
+            s.ext(f.p(0, bottom - d * 0.2), f.p(0, bottom - d * 1.15))
+            s.ext(f.p(model.length, bottom - d * 0.2), f.p(model.length, bottom - d * 1.15))
+            s.dimension(f.p(0, bottom - d), f.p(model.length, bottom - d))
+            s.ext(f.p(left - d * 0.2, 0), f.p(left - d * 1.15, 0))
+            s.ext(f.p(left - d * 0.2, model.width), f.p(left - d * 1.15, model.width))
+            s.dimension(f.p(left - d, 0), f.p(left - d, model.width))
+        }
+    }
+
+    private func select(at tap: CGPoint, _ f: Fit) {
+        for p in model.planes.reversed() {
+            let poly = model.outline(p).map { project($0) }.map { f.p($0.0, $0.1) }
+            if Self.contains(poly, (Double(tap.x), Double(tap.y))) {
+                selected.wrappedValue = selected.wrappedValue == p.id ? nil : p.id
+                return
+            }
+        }
+        selected.wrappedValue = nil
+    }
+
+    static func contains(_ poly: [Sketch.P], _ q: Sketch.P) -> Bool {
+        var inside = false
+        var j = poly.count - 1
+        for i in poly.indices {
+            let a = poly[i], b = poly[j]
+            if (a.1 > q.1) != (b.1 > q.1), q.0 < (b.0 - a.0) * (q.1 - a.1) / (b.1 - a.1) + a.0 { inside.toggle() }
+            j = i
+        }
+        return inside
+    }
+
+    /// A cut across the building at mid-length, taken from the planes themselves.
+    private func section(_ d: Double) -> some View {
+        let xm = model.length / 2
+        var segs: [(String, RoofPoint, RoofPoint)] = []
+        for p in model.planes {
+            let pts = model.outline(p)
+            var hits: [RoofPoint] = []
+            for i in pts.indices {
+                let a = pts[i], b = pts[(i + 1) % pts.count]
+                guard (a.x - xm) * (b.x - xm) <= 0, abs(b.x - a.x) > 1e-9 else { continue }
+                let t = (xm - a.x) / (b.x - a.x)
+                hits.append(RoofPoint(x: xm, y: a.y + t * (b.y - a.y), z: a.z + t * (b.z - a.z)))
+            }
+            if let lo = hits.min(by: { $0.y < $1.y }), let hi = hits.max(by: { $0.y < $1.y }), hi.y - lo.y > 1e-9 { segs.append((p.id, lo, hi)) }
+        }
+        let pts = segs.flatMap { [project($0.1), project($0.2)] } + [(0, 0), (model.width, 0)]
+        let f = Fit(pts, pad: (d * 0.4, d * 1.3, d * 1.5, d * 0.5), aspect: aspect)
+        let top = model.ridgeHeight
+        let farY = model.inputs.template == .shed ? model.width : (model.inputs.template == .asymGable || model.inputs.template == .gable ? model.width : model.width)
+        let d2 = model.inputs.template == .asymGable ? model.inputs.plateDifference : 0
+        let wallRight = model.inputs.template == .shed ? model.ridgeHeight : d2
+        var labels: [DiagramLabel] = []
+        if interactive {
+            labels.append(store.inputLabel("rp.W", tx("Width"), f.p(model.width / 2, -d).0, f.p(0, -d).1))
+            labels.append(store.resultLabel("rise", tx("Rise"), f.p(farY + d * 0.9, 0).0, f.p(0, top / 2).1, store.length(top)))
+            for (id, lo, hi) in segs {
+                let pl = model.planes.first { $0.id == id }!
+                let mid = ((lo.y + hi.y) / 2, (lo.z + hi.z) / 2)
+                labels.append(planeLabel(pl, at: f.p(mid.0, mid.1 + d * 0.45)))
+            }
+            if model.inputs.eave1 > 0 { labels.append(store.inputLabel("rp.e1", tx("Overhang"), f.p(-model.inputs.eave1 / 2, 0).0, f.p(0, -d * 0.55).1)) }
+        }
+        return ToolDiagram(aspect: aspect, labels: labels) { s in
+            let grey = Color.white.opacity(0.45)
+            // Walls and the level line at the plates.
+            s.stroke([f.p(0, 0), f.p(0, -d * 0.7)], width: 1, color: grey)
+            s.stroke([f.p(model.width, wallRight), f.p(model.width, -d * 0.7)], width: 1, color: grey)
+            s.stroke([f.p(0, 0), f.p(model.width, 0)], width: 1, color: grey, dashed: true)
+            for (id, lo, hi) in segs {
+                let a = project(lo), b = project(hi)
+                s.stroke([f.p(a.0, a.1), f.p(b.0, b.1)], width: selected.wrappedValue == id ? 4 : 3, color: Self.tint(id))
+            }
+            if model.inputs.template != .shed {
+                s.stroke([f.p(model.ridgeOffset, 0), f.p(model.ridgeOffset, top)], width: 1, color: grey, dashed: true)
+            }
+            s.ext(f.p(0, -d * 0.2), f.p(0, -d * 1.15))
+            s.ext(f.p(model.width, -d * 0.2), f.p(model.width, -d * 1.15))
+            s.dimension(f.p(0, -d), f.p(model.width, -d))
+            let rx = farY + max(model.inputs.eave2, 0) + d * 0.6
+            s.ext(f.p(model.ridgeOffset + d * 0.1, top), f.p(rx + d * 0.15, top))
+            s.ext(f.p(model.width + d * 0.1, 0), f.p(rx + d * 0.15, 0))
+            s.dimension(f.p(rx, 0), f.p(rx, top))
+        }
+    }
+
+    private func iso() -> some View {
+        let all = model.points.map(project)
+        let f = Fit(all, pad: (0, 0, 0, 0), aspect: aspect)
+        let sel = selected.wrappedValue
+        // Farther planes first.
+        let order = model.planes.sorted { a, b in
+            func depth(_ p: RoofPlane) -> Double { model.outline(p).map { $0.x + $0.y - $0.z * 0.1 }.reduce(0, +) / Double(p.outline.count) }
+            return depth(a) > depth(b)
+        }
+        var labels: [DiagramLabel] = []
+        if interactive {
+            labels.append(store.resultLabel("area", tx("Area"), 0.5, 0.94, store.area(model.totalArea, places: 0), bare: true))
+        }
+        return ToolDiagram(aspect: aspect, labels: labels, onTap: interactive ? { tap in select(at: tap, f) } : nil) { s in
+            // The walls' footprint below.
+            let base = [(0.0, 0.0), (model.length, 0), (model.length, model.width), (0, model.width)]
+                .map { project(RoofPoint(x: $0.0, y: $0.1, z: 0)) }.map { f.p($0.0, $0.1) }
+            s.stroke(base, closed: true, width: 1, color: .white.opacity(0.3), dashed: true)
+            for p in order {
+                let pts = model.outline(p).map { project($0) }.map { f.p($0.0, $0.1) }
+                s.fill(pts, color: Color.drawing)
+                s.fill(pts, color: Self.tint(p.id).opacity(sel == p.id ? 0.5 : 0.22))
+                s.stroke(pts, closed: true, width: sel == p.id ? 3 : 1.5, color: sel == p.id ? .white : nil)
+            }
+        }
+    }
+}
+
+// MARK: - Materials
+
+extension CalculatorStore {
+    /// Quick-estimate settings: your usual products, the same for every roof.
+    var roofMaterialSettings: RoofMaterialSettings {
+        var m = RoofMaterialSettings()
+        func v(_ k: String) -> Double? { toolValues[k]?.value }
+        m.sheetWidth = v("rm.sw") ?? (isMetric ? 1220 / 25.4 : 48)
+        m.sheetLength = v("rm.sl") ?? (isMetric ? 2440 / 25.4 : 96)
+        m.sheetWaste = v("rm.waste") ?? 10
+        m.bundlesPerSquare = v("rm.bps") ?? 3
+        m.shingleWaste = v("rm.swaste") ?? 10
+        m.starterPerBundle = v("rm.starter") ?? 0
+        m.capPerBundle = v("rm.cap") ?? 0
+        m.dripLength = v("rm.drip") ?? (isMetric ? 3000 / 25.4 : 120)
+        m.dripOverlap = v("rm.dripo") ?? 0
+        m.starterOnRakes = UserDefaults.standard.bool(forKey: "rm.starterRakes")
+        m.dripOnRakes = UserDefaults.standard.object(forKey: "rm.dripRakes") as? Bool ?? true
+        return m
+    }
+}
+
+struct RoofMaterialsView: View {
+    @Environment(CalculatorStore.self) private var store
+    let projectID: UUID?
+    @State private var chosen: UUID?
+    @AppStorage("rm.starterRakes") private var starterOnRakes = false
+    @AppStorage("rm.dripRakes") private var dripOnRakes = true
+    @State private var showSettings = false
+
+    private func v(_ k: String) -> Double? { store.toolValues[k]?.value }
+    private var roofID: UUID? { projectID ?? chosen }
+    private var model: RoofModel? {
+        guard let id = roofID, let p = store.roofProjects.first(where: { $0.id == id }) else { return nil }
+        return RoofModel.make(p.inputs).0
+    }
+    private var areaKey: String { store.isMetric ? "rq.sqm" : "rq.sqft" }
+
+    private var manual: RoofMaterials? {
+        guard let a = v(areaKey) else { return nil }
+        let sqIn = store.isMetric ? a / 0.00064516 : a * 144
+        return RoofMaterials.make(area: sqIn, eaves: v("rq.eave").map { [$0] } ?? [], rakes: v("rq.rake").map { [$0] } ?? [],
+                                  ridges: v("rq.cap") ?? 0, hips: 0, store.roofMaterialSettings)
+    }
+
+    private var settingFields: [ToolField] {
+        [ToolField(key: "rm.sw", title: tx("Sheet width")), ToolField(key: "rm.sl", title: tx("Sheet length")),
+         ToolField(key: "rm.waste", title: tx("Sheathing waste %"), kind: .number),
+         ToolField(key: "rm.bps", title: tx("Bundles per square"), kind: .number),
+         ToolField(key: "rm.swaste", title: tx("Shingle waste %"), kind: .number),
+         ToolField(key: "rm.starter", title: tx("Starter, length per bundle")),
+         ToolField(key: "rm.cap", title: tx("Hip & ridge cap, length per bundle")),
+         ToolField(key: "rm.drip", title: tx("Drip edge piece")), ToolField(key: "rm.dripo", title: tx("Drip edge overlap"))]
+    }
+
+    private var fields: [ToolField] {
+        (roofID == nil ? [ToolField(key: areaKey, title: tx("Sloped roof area"), kind: .number),
+                          ToolField(key: "rq.eave", title: tx("Eaves, total")), ToolField(key: "rq.rake", title: tx("Rakes, total")),
+                          ToolField(key: "rq.cap", title: tx("Ridges and hips, total"))] : []) + settingFields
+    }
+
+    var body: some View {
+        let mats = model.flatMap { RoofMaterials.make($0, store.roofMaterialSettings) } ?? (roofID == nil ? manual : nil)
+        Form {
+            Section {
+                SystemPicker()
+                if projectID == nil {
+                    Picker(tx("Roof"), selection: $chosen) {
+                        Text(tx("Enter the area")).tag(UUID?.none)
+                        ForEach(store.roofProjects) { Text($0.name).tag(UUID?.some($0.id)) }
+                    }
+                    .pickerStyle(.menu)
+                }
+                if roofID == nil {
+                    MeasureField(title: tx("Sloped roof area"), key: areaKey, kind: .number, suffix: store.isMetric ? " m²" : " ft²")
+                    MeasureField(title: tx("Eaves, total"), key: "rq.eave", placeholder: "0")
+                    MeasureField(title: tx("Rakes, total"), key: "rq.rake", placeholder: "0")
+                    MeasureField(title: tx("Ridges and hips, total"), key: "rq.cap", placeholder: "0")
+                } else if let model {
+                    CopyRow(title: tx("Sloped roof area"), value: store.area(model.totalArea))
+                } else {
+                    Text(tx("Finish this roof's measurements first.")).foregroundStyle(.secondary)
+                }
+            } header: { Text(tx("Roof")) } footer: {
+                if roofID == nil { Text(tx("Or pick a roof project: its area and edges come straight from the roof.")) }
+            }
+            if let mats { results(mats) }
+            Section {
+                DisclosureGroup(isExpanded: $showSettings) {
+                    ForEach(settingFields, id: \.key) { f in
+                        MeasureField(title: f.title, key: f.key, kind: f.kind, placeholder: placeholder(f.key))
+                    }
+                    Toggle(tx("Starter on rakes too"), isOn: $starterOnRakes)
+                    Toggle(tx("Drip edge on rakes too"), isOn: $dripOnRakes)
+                } label: { Text(tx("Products and waste")) }
+            } footer: {
+                Text(tx("Use the coverage printed on your products. Starter and caps are only counted when you enter their coverage."))
+            }
+        }
+        .navigationTitle(tx("Materials"))
+        .charcoalBackground()
+        .toolKeypad(fields)
+        .onDisappear { store.toolEdit = nil }
+    }
+
+    private func placeholder(_ key: String) -> String {
+        let m = store.roofMaterialSettings
+        switch key {
+        case "rm.sw": return store.length(m.sheetWidth)
+        case "rm.sl": return store.length(m.sheetLength)
+        case "rm.waste": return store.number(m.sheetWaste) + " %"
+        case "rm.bps": return store.number(m.bundlesPerSquare)
+        case "rm.swaste": return store.number(m.shingleWaste) + " %"
+        case "rm.drip": return store.length(m.dripLength)
+        default: return tx("Not counted")
+        }
+    }
+
+    private func results(_ m: RoofMaterials) -> some View {
+        Group {
+            Section {
+                CopyRow(title: tx("Sheathing sheets"), value: "\(m.sheets)", big: true)
+                CopyRow(title: tx("Minimum, no waste"), value: "\(m.sheetsMinimum)")
+                CopyRow(title: tx("Sheet"), value: store.length(store.roofMaterialSettings.sheetWidth) + " × " + store.length(store.roofMaterialSettings.sheetLength))
+            } header: { Text(tx("Plywood / OSB")) } footer: {
+                Text(tx("Area estimate, not a panel layout: cuts at hips, valleys and openings can need more."))
+            }
+            Section {
+                CopyRow(title: tx("Field shingle bundles"), value: "\(m.fieldBundles)", big: true)
+                CopyRow(title: tx("Roofing squares"), value: store.number(m.squares, places: 2))
+                CopyRow(title: tx("Starter strip"), value: store.length(m.starterLength) + (m.starterBundles.map { " · " + tx("{0} bundles", "\($0)") } ?? ""))
+                CopyRow(title: tx("Hip & ridge cap"), value: store.length(m.capLength) + (m.capBundles.map { " · " + tx("{0} bundles", "\($0)") } ?? ""))
+            } header: { Text(tx("Asphalt shingles")) } footer: {
+                Text(tx("Starter and caps are separate from the field shingles. Check that the product is approved for this pitch."))
+            }
+            Section {
+                CopyRow(title: tx("Drip edge pieces"), value: m.dripPieces.map { "\($0)" } ?? "—", big: true)
+                CopyRow(title: tx("Drip edge length"), value: store.length(m.dripLength))
+            } header: { Text(tx("Drip edge")) } footer: {
+                Text(tx("Each edge starts with a new piece."))
+            }
+        }
+    }
+}
+
+// MARK: - All projects
+
+struct RoofProjectsView: View {
+    @Environment(CalculatorStore.self) private var store
+    @State private var renaming: RoofProject?
+    @State private var newName = ""
+
+    var body: some View {
+        List {
+            ForEach(store.roofProjects) { p in
+                NavigationLink(value: RoofRoute.project(p.id)) { RoofProjectRow(project: p) }
+                    .contextMenu {
+                        Button(tx("Rename"), systemImage: "pencil") { newName = p.name; renaming = p }
+                        Button(tx("Duplicate"), systemImage: "plus.square.on.square") { store.duplicateRoof(p.id) }
+                        Button(tx("Delete"), systemImage: "trash", role: .destructive) { store.deleteRoof(p.id) }
+                    }
+            }
+            .onDelete { offsets in offsets.map { store.roofProjects[$0].id }.forEach { store.deleteRoof($0) } }
+        }
+        .navigationTitle(tx("Saved roof projects"))
+        .charcoalBackground()
+        .alert(tx("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField(tx("Name"), text: $newName)
+            Button(tx("Save")) { if let p = renaming, !newName.isEmpty { store.updateRoof(p.id) { $0.name = newName } }; renaming = nil }
+            Button(tx("Cancel"), role: .cancel) { renaming = nil }
+        }
+    }
+}

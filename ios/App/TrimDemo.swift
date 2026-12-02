@@ -387,8 +387,26 @@ struct NavDemoRoot: View {
                 store.inTool = false
                 for k: Key in [.digit(1), .digit(2), .unit(.foot), .op(.subtract), .digit(3), .fraction(1, 2), .unit(.inch)] { store.state.press(k) }
                 if screen == "nav-tools" { store.go(to: .tools) }
+                if screen.hasPrefix("nav-roof") { roofDemo() }
                 if screen == "nav-tool" { store.switchTool(to: .layout) }
                 ready = true
             }
+    }
+
+    /// Roof Builder screenshots: nav-roof-home, nav-roof-plan, nav-roof-3d, nav-roof-section.
+    private func roofDemo() {
+        func make(_ t: RoofTemplate, _ name: String, _ change: (inout RoofInputs) -> Void) -> UUID {
+            let id = store.newRoof(t)
+            store.updateRoof(id) { p in p.name = name; change(&p.inputs) }
+            return id
+        }
+        let hip = make(.hip, "Chalet") { $0.length = 480; $0.width = 288; $0.pitch = 6; $0.eave1 = 18 }
+        let asym = make(.asymGable, "Atelier") { $0.length = 360; $0.width = 288; $0.pitch = 6; $0.pitch2 = 12; $0.eave1 = 12; $0.eave2 = 12 }
+        let gable = make(.gable, "Garage") { $0.length = 480; $0.width = 288; $0.pitch = 6; $0.eave1 = 18; $0.eave2 = 18; $0.gable1 = 12; $0.gable2 = 12 }
+        let view = ["nav-roof-plan": "plan", "nav-roof-3d": "iso", "nav-roof-section": "section"][screen] ?? "plan"
+        UserDefaults.standard.set(view, forKey: "roof.view")
+        store.switchTool(to: .pitch)
+        let open = ["nav-roof-plan": gable, "nav-roof-3d": hip, "nav-roof-section": asym][screen]
+        if let open { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.openRoofRequest = open } }
     }
 }

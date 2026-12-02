@@ -208,6 +208,71 @@ final class CalculatorStore {
 
     func deleteTool(_ id: UUID) { savedTools.removeAll { $0.id == id } }
 
+    // MARK: Roof projects
+
+    private static let roofProjectsKey = "roofProjects.v1"
+    var roofProjects: [RoofProject] = [] {
+        didSet {
+            guard persistent, let data = try? JSONEncoder().encode(roofProjects) else { return }
+            UserDefaults.standard.set(data, forKey: Self.roofProjectsKey)
+        }
+    }
+    /// The project whose measurements are in the "rp." boxes right now.
+    @ObservationIgnored var loadedRoof: UUID?
+    /// Set by History when it opens a saved Pitch & slope calculation: Roof Builder goes straight to it.
+    var openPitchSlope = false
+    /// A roof project for Roof Builder to open.
+    var openRoofRequest: UUID?
+
+    static let roofKeys: [(key: String, path: WritableKeyPath<RoofInputs, Double?>)] = [
+        ("rp.L", \.length), ("rp.W", \.width), ("rp.p", \.pitch), ("rp.p2", \.pitch2)]
+    static let roofFixedKeys: [(key: String, path: WritableKeyPath<RoofInputs, Double>)] = [
+        ("rp.d", \.plateDifference), ("rp.e1", \.eave1), ("rp.e2", \.eave2), ("rp.g1", \.gable1), ("rp.g2", \.gable2)]
+
+    @discardableResult
+    func newRoof(_ template: RoofTemplate) -> UUID {
+        var n = roofProjects.count + 1
+        while roofProjects.contains(where: { $0.name == tx("Roof {0}", "\(n)") }) { n += 1 }
+        var p = RoofProject(name: tx("Roof {0}", "\(n)"))
+        p.inputs.template = template
+        roofProjects.insert(p, at: 0)
+        return p.id
+    }
+
+    /// Puts a project's measurements in the boxes (once, when it's opened).
+    func loadRoof(_ id: UUID) {
+        guard loadedRoof != id, let p = roofProjects.first(where: { $0.id == id }) else { return }
+        toolEdit = nil
+        toolValues = toolValues.filter { !$0.key.hasPrefix("rp.") }
+        for (k, path) in Self.roofKeys { if let v = p.inputs[keyPath: path] { toolValues[k] = Quantity(value: v, dimension: k.hasPrefix("rp.p") ? 0 : 1) } }
+        for (k, path) in Self.roofFixedKeys where p.inputs[keyPath: path] != 0 { toolValues[k] = Quantity(value: p.inputs[keyPath: path], dimension: 1) }
+        loadedRoof = id
+    }
+
+    func updateRoof(_ id: UUID, _ change: (inout RoofProject) -> Void) {
+        guard let i = roofProjects.firstIndex(where: { $0.id == id }) else { return }
+        var p = roofProjects[i]
+        change(&p)
+        guard p != roofProjects[i] else { return }
+        p.modified = Date()
+        roofProjects[i] = p
+    }
+
+    func duplicateRoof(_ id: UUID) {
+        guard let i = roofProjects.firstIndex(where: { $0.id == id }) else { return }
+        var copy = roofProjects[i]
+        copy.id = UUID()
+        copy.name += " " + tx("(copy)")
+        copy.created = Date()
+        copy.modified = Date()
+        roofProjects.insert(copy, at: i + 1)
+    }
+
+    func deleteRoof(_ id: UUID) {
+        roofProjects.removeAll { $0.id == id }
+        if loadedRoof == id { loadedRoof = nil }
+    }
+
     /// New calculation: clears one tool's boxes (its keys start with these prefixes).
     func clearTool(_ prefixes: Set<String>) {
         toolEdit = nil
@@ -272,6 +337,8 @@ final class CalculatorStore {
         if persistent {
             if let data = defaults.data(forKey: Self.savedToolsKey),
                let saved = try? JSONDecoder().decode([SavedToolCalc].self, from: data) { savedTools = saved }
+            if let data = UserDefaults.standard.data(forKey: Self.roofProjectsKey),
+               let saved = try? JSONDecoder().decode([RoofProject].self, from: data) { roofProjects = saved }
             if let data = defaults.data(forKey: Self.toolValuesKey),
                let values = try? JSONDecoder().decode([String: Quantity].self, from: data) { toolValues = values }
             if let data = defaults.data(forKey: Self.toolFeetKey),
@@ -487,6 +554,11 @@ final class CalculatorStore {
     /// A length (in inches) in the user's current units, e.g. "7 ft 11 7/8 in" or "2435.2 mm".
     func length(_ inches: Double) -> String {
         text(Quantity(value: inches, dimension: 1)).text
+    }
+
+    /// An area (square inches) in ft² or m².
+    func area(_ sqIn: Double, places: Int = 2) -> String {
+        isMetric ? number(sqIn * 0.00064516, places: places) + " m²" : number(sqIn / 144, places: places) + " ft²"
     }
 
     /// A length you typed into a tool, shown the way you typed it.

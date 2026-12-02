@@ -95,7 +95,7 @@ struct PitchTool: View {
             if let roof { cutAngles(roof) }
             if let roof { more(roof) }
         }
-        .navigationTitle(tx("Roof pitch"))
+        .navigationTitle(tx("Pitch & slope"))
         .charcoalBackground()
         .toolKeypad(fields)
         .onDisappear { store.toolEdit = nil }
