@@ -32,6 +32,8 @@ struct RoofInputs: Codable, Equatable {
     var pitchFromWalls = false
     var frontHeight: Double?
     var backHeight: Double?
+    /// Skylights, chimneys…: rectangles on the sloped surface of a plane.
+    var openings: [RoofOpening] = []
 
     /// The pitch used: typed, or from the two wall heights (rise per 12 of the outside-to-outside depth).
     var effectivePitch: Double? {
@@ -341,6 +343,7 @@ extension RoofInputs {
         pitchFromWalls = try c.decodeIfPresent(Bool.self, forKey: .pitchFromWalls) ?? false
         frontHeight = try c.decodeIfPresent(Double.self, forKey: .frontHeight)
         backHeight = try c.decodeIfPresent(Double.self, forKey: .backHeight)
+        openings = (try? c.decodeIfPresent([RoofOpening].self, forKey: .openings)) ?? []
     }
 }
 
@@ -356,4 +359,30 @@ extension RoofProject {
         splitGables = try c.decodeIfPresent(Bool.self, forKey: .splitGables) ?? false
         framing = (try? c.decodeIfPresent(FramingDetail.self, forKey: .framing)) ?? FramingDetail()
     }
+}
+
+/// A rectangle cut out of a roof plane, measured on the sloped surface: across from the plane's left eave corner
+/// (looking up the slope) and up the slope from the eave.
+struct RoofOpening: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var plane = "A"
+    var width: Double = 0
+    var height: Double = 0
+    var fromLeft: Double = 0
+    var fromEave: Double = 0
+}
+
+extension RoofModel {
+    /// Openings that sit on a plane of this roof, with a size.
+    var openings: [RoofOpening] {
+        inputs.openings.filter { o in o.width > 0 && o.height > 0 && planes.contains { $0.id == o.plane } }
+    }
+    /// Sloped area of the openings that are inside their plane.
+    var openingArea: Double {
+        openings.reduce(0) { sum, o in
+            guard let f = RoofPlaneFrame(self, o.plane) else { return sum }
+            return sum + RoofGeometry2D.area(RoofGeometry2D.clip(f.polygon, u0: o.fromLeft, u1: o.fromLeft + o.width, v0: o.fromEave, v1: o.fromEave + o.height))
+        }
+    }
+    var netArea: Double { totalArea - openingArea }
 }
