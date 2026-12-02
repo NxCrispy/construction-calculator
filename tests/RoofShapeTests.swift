@@ -72,3 +72,19 @@ func runRoofShapeTests() {
     let t = RoofTakeoff.make(RoofModel.make(w).0!, RoofTakeoffSettings())
     check(t.lines.first { $0.id == "valley" }?.quantity == 4, "shapes: valley flashing 4 pieces")
 }
+
+func runRoofTrussExportTests() {
+    // 16' at 24" o.c., a truss flush at each end: T01–T09 (reference image 16).
+    let plan = TrussPlan()
+    let xs = plan.positions(length: 192)
+    check(xs.count == 9 && abs(xs[0] - 0.75) < 1e-9 && abs(xs[8] - 191.25) < 1e-9, "trusses: 9 on a 16' building at 24\"")
+    check(TrussPlan.mark(8) == "T09", "trusses: marks T01–T09")
+    check(RoofCSV.trusses(xs).split(separator: "\n").count == 10, "export: truss CSV rows")
+    check(RoofCSV.escape("a,b") == "\"a,b\"" && RoofCSV.escape("12\" x") == "\"12\"\" x\"", "export: CSV escaping")
+    var g = RoofInputs(); g.length = 480; g.width = 288; g.pitch = 6
+    let m = RoofModel.make(g).0!
+    let list = RoofCutList.make(RoofFraming.make(m, FramingDetail()), FramingDetail())
+    check(RoofCSV.cutList(list).split(separator: "\n").count == list.groups.count + 1, "export: cut list CSV, one row per group")
+    let back = try? JSONDecoder().decode(TrussPlan.self, from: JSONEncoder().encode(plan))
+    check(back == plan, "trusses: plan saves")
+}

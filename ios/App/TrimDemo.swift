@@ -412,6 +412,15 @@ struct NavDemoRoot: View {
         if screen == "nav-roof-framing" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.loadRoof(hip); store.roofRouteRequest = .framing(hip) }
         }
+        if screen == "nav-roof-wing" {
+            let t = make(.wing, "Maison en T") { $0.length = 480; $0.width = 288; $0.pitch = 6; $0.wingWidth = 192; $0.wingLength = 144 }
+            UserDefaults.standard.set("iso", forKey: "roof.view")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.openRoofRequest = t }
+        }
+        if screen == "nav-roof-truss" {
+            store.updateRoof(gable) { $0.trusses.spacing = 24; $0.trusses.kind = .fink }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.roofRouteRequest = .trusses(gable) }
+        }
         if screen == "nav-roof-trace" || screen == "nav-roof-review" {
             // An L-shaped roof drawn by hand: a 40' × 24' gable with a 16' × 12' wing… kept simple: a traced hip.
             var t = TracedRoof()

@@ -15,6 +15,8 @@ enum RoofRoute: Hashable {
     case trace(UUID)
     case review(UUID)
     case blueprintImport
+    case trusses(UUID)
+    case trussPick
 }
 
 extension RoofTemplate {
@@ -85,7 +87,9 @@ struct RoofBuilderView: View {
                     Button { if store.roofProjects.isEmpty { choosing = true } else { showFramingPick = true } } label: {
                         tile(tx("Roof framing"), tx("Plan & layout"), "square.split.diagonal.2x2", ready: true)
                     }
-                    tile(tx("Trusses"), tx("Placement schedule"), "triangle", ready: false)
+                    Button { if store.roofProjects.isEmpty { choosing = true } else { routed = .trussPick } } label: {
+                        tile(tx("Trusses"), tx("Placement schedule"), "triangle", ready: true)
+                    }
                     Button { showMaterials = true } label: { tile(tx("Materials"), tx("Area & quick estimate"), "square.stack.3d.up", ready: true) }
                     Button { routed = .blueprintImport } label: { tile(tx("Import blueprint"), tx("PDF or image"), "doc.viewfinder", ready: true) }
                 }
@@ -119,6 +123,8 @@ struct RoofBuilderView: View {
             case .trace(let id): RoofTraceView(projectID: id)
             case .review(let id): RoofReviewView(projectID: id)
             case .blueprintImport: BlueprintImportView()
+            case .trusses(let id): RoofTrussView(projectID: id)
+            case .trussPick: RoofProjectsView(trusses: true)
             }
         }
         .navigationDestination(item: $opened) { RoofProjectView(id: $0) }
@@ -157,6 +163,8 @@ struct RoofBuilderView: View {
             case .trace(let id): RoofTraceView(projectID: id)
             case .review(let id): RoofReviewView(projectID: id)
             case .blueprintImport: BlueprintImportView()
+            case .trusses(let id): RoofTrussView(projectID: id)
+            case .trussPick: RoofProjectsView(trusses: true)
             }
         }
     }
@@ -475,6 +483,7 @@ struct RoofProjectView: View {
                             }
                         }
                     }
+                    NavigationLink(value: RoofRoute.trusses(id)) { Label(tx("Trusses"), systemImage: "triangle") }
                     NavigationLink(value: RoofRoute.materials(id)) {
                         HStack {
                             Label(tx("Materials"), systemImage: "square.stack.3d.up")
@@ -487,6 +496,7 @@ struct RoofProjectView: View {
                 } footer: {
                     Text(tx("Framing and materials use this same roof: change a measurement and they follow."))
                 }
+                RoofExportSection(projectID: id)
             }
         }
         .navigationTitle(project?.name ?? tx("Roof project"))
@@ -1029,15 +1039,16 @@ extension CalculatorStore {
 
 struct RoofProjectsView: View {
     @Environment(CalculatorStore.self) private var store
-    /// Picking a roof to frame.
+    /// Picking a roof to frame, or for its trusses.
     var framing = false
+    var trusses = false
     @State private var renaming: RoofProject?
     @State private var newName = ""
 
     var body: some View {
         List {
             ForEach(store.roofProjects) { p in
-                NavigationLink(value: framing ? RoofRoute.framing(p.id) : RoofRoute.project(p.id)) { RoofProjectRow(project: p) }
+                NavigationLink(value: framing ? RoofRoute.framing(p.id) : (trusses ? RoofRoute.trusses(p.id) : RoofRoute.project(p.id))) { RoofProjectRow(project: p) }
                     .contextMenu {
                         Button(tx("Rename"), systemImage: "pencil") { newName = p.name; renaming = p }
                         Button(tx("Duplicate"), systemImage: "plus.square.on.square") { store.duplicateRoof(p.id) }
@@ -1046,7 +1057,7 @@ struct RoofProjectsView: View {
             }
             .onDelete { offsets in offsets.map { store.roofProjects[$0].id }.forEach { store.deleteRoof($0) } }
         }
-        .navigationTitle(framing ? tx("Roof to frame") : tx("Saved roof projects"))
+        .navigationTitle(framing ? tx("Roof to frame") : (trusses ? tx("Roof for trusses") : tx("Saved roof projects")))
         .charcoalBackground()
         .alert(tx("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(tx("Name"), text: $newName)

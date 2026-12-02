@@ -82,7 +82,7 @@ shot details -trimDemo material
 shot editor-fr -trimDemo cap -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot export-fr -trimDemo export -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot layout -trimDemo layout-16
-shot nav-roof-trace -trimDemo nav-roof-trace
-shot nav-roof-review -trimDemo nav-roof-review
+shot nav-roof-wing -trimDemo nav-roof-wing
+shot nav-roof-truss -trimDemo nav-roof-truss
 shot home-again -trimDemo home
 xcrun simctl shutdown "$DEV" || true

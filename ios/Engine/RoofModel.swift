@@ -376,6 +376,8 @@ struct RoofProject: Codable, Identifiable, Equatable {
     var framing = FramingDetail()
     /// Drawings imported for this roof (originals kept).
     var blueprints: [RoofBlueprint] = []
+    /// Truss layout and the approved schedule.
+    var trusses = TrussPlan()
 
     init(name: String, inputs: RoofInputs = RoofInputs()) {
         self.name = name
@@ -423,6 +425,7 @@ extension RoofProject {
         splitGables = try c.decodeIfPresent(Bool.self, forKey: .splitGables) ?? false
         framing = (try? c.decodeIfPresent(FramingDetail.self, forKey: .framing)) ?? FramingDetail()
         blueprints = (try? c.decodeIfPresent([RoofBlueprint].self, forKey: .blueprints)) ?? []
+        trusses = (try? c.decodeIfPresent(TrussPlan.self, forKey: .trusses)) ?? TrussPlan()
     }
 }
 
