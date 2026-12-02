@@ -11,6 +11,7 @@ enum RoofRoute: Hashable {
     case framing(UUID)
     case framingPick
     case rafters
+    case sheathing(UUID)
 }
 
 extension RoofTemplate {
@@ -99,6 +100,7 @@ struct RoofBuilderView: View {
             case .framing(let id): RoofFramingView(id: id)
             case .framingPick: RoofProjectsView(framing: true)
             case .rafters: RafterCalculatorView()
+            case .sheathing(let id): RoofSheathingView(projectID: id)
             }
         }
         .navigationDestination(item: $opened) { RoofProjectView(id: $0) }
@@ -125,6 +127,7 @@ struct RoofBuilderView: View {
             case .framing(let id): RoofFramingView(id: id)
             case .framingPick: RoofProjectsView(framing: true)
             case .rafters: RafterCalculatorView()
+            case .sheathing(let id): RoofSheathingView(projectID: id)
             }
         }
     }
@@ -310,6 +313,13 @@ struct RoofProjectView: View {
         i.eave2 = template == .shed || project?.splitEaves == true ? (v("rp.e2") ?? 0) : i.eave1
         i.gable1 = v("rp.g1") ?? 0
         i.gable2 = project?.splitGables == true ? (v("rp.g2") ?? 0) : i.gable1
+        i.wallFlashing = v("rp.wf") ?? 0
+        i.openings = (project?.inputs.openings ?? []).enumerated().map { n, o in
+            var o = o
+            o.width = v("rp.o\(n).w") ?? 0; o.height = v("rp.o\(n).h") ?? 0
+            o.fromLeft = v("rp.o\(n).l") ?? 0; o.fromEave = v("rp.o\(n).e") ?? 0
+            return o
+        }
         return i
     }
 
@@ -342,6 +352,11 @@ struct RoofProjectView: View {
             f.append(ToolField(key: "rp.g1", title: project?.splitGables == true ? tx("Gable overhang, end 1") : tx("Gable overhang")))
             if project?.splitGables == true { f.append(ToolField(key: "rp.g2", title: tx("Gable overhang, end 2"))) }
         }
+        for n in (project?.inputs.openings ?? []).indices {
+            let name = tx("Opening {0}", "\(n + 1)")
+            f += [ToolField(key: "rp.o\(n).w", title: name + " · " + tx("width")), ToolField(key: "rp.o\(n).h", title: name + " · " + tx("height, up the slope")),
+                  ToolField(key: "rp.o\(n).l", title: name + " · " + tx("from the left edge")), ToolField(key: "rp.o\(n).e", title: name + " · " + tx("up from the eave"))]
+        }
         return f
     }
 
@@ -369,6 +384,7 @@ struct RoofProjectView: View {
             overhangs
             if let model {
                 results(model)
+                openings(model)
                 planes(model)
                 edgesAndRafters(model)
                 if template == .shed { sideWalls(m: model) }
@@ -519,6 +535,47 @@ struct RoofProjectView: View {
                  : tx("Opens Wall framing with a rake wall from {0} to {1} over {2}. Shorten it if the front and back walls run past.",
                       store.length(low!), store.length(high!), store.length(m.width)))
         }
+    }
+
+    /// Skylights, chimneys, hatches: measured on the sloped surface of their plane.
+    private func openings(_ m: RoofModel) -> some View {
+        Section {
+            ForEach(Array((project?.inputs.openings ?? []).enumerated()), id: \.element.id) { n, o in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(tx("Opening {0}", "\(n + 1)")).fontWeight(.semibold)
+                        Spacer()
+                        Picker(tx("Plane"), selection: Binding(get: { o.plane }, set: { p in store.updateRoof(id) { $0.inputs.openings[n].plane = p } })) {
+                            ForEach(m.planes) { Text(tx("Plane {0}", $0.id)).tag($0.id) }
+                        }
+                        .pickerStyle(.menu)
+                        Button(role: .destructive) { removeOpening(n) } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless)
+                    }
+                    MeasureField(title: tx("Width (across)"), key: "rp.o\(n).w")
+                    MeasureField(title: tx("Height, up the slope"), key: "rp.o\(n).h")
+                    MeasureField(title: tx("From the left edge"), key: "rp.o\(n).l", placeholder: "0")
+                    MeasureField(title: tx("Up from the eave"), key: "rp.o\(n).e", placeholder: "0")
+                }
+            }
+            Button { addOpening() } label: { Label(tx("Add an opening"), systemImage: "plus") }
+            if m.openingArea > 0 { CopyRow(title: tx("Roof area less openings"), value: store.area(m.netArea)) }
+        } header: { Text(tx("Openings")) } footer: {
+            Text(tx("Skylights, chimneys, hatches. Measured on the roof surface, looking up the slope. Each material can deduct them or not."))
+        }
+    }
+
+    private func addOpening() {
+        store.updateRoof(id) { $0.inputs.openings.append(RoofOpening()) }
+    }
+
+    private func removeOpening(_ n: Int) {
+        store.endEdit()
+        var list = inputs.openings
+        guard list.indices.contains(n) else { return }
+        list.remove(at: n)
+        store.updateRoof(id) { $0.inputs.openings = list }
+        store.setOpeningKeys(list)
     }
 
     private func planes(_ m: RoofModel) -> some View {
@@ -843,129 +900,6 @@ extension CalculatorStore {
         m.starterOnRakes = UserDefaults.standard.bool(forKey: "rm.starterRakes")
         m.dripOnRakes = UserDefaults.standard.object(forKey: "rm.dripRakes") as? Bool ?? true
         return m
-    }
-}
-
-struct RoofMaterialsView: View {
-    @Environment(CalculatorStore.self) private var store
-    let projectID: UUID?
-    @State private var chosen: UUID?
-    @AppStorage("rm.starterRakes") private var starterOnRakes = false
-    @AppStorage("rm.dripRakes") private var dripOnRakes = true
-    @State private var showSettings = false
-
-    private func v(_ k: String) -> Double? { store.toolValues[k]?.value }
-    private var roofID: UUID? { projectID ?? chosen }
-    private var model: RoofModel? {
-        guard let id = roofID, let p = store.roofProjects.first(where: { $0.id == id }) else { return nil }
-        return RoofModel.make(p.inputs).0
-    }
-    private var areaKey: String { store.isMetric ? "rq.sqm" : "rq.sqft" }
-
-    private var manual: RoofMaterials? {
-        guard let a = v(areaKey) else { return nil }
-        let sqIn = store.isMetric ? a / 0.00064516 : a * 144
-        return RoofMaterials.make(area: sqIn, eaves: v("rq.eave").map { [$0] } ?? [], rakes: v("rq.rake").map { [$0] } ?? [],
-                                  ridges: v("rq.cap") ?? 0, hips: 0, store.roofMaterialSettings)
-    }
-
-    private var settingFields: [ToolField] {
-        [ToolField(key: "rm.sw", title: tx("Sheet width")), ToolField(key: "rm.sl", title: tx("Sheet length")),
-         ToolField(key: "rm.waste", title: tx("Sheathing waste %"), kind: .number),
-         ToolField(key: "rm.bps", title: tx("Bundles per square"), kind: .number),
-         ToolField(key: "rm.swaste", title: tx("Shingle waste %"), kind: .number),
-         ToolField(key: "rm.starter", title: tx("Starter, length per bundle")),
-         ToolField(key: "rm.cap", title: tx("Hip & ridge cap, length per bundle")),
-         ToolField(key: "rm.drip", title: tx("Drip edge piece")), ToolField(key: "rm.dripo", title: tx("Drip edge overlap"))]
-    }
-
-    private var fields: [ToolField] {
-        (roofID == nil ? [ToolField(key: areaKey, title: tx("Sloped roof area"), kind: .number),
-                          ToolField(key: "rq.eave", title: tx("Eaves, total")), ToolField(key: "rq.rake", title: tx("Rakes, total")),
-                          ToolField(key: "rq.cap", title: tx("Ridges and hips, total"))] : []) + settingFields
-    }
-
-    var body: some View {
-        let mats = model.flatMap { RoofMaterials.make($0, store.roofMaterialSettings) } ?? (roofID == nil ? manual : nil)
-        Form {
-            Section {
-                SystemPicker()
-                if projectID == nil {
-                    Picker(tx("Roof"), selection: $chosen) {
-                        Text(tx("Enter the area")).tag(UUID?.none)
-                        ForEach(store.roofProjects) { Text($0.name).tag(UUID?.some($0.id)) }
-                    }
-                    .pickerStyle(.menu)
-                }
-                if roofID == nil {
-                    MeasureField(title: tx("Sloped roof area"), key: areaKey, kind: .number, suffix: store.isMetric ? " m²" : " ft²")
-                    MeasureField(title: tx("Eaves, total"), key: "rq.eave", placeholder: "0")
-                    MeasureField(title: tx("Rakes, total"), key: "rq.rake", placeholder: "0")
-                    MeasureField(title: tx("Ridges and hips, total"), key: "rq.cap", placeholder: "0")
-                } else if let model {
-                    CopyRow(title: tx("Sloped roof area"), value: store.area(model.totalArea))
-                } else {
-                    Text(tx("Finish this roof's measurements first.")).foregroundStyle(.secondary)
-                }
-            } header: { Text(tx("Roof")) } footer: {
-                if roofID == nil { Text(tx("Or pick a roof project: its area and edges come straight from the roof.")) }
-            }
-            if let mats { results(mats) }
-            Section {
-                DisclosureGroup(isExpanded: $showSettings) {
-                    ForEach(settingFields, id: \.key) { f in
-                        MeasureField(title: f.title, key: f.key, kind: f.kind, placeholder: placeholder(f.key))
-                    }
-                    Toggle(tx("Starter on rakes too"), isOn: $starterOnRakes)
-                    Toggle(tx("Drip edge on rakes too"), isOn: $dripOnRakes)
-                } label: { Text(tx("Products and waste")) }
-            } footer: {
-                Text(tx("Use the coverage printed on your products. Starter and caps are only counted when you enter their coverage."))
-            }
-        }
-        .navigationTitle(tx("Materials"))
-        .charcoalBackground()
-        .toolKeypad(fields)
-        .onDisappear { store.toolEdit = nil }
-    }
-
-    private func placeholder(_ key: String) -> String {
-        let m = store.roofMaterialSettings
-        switch key {
-        case "rm.sw": return store.length(m.sheetWidth)
-        case "rm.sl": return store.length(m.sheetLength)
-        case "rm.waste": return store.number(m.sheetWaste) + " %"
-        case "rm.bps": return store.number(m.bundlesPerSquare)
-        case "rm.swaste": return store.number(m.shingleWaste) + " %"
-        case "rm.drip": return store.length(m.dripLength)
-        default: return tx("Not counted")
-        }
-    }
-
-    private func results(_ m: RoofMaterials) -> some View {
-        Group {
-            Section {
-                CopyRow(title: tx("Sheathing sheets"), value: "\(m.sheets)", big: true)
-                CopyRow(title: tx("Minimum, no waste"), value: "\(m.sheetsMinimum)")
-                CopyRow(title: tx("Sheet"), value: store.length(store.roofMaterialSettings.sheetWidth) + " × " + store.length(store.roofMaterialSettings.sheetLength))
-            } header: { Text(tx("Plywood / OSB")) } footer: {
-                Text(tx("Area estimate, not a panel layout: cuts at hips, valleys and openings can need more."))
-            }
-            Section {
-                CopyRow(title: tx("Field shingle bundles"), value: "\(m.fieldBundles)", big: true)
-                CopyRow(title: tx("Roofing squares"), value: store.number(m.squares, places: 2))
-                CopyRow(title: tx("Starter strip"), value: store.length(m.starterLength) + (m.starterBundles.map { " · " + tx("{0} bundles", "\($0)") } ?? ""))
-                CopyRow(title: tx("Hip & ridge cap"), value: store.length(m.capLength) + (m.capBundles.map { " · " + tx("{0} bundles", "\($0)") } ?? ""))
-            } header: { Text(tx("Asphalt shingles")) } footer: {
-                Text(tx("Starter and caps are separate from the field shingles. Check that the product is approved for this pitch."))
-            }
-            Section {
-                CopyRow(title: tx("Drip edge pieces"), value: m.dripPieces.map { "\($0)" } ?? "—", big: true)
-                CopyRow(title: tx("Drip edge length"), value: store.length(m.dripLength))
-            } header: { Text(tx("Drip edge")) } footer: {
-                Text(tx("Each edge starts with a new piece."))
-            }
-        }
     }
 }
 

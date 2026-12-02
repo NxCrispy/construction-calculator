@@ -34,6 +34,8 @@ struct RoofInputs: Codable, Equatable {
     var backHeight: Double?
     /// Skylights, chimneys…: rectangles on the sloped surface of a plane.
     var openings: [RoofOpening] = []
+    /// Where the roof meets a wall (for wall flashing), measured along it.
+    var wallFlashing: Double = 0
 
     /// The pitch used: typed, or from the two wall heights (rise per 12 of the outside-to-outside depth).
     var effectivePitch: Double? {
@@ -344,6 +346,7 @@ extension RoofInputs {
         frontHeight = try c.decodeIfPresent(Double.self, forKey: .frontHeight)
         backHeight = try c.decodeIfPresent(Double.self, forKey: .backHeight)
         openings = (try? c.decodeIfPresent([RoofOpening].self, forKey: .openings)) ?? []
+        wallFlashing = (try? c.decodeIfPresent(Double.self, forKey: .wallFlashing)) ?? 0
     }
 }
 

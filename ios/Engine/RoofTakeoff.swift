@@ -81,7 +81,7 @@ struct RoofTakeoff: Equatable {
         if s.sheathingLayout, let layout = SheathingLayout.make(model, framing: framing, rafterThickness: detail?.rafter.thickness ?? 1.5,
                                                                  spacing: detail?.spacingValue ?? 16, s.sheathing) {
             lines.append(TakeoffLine(id: "sheathing", title: "Sheathing sheets", quantity: layout.sheets, unit: .sheets, length: nil, area: sheathArea,
-                                     note: "Panel layout: \(layout.fullPanels) full, \(layout.cutPieces) cut"))
+                                     note: "Panel layout"))
             if s.clipsPerSpan > 0, let detail, detail.spacingValue > 0 {
                 // A clip in each rafter bay along every edge between two rows.
                 var spans = 0.0

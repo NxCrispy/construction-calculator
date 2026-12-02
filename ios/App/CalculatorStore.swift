@@ -230,7 +230,7 @@ final class CalculatorStore {
         ("rp.L", \.length), ("rp.W", \.width), ("rp.p", \.pitch), ("rp.p2", \.pitch2),
         ("rp.hf", \.frontHeight), ("rp.hb", \.backHeight)]
     static let roofFixedKeys: [(key: String, path: WritableKeyPath<RoofInputs, Double>)] = [
-        ("rp.d", \.plateDifference), ("rp.e1", \.eave1), ("rp.e2", \.eave2), ("rp.g1", \.gable1), ("rp.g2", \.gable2)]
+        ("rp.d", \.plateDifference), ("rp.e1", \.eave1), ("rp.e2", \.eave2), ("rp.g1", \.gable1), ("rp.g2", \.gable2), ("rp.wf", \.wallFlashing)]
 
     static let framingKeys: [(key: String, path: WritableKeyPath<FramingDetail, Double?>)] = [
         ("rp.f.ridge", \.ridgeThickness), ("rp.f.seat", \.seat), ("rp.f.notch", \.maxNotch), ("rp.f.sp", \.spacing),
@@ -254,11 +254,22 @@ final class CalculatorStore {
         for (k, path) in Self.roofKeys { if let v = p.inputs[keyPath: path] { toolValues[k] = Quantity(value: v, dimension: k.hasPrefix("rp.p") ? 0 : 1) } }
         for (k, path) in Self.roofFixedKeys where p.inputs[keyPath: path] != 0 { toolValues[k] = Quantity(value: p.inputs[keyPath: path], dimension: 1) }
         for (k, path) in Self.framingKeys { if let v = p.framing[keyPath: path] { toolValues[k] = Quantity(value: v, dimension: 1) } }
+        setOpeningKeys(p.inputs.openings)
         let f = p.framing
         for (k, v) in [("rp.f.rt", f.rafter.thickness), ("rp.f.rd", f.rafter.depth), ("rp.f.ht", f.hip.thickness), ("rp.f.hd", f.hip.depth)] {
             toolValues[k] = Quantity(value: v, dimension: 1)
         }
         loadedRoof = id
+    }
+
+    /// Puts openings' sizes in their boxes (rp.o<n>.w / h / l / e).
+    func setOpeningKeys(_ openings: [RoofOpening]) {
+        toolValues = toolValues.filter { !$0.key.hasPrefix("rp.o") }
+        for (n, o) in openings.enumerated() {
+            for (k, v) in [("w", o.width), ("h", o.height), ("l", o.fromLeft), ("e", o.fromEave)] where v != 0 {
+                toolValues["rp.o\(n).\(k)"] = Quantity(value: v, dimension: 1)
+            }
+        }
     }
 
     func updateRoof(_ id: UUID, _ change: (inout RoofProject) -> Void) {

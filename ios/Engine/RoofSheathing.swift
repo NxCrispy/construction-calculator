@@ -176,7 +176,7 @@ struct SheathingLayout: Equatable {
             let base = rafters.last(where: { $0 <= b.u0 + s.sheetLength + 1e-9 && $0 > b.u0 + 1e-9 }) ?? (b.u0 + L)
             let shift = s.stagger ? (spacing > 0 ? (s.sheetLength / 2 / spacing).rounded() * spacing : s.sheetLength / 2) : 0
             var pieces: [SheathingPiece] = []
-            var unsupported: [(Int, Double)] = []
+            var unsupported: [(row: Int, u: Double)] = []
             var row = 0
             var v0 = b.v0
             while v0 < b.v1 - 1e-6 {
@@ -210,7 +210,7 @@ struct SheathingLayout: Equatable {
                     for j in joints {
                         let left = RoofGeometry2D.clip(poly, u0: j - 1, u1: j, v0: v0, v1: v1), right = RoofGeometry2D.clip(poly, u0: j, u1: j + 1, v0: v0, v1: v1)
                         guard RoofGeometry2D.area(left) > 1e-3, RoofGeometry2D.area(right) > 1e-3 else { continue }
-                        if !rafters.contains(where: { abs($0 - j) <= rafterThickness / 2 - 1.0 / 16 + 1e-9 }) { unsupported.append((row + 1, j)) }
+                        if !rafters.contains(where: { abs($0 - j) <= rafterThickness / 2 - 1.0 / 16 + 1e-9 }) { unsupported.append((row: row + 1, u: j)) }
                     }
                 }
                 v0 += H

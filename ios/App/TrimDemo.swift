@@ -412,6 +412,17 @@ struct NavDemoRoot: View {
         if screen == "nav-roof-framing" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.loadRoof(hip); store.roofRouteRequest = .framing(hip) }
         }
+        if screen == "nav-roof-mat" {
+            UserDefaults.standard.set(true, forKey: "rmf.ice"); UserDefaults.standard.set(true, forKey: "rmf.ridgevent")
+            store.toolValues["rm.$.sheathing"] = Quantity(value: 24.5, dimension: 0)
+            store.toolValues["rm.$.shingles"] = Quantity(value: 39.99, dimension: 0)
+            store.toolValues["rm.tax"] = Quantity(value: 14.975, dimension: 0)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.roofRouteRequest = .materials(gable) }
+        }
+        if screen == "nav-roof-sheath" {
+            UserDefaults.standard.set(true, forKey: "rmf.layout")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.roofRouteRequest = .sheathing(hip) }
+        }
         if screen == "nav-roof-rafter" {
             for (k, v, dim) in [("rc.p", 6.0, 0), ("rc.run", 144, 1), ("rc.over", 18, 1)] { store.toolValues[k] = Quantity(value: v, dimension: dim) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.roofRouteRequest = .rafters }
