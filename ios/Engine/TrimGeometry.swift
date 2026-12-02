@@ -280,7 +280,9 @@ extension TrimProfile {
         guard anchor == .end else { return }
         let after = geo(t, r)
         heading += before.directions[i] - after.directions[i]
-        start = start + (before.points[i] - geo(t, r).points[i])
+        // Line up the far end: section i and everything after it are one rigid piece (a fold back moves the
+        // corner point to the middle of the fold, so the corner itself isn't the right point to match).
+        if let keep = before.points.last, let now = geo(t, r).points.last { start = start + (keep - now) }
     }
 
     /// Adds a section after the last one.
