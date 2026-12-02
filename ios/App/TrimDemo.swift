@@ -408,5 +408,12 @@ struct NavDemoRoot: View {
         store.switchTool(to: .pitch)
         let open = ["nav-roof-plan": gable, "nav-roof-3d": hip, "nav-roof-section": asym][screen]
         if let open { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.openRoofRequest = open } }
+        if screen == "nav-roof-framing" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.loadRoof(hip); store.roofRouteRequest = .framing(hip) }
+        }
+        if screen == "nav-roof-rafter" {
+            for (k, v, dim) in [("rc.p", 6.0, 0), ("rc.run", 144, 1), ("rc.over", 18, 1)] { store.toolValues[k] = Quantity(value: v, dimension: dim) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.roofRouteRequest = .rafters }
+        }
     }
 }

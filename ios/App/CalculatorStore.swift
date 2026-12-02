@@ -223,11 +223,17 @@ final class CalculatorStore {
     var openPitchSlope = false
     /// A roof project for Roof Builder to open.
     var openRoofRequest: UUID?
+    /// A Roof Builder screen to open (framing, rafters…).
+    var roofRouteRequest: RoofRoute?
 
     static let roofKeys: [(key: String, path: WritableKeyPath<RoofInputs, Double?>)] = [
         ("rp.L", \.length), ("rp.W", \.width), ("rp.p", \.pitch), ("rp.p2", \.pitch2)]
     static let roofFixedKeys: [(key: String, path: WritableKeyPath<RoofInputs, Double>)] = [
         ("rp.d", \.plateDifference), ("rp.e1", \.eave1), ("rp.e2", \.eave2), ("rp.g1", \.gable1), ("rp.g2", \.gable2)]
+
+    static let framingKeys: [(key: String, path: WritableKeyPath<FramingDetail, Double?>)] = [
+        ("rp.f.ridge", \.ridgeThickness), ("rp.f.seat", \.seat), ("rp.f.notch", \.maxNotch), ("rp.f.sp", \.spacing),
+        ("rp.f.first", \.firstCentre), ("rp.f.kerf", \.kerf), ("rp.f.trim", \.endTrim)]
 
     @discardableResult
     func newRoof(_ template: RoofTemplate) -> UUID {
@@ -246,6 +252,11 @@ final class CalculatorStore {
         toolValues = toolValues.filter { !$0.key.hasPrefix("rp.") }
         for (k, path) in Self.roofKeys { if let v = p.inputs[keyPath: path] { toolValues[k] = Quantity(value: v, dimension: k.hasPrefix("rp.p") ? 0 : 1) } }
         for (k, path) in Self.roofFixedKeys where p.inputs[keyPath: path] != 0 { toolValues[k] = Quantity(value: p.inputs[keyPath: path], dimension: 1) }
+        for (k, path) in Self.framingKeys { if let v = p.framing[keyPath: path] { toolValues[k] = Quantity(value: v, dimension: 1) } }
+        let f = p.framing
+        for (k, v) in [("rp.f.rt", f.rafter.thickness), ("rp.f.rd", f.rafter.depth), ("rp.f.ht", f.hip.thickness), ("rp.f.hd", f.hip.depth)] {
+            toolValues[k] = Quantity(value: v, dimension: 1)
+        }
         loadedRoof = id
     }
 

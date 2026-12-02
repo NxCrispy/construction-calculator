@@ -8,6 +8,9 @@ enum RoofRoute: Hashable {
     case project(UUID)
     case materials(UUID?)
     case projects
+    case framing(UUID)
+    case framingPick
+    case rafters
 }
 
 extension RoofTemplate {
@@ -39,6 +42,8 @@ struct RoofBuilderView: View {
     @State private var opened: UUID?
     @State private var showPitch = false
     @State private var showMaterials = false
+    @State private var showFramingPick = false
+    @State private var routed: RoofRoute?
 
     var body: some View {
         List {
@@ -60,8 +65,10 @@ struct RoofBuilderView: View {
             Section {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     Button { showPitch = true } label: { tile(tx("Pitch & slope"), tx("Quick geometry"), "angle", ready: true) }
-                    tile(tx("Rafters & cuts"), tx("Member details"), "ruler", ready: false)
-                    tile(tx("Roof framing"), tx("Plan & layout"), "square.split.diagonal.2x2", ready: false)
+                    NavigationLink(value: RoofRoute.rafters) { tile(tx("Rafters & cuts"), tx("Member details"), "ruler", ready: true) }
+                    Button { if store.roofProjects.isEmpty { choosing = true } else { showFramingPick = true } } label: {
+                        tile(tx("Roof framing"), tx("Plan & layout"), "square.split.diagonal.2x2", ready: true)
+                    }
                     tile(tx("Trusses"), tx("Placement schedule"), "triangle", ready: false)
                     Button { showMaterials = true } label: { tile(tx("Materials"), tx("Area & quick estimate"), "square.stack.3d.up", ready: true) }
                     tile(tx("Import blueprint"), tx("PDF or image"), "doc.viewfinder", ready: false)
@@ -89,11 +96,15 @@ struct RoofBuilderView: View {
             case .project(let id): RoofProjectView(id: id)
             case .materials(let id): RoofMaterialsView(projectID: id)
             case .projects: RoofProjectsView()
+            case .framing(let id): RoofFramingView(id: id)
+            case .framingPick: RoofProjectsView(framing: true)
+            case .rafters: RafterCalculatorView()
             }
         }
         .navigationDestination(item: $opened) { RoofProjectView(id: $0) }
         .navigationDestination(isPresented: $showPitch) { PitchTool() }
         .navigationDestination(isPresented: $showMaterials) { RoofMaterialsView(projectID: nil) }
+        .navigationDestination(isPresented: $showFramingPick) { RoofProjectsView(framing: true) }
         .sheet(isPresented: $choosing) {
             RoofTemplatePicker { template in
                 choosing = false
@@ -104,6 +115,18 @@ struct RoofBuilderView: View {
         .onAppear(perform: requested)
         .onChange(of: store.openPitchSlope) { requested() }
         .onChange(of: store.openRoofRequest) { requested() }
+        .onChange(of: store.roofRouteRequest) { requested() }
+        .navigationDestination(item: $routed) { route in
+            switch route {
+            case .pitch: PitchTool()
+            case .project(let id): RoofProjectView(id: id)
+            case .materials(let id): RoofMaterialsView(projectID: id)
+            case .projects: RoofProjectsView()
+            case .framing(let id): RoofFramingView(id: id)
+            case .framingPick: RoofProjectsView(framing: true)
+            case .rafters: RafterCalculatorView()
+            }
+        }
     }
 
     /// History opening a Pitch & slope calculation, or "open this roof project".
@@ -115,6 +138,10 @@ struct RoofBuilderView: View {
         if let id = store.openRoofRequest {
             store.openRoofRequest = nil
             opened = id
+        }
+        if let r = store.roofRouteRequest {
+            store.roofRouteRequest = nil
+            routed = r
         }
     }
 
@@ -336,6 +363,16 @@ struct RoofProjectView: View {
                 planes(model)
                 edgesAndRafters(model)
                 Section {
+                    NavigationLink(value: RoofRoute.framing(id)) {
+                        HStack {
+                            Label(tx("Framing"), systemImage: "square.split.diagonal.2x2")
+                            Spacer()
+                            if let p = project {
+                                let f = RoofFraming.make(model, p.framing)
+                                Text(tx("{0} pieces", "\(f.members.count)")).foregroundStyle(Color.brand).font(.callout)
+                            }
+                        }
+                    }
                     NavigationLink(value: RoofRoute.materials(id)) {
                         HStack {
                             Label(tx("Materials"), systemImage: "square.stack.3d.up")
@@ -346,7 +383,7 @@ struct RoofProjectView: View {
                         }
                     }
                 } footer: {
-                    Text(tx("Framing, cut lists and blueprints come in the next updates and will use this same roof."))
+                    Text(tx("Framing and materials use this same roof: change a measurement and they follow."))
                 }
             }
         }
@@ -545,7 +582,7 @@ struct RoofDrawing: View {
     let aspect = 1.6
 
     /// Fits points (u right, v up) into the drawing with room `pad` around for measurements.
-    private struct Fit {
+    struct Fit {
         let s, ox, oy, aspect: Double
         init(_ pts: [(Double, Double)], pad: (l: Double, r: Double, b: Double, t: Double), aspect: Double) {
             let minU = (pts.map(\.0).min() ?? 0) - pad.l, maxU = (pts.map(\.0).max() ?? 1) + pad.r
@@ -888,13 +925,15 @@ struct RoofMaterialsView: View {
 
 struct RoofProjectsView: View {
     @Environment(CalculatorStore.self) private var store
+    /// Picking a roof to frame.
+    var framing = false
     @State private var renaming: RoofProject?
     @State private var newName = ""
 
     var body: some View {
         List {
             ForEach(store.roofProjects) { p in
-                NavigationLink(value: RoofRoute.project(p.id)) { RoofProjectRow(project: p) }
+                NavigationLink(value: framing ? RoofRoute.framing(p.id) : RoofRoute.project(p.id)) { RoofProjectRow(project: p) }
                     .contextMenu {
                         Button(tx("Rename"), systemImage: "pencil") { newName = p.name; renaming = p }
                         Button(tx("Duplicate"), systemImage: "plus.square.on.square") { store.duplicateRoof(p.id) }
@@ -903,7 +942,7 @@ struct RoofProjectsView: View {
             }
             .onDelete { offsets in offsets.map { store.roofProjects[$0].id }.forEach { store.deleteRoof($0) } }
         }
-        .navigationTitle(tx("Saved roof projects"))
+        .navigationTitle(framing ? tx("Roof to frame") : tx("Saved roof projects"))
         .charcoalBackground()
         .alert(tx("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(tx("Name"), text: $newName)

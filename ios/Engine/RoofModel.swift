@@ -300,6 +300,8 @@ struct RoofProject: Codable, Identifiable, Equatable {
     /// Different overhang on each eave / each gable end.
     var splitEaves = false
     var splitGables = false
+    /// How it's framed (lumber, ridge, birdsmouth, spacing, stock).
+    var framing = FramingDetail()
 
     init(name: String, inputs: RoofInputs = RoofInputs()) {
         self.name = name
@@ -335,5 +337,6 @@ extension RoofProject {
         inputs = try c.decodeIfPresent(RoofInputs.self, forKey: .inputs) ?? RoofInputs()
         splitEaves = try c.decodeIfPresent(Bool.self, forKey: .splitEaves) ?? false
         splitGables = try c.decodeIfPresent(Bool.self, forKey: .splitGables) ?? false
+        framing = (try? c.decodeIfPresent(FramingDetail.self, forKey: .framing)) ?? FramingDetail()
     }
 }

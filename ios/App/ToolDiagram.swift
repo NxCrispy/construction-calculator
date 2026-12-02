@@ -18,6 +18,8 @@ struct DiagramLabel: Identifiable {
     var prefill: Quantity?
     /// Answers only: show just the number, no name (when the list below already says what it is).
     var bare = false
+    /// Answers you can tap to copy (roof drawings): the value to copy.
+    var copy: Quantity?
 }
 
 extension CalculatorStore {
@@ -136,6 +138,10 @@ struct ToolDiagram: View {
                 ForEach(Array(labels.enumerated()), id: \.element.id) { index, label in
                     let editing = label.editKey != nil && store.toolEdit?.key == label.editKey
                     Button {
+                        if label.editKey == nil, let q = label.copy, let text = label.value {
+                            store.copyMeasure(text, q)
+                            return
+                        }
                         if let key = label.editKey {
                             if store.toolEdit?.key != key, let prefill = label.prefill { store.toolValues[key] = prefill }
                             store.beginEdit(key, title: label.title, kind: label.kind)
@@ -144,7 +150,7 @@ struct ToolDiagram: View {
                         DiagramChip(label: label, editing: editing, liveText: editing ? store.toolEditText : "")
                     }
                     .buttonStyle(.plain)
-                    .allowsHitTesting(label.editKey != nil)
+                    .allowsHitTesting(label.editKey != nil || label.copy != nil)
                     .position(x: points[index].x * geo.size.width, y: points[index].y * geo.size.height)
                     .zIndex(editing ? 1 : 0)
                     .accessibilityLabel("\(label.title): \(label.value ?? "not set")")
