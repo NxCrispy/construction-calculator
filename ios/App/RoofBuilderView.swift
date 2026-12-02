@@ -668,10 +668,11 @@ struct RoofDrawing: View {
             }
             if let lo = hits.min(by: { $0.y < $1.y }), let hi = hits.max(by: { $0.y < $1.y }), hi.y - lo.y > 1e-9 { segs.append((p.id, lo, hi)) }
         }
-        let pts = segs.flatMap { [project($0.1), project($0.2)] } + [(0, 0), (model.width, 0)]
+        var pts: [(Double, Double)] = [(0, 0), (model.width, 0)]
+        for (_, lo, hi) in segs { pts.append(project(lo)); pts.append(project(hi)) }
         let f = Fit(pts, pad: (d * 0.4, d * 1.3, d * 1.5, d * 0.5), aspect: aspect)
         let top = model.ridgeHeight
-        let farY = model.inputs.template == .shed ? model.width : (model.inputs.template == .asymGable || model.inputs.template == .gable ? model.width : model.width)
+        let farY = model.width
         let d2 = model.inputs.template == .asymGable ? model.inputs.plateDifference : 0
         let wallRight = model.inputs.template == .shed ? model.ridgeHeight : d2
         var labels: [DiagramLabel] = []
