@@ -83,6 +83,20 @@ func runRoofModelTests() {
     var mm = RoofInputs(); mm.length = 9000 / 25.4; mm.width = 6000 / 25.4; mm.pitch = 4
     check(n(RoofModel.make(mm).0.map { $0.totalArea * 25.4 * 25.4 / 1e6 }, 54 * (1 + 1.0 / 9).squareRoot()), "roof model: metric gable m²")
 
+    // Single-slope room from its walls: 8' front, 10' back, 12' deep → 2/12, 2' rise.
+    var sw = RoofInputs(); sw.template = .shed; sw.length = 192; sw.width = 144; sw.pitchFromWalls = true
+    sw.frontHeight = 96; sw.backHeight = 120
+    if let m = RoofModel.make(sw).0 {
+        check(n(m.planes[0].pitch, 2) && n(m.ridgeHeight, 24), "roof model: pitch from wall heights 2/12")
+        check(n(m.totalArea, 192 * (144 * 144 + 24 * 24).squareRoot()), "roof model: shed from walls area")
+        let cut = RafterCut.shed(run: 144, pitch: m.planes[0].pitch, low: 0, high: 0, detail: FramingDetail())
+        check(n(cut.lineLength, (144 * 144 + 24 * 24).squareRoot()), "roof model: shed rafter over the walls")
+    } else { check(false, "roof model: shed from walls builds") }
+    sw.backHeight = 90
+    check(RoofModel.make(sw).1 == .backLower, "roof model: back wall lower than the front refused")
+    sw.backHeight = nil
+    check(RoofModel.make(sw).1 == .missing, "roof model: shed waits for both heights")
+
     // Missing and invalid input.
     check(RoofModel.make(RoofInputs()).1 == .missing, "roof model: nothing entered")
     var z = g; z.width = 0

@@ -403,10 +403,11 @@ struct NavDemoRoot: View {
         let hip = make(.hip, "Chalet") { $0.length = 480; $0.width = 288; $0.pitch = 6; $0.eave1 = 18 }
         let asym = make(.asymGable, "Atelier") { $0.length = 360; $0.width = 288; $0.pitch = 6; $0.pitch2 = 12; $0.eave1 = 12; $0.eave2 = 12 }
         let gable = make(.gable, "Garage") { $0.length = 480; $0.width = 288; $0.pitch = 6; $0.eave1 = 18; $0.eave2 = 18; $0.gable1 = 12; $0.gable2 = 12 }
-        let view = ["nav-roof-plan": "plan", "nav-roof-3d": "iso", "nav-roof-section": "section"][screen] ?? "plan"
+        let room = make(.shed, "Solarium") { $0.length = 192; $0.width = 144; $0.pitchFromWalls = true; $0.frontHeight = 96; $0.backHeight = 120; $0.eave1 = 12; $0.eave2 = 12 }
+        let view = ["nav-roof-plan": "plan", "nav-roof-3d": "iso", "nav-roof-section": "section", "nav-roof-shed": "section"][screen] ?? "plan"
         UserDefaults.standard.set(view, forKey: "roof.view")
         store.switchTool(to: .pitch)
-        let open = ["nav-roof-plan": gable, "nav-roof-3d": hip, "nav-roof-section": asym][screen]
+        let open = ["nav-roof-plan": gable, "nav-roof-3d": hip, "nav-roof-section": asym, "nav-roof-shed": room][screen]
         if let open { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.openRoofRequest = open } }
         if screen == "nav-roof-framing" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.loadRoof(hip); store.roofRouteRequest = .framing(hip) }

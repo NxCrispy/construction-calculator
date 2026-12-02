@@ -137,6 +137,18 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Front and back wall length": "Longueur des murs avant et arrière",
+        "Depth, front to back (outside)": "Profondeur, de l'avant à l'arrière (extérieur)",
+        "Front wall height (low)": "Hauteur du mur avant (bas)",
+        "Back wall height (high)": "Hauteur du mur arrière (haut)",
+        "Slope from": "Pente selon",
+        "Wall heights": "Hauteurs des murs",
+        "Wall heights to the top of the top plates. The rafters sit on both walls at the same height above plate.": "Hauteurs des murs jusqu'au dessus des sablières. Les chevrons s'appuient sur les deux murs à la même hauteur au-dessus de la sablière.",
+        "Back wall higher by": "Mur arrière plus haut de",
+        "Frame the side walls": "Charpenter les murs de côté",
+        "Enter the wall heights to frame the side walls.": "Entrez les hauteurs des murs pour charpenter les murs de côté.",
+        "Opens Wall framing with a rake wall from {0} to {1} over {2}. Shorten it if the front and back walls run past.": "Ouvre Charpente de mur avec un mur en pente de {0} à {1} sur {2}. Raccourcissez-le si les murs avant et arrière passent devant.",
+        "The back wall must be the high one: it's lower than the front wall.": "Le mur arrière doit être le plus haut : il est plus bas que le mur avant.",
         "A rafter flush with each gable end, the rest on centres from the end you pick.": "Un chevron à fleur de chaque pignon, les autres aux centres depuis le bout choisi.",
         "Actual sizes are used for every cut. The size itself must come from your span tables or engineer.": "Les dimensions réelles servent à chaque coupe. La grosseur elle-même doit venir de vos tables de portée ou de l'ingénieur.",
         "Against the ridge end": "Contre le bout du faîtage",

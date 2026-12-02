@@ -296,12 +296,15 @@ struct RoofProjectView: View {
     private func v(_ k: String) -> Double? { store.toolValues[k]?.value }
     private var template: RoofTemplate { project?.inputs.template ?? .gable }
     private var gableType: Bool { template == .gable || template == .asymGable }
+    private var fromWalls: Bool { template == .shed && project?.inputs.pitchFromWalls == true }
 
     /// The project's measurements, read from the boxes.
     private var inputs: RoofInputs {
         var i = RoofInputs()
         i.template = template
         i.length = v("rp.L"); i.width = v("rp.W"); i.pitch = v("rp.p"); i.pitch2 = v("rp.p2")
+        i.pitchFromWalls = template == .shed && project?.inputs.pitchFromWalls == true
+        i.frontHeight = v("rp.hf"); i.backHeight = v("rp.hb")
         i.plateDifference = v("rp.d") ?? 0
         i.eave1 = v("rp.e1") ?? 0
         i.eave2 = template == .shed || project?.splitEaves == true ? (v("rp.e2") ?? 0) : i.eave1
@@ -312,9 +315,15 @@ struct RoofProjectView: View {
 
     private var fields: [ToolField] {
         var f: [ToolField] = []
-        if template != .pyramid { f.append(ToolField(key: "rp.L", title: tx("Building length"))) }
-        f.append(ToolField(key: "rp.W", title: template == .pyramid ? tx("Building width (square)") : (template == .shed ? tx("Building width (run)") : tx("Building width"))))
-        f.append(ToolField(key: "rp.p", title: template == .asymGable ? tx("Pitch, side 1") : tx("Pitch (per 12)"), kind: .number))
+        if template != .pyramid { f.append(ToolField(key: "rp.L", title: fromWalls ? tx("Front and back wall length") : tx("Building length"))) }
+        f.append(ToolField(key: "rp.W", title: template == .pyramid ? tx("Building width (square)")
+                           : (fromWalls ? tx("Depth, front to back (outside)") : (template == .shed ? tx("Building width (run)") : tx("Building width")))))
+        if fromWalls {
+            f.append(ToolField(key: "rp.hf", title: tx("Front wall height (low)")))
+            f.append(ToolField(key: "rp.hb", title: tx("Back wall height (high)")))
+        } else {
+            f.append(ToolField(key: "rp.p", title: template == .asymGable ? tx("Pitch, side 1") : tx("Pitch (per 12)"), kind: .number))
+        }
         if template == .asymGable {
             f.append(ToolField(key: "rp.p2", title: tx("Pitch, side 2"), kind: .number))
             f.append(ToolField(key: "rp.d", title: tx("Side 2 plate higher by")))
@@ -362,6 +371,7 @@ struct RoofProjectView: View {
                 results(model)
                 planes(model)
                 edgesAndRafters(model)
+                if template == .shed { sideWalls(m: model) }
                 Section {
                     NavigationLink(value: RoofRoute.framing(id)) {
                         HStack {
@@ -427,11 +437,18 @@ struct RoofProjectView: View {
                 ForEach(RoofTemplate.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.menu)
+            if template == .shed {
+                Picker(tx("Slope from"), selection: Binding(get: { fromWalls }, set: { on in store.updateRoof(id) { $0.inputs.pitchFromWalls = on } })) {
+                    Text(tx("Pitch")).tag(false)
+                    Text(tx("Wall heights")).tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
             ForEach(fields.filter { !$0.key.hasPrefix("rp.e") && !$0.key.hasPrefix("rp.g") }, id: \.key) { f in
                 MeasureField(title: f.title, key: f.key, kind: f.kind, suffix: f.kind == .number ? " / 12" : "",
                              placeholder: f.key == "rp.d" ? "0" : tx("Enter"))
             }
-            PitchPresets(key: "rp.p")
+            if !fromWalls { PitchPresets(key: "rp.p") }
             if let issue, issue != .missing {
                 Label(tx(issue.rawValue), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.red)
             }
@@ -440,6 +457,8 @@ struct RoofProjectView: View {
                 Text(tx("Equal pitches on every side. Unequal hip pitches come with the advanced geometry."))
             } else if template == .asymGable {
                 Text(tx("The ridge goes where both slopes meet. Wall plate difference: leave 0 if both walls are the same height."))
+            } else if fromWalls {
+                Text(tx("Wall heights to the top of the top plates. The rafters sit on both walls at the same height above plate."))
             }
         }
     }
@@ -468,9 +487,38 @@ struct RoofProjectView: View {
             }
             CopyRow(title: tx("Footprint"), value: store.area(m.footprint))
             CopyRow(title: tx("Roofing squares"), value: store.number(m.totalArea / 14_400, places: 2))
-            CopyRow(title: tx("Ridge height above plate"), value: store.length(m.ridgeHeight))
+            if template == .shed {
+                CopyRow(title: tx("Pitch"), value: store.number(m.planes[0].pitch, places: 3) + " / 12")
+                CopyRow(title: tx("Angle"), value: store.number(atan(m.planes[0].pitch / 12) * 180 / .pi, places: 2) + "°")
+                CopyRow(title: tx("Back wall higher by"), value: store.length(m.ridgeHeight))
+            } else {
+                CopyRow(title: tx("Ridge height above plate"), value: store.length(m.ridgeHeight))
+            }
             if template == .asymGable { CopyRow(title: tx("Ridge from wall 1"), value: store.length(m.ridgeOffset)) }
         } header: { Text(tx("Roof")) } footer: { Text(tx("Areas are the real sloped surface, overhangs included. Touch and hold to copy.")) }
+    }
+
+    /// The two side walls of a single-slope room are rake walls: front height to back height over the depth.
+    private func sideWalls(m: RoofModel) -> some View {
+        let low = inputs.frontHeight, high = inputs.backHeight ?? low.map { $0 + m.ridgeHeight }
+        return Section {
+            Button {
+                store.endEdit()
+                store.toolValues["wall.length"] = Quantity(value: m.width, dimension: 1)
+                if let low { store.toolValues["wall.low"] = Quantity(value: low, dimension: 1) }
+                if let high { store.toolValues["wall.high"] = Quantity(value: high, dimension: 1) }
+                UserDefaults.standard.set(WallKind.rake.rawValue, forKey: "wall.kind")
+                UserDefaults.standard.set(0, forKey: "wall.rakeMode")
+                store.switchTool(to: .rake)
+            } label: {
+                Label(tx("Frame the side walls"), systemImage: "house")
+            }
+            .disabled(low == nil)
+        } footer: {
+            Text(low == nil ? tx("Enter the wall heights to frame the side walls.")
+                 : tx("Opens Wall framing with a rake wall from {0} to {1} over {2}. Shorten it if the front and back walls run past.",
+                      store.length(low!), store.length(high!), store.length(m.width)))
+        }
     }
 
     private func planes(_ m: RoofModel) -> some View {
@@ -615,7 +663,7 @@ struct RoofDrawing: View {
     }
 
     private func planeLabel(_ p: RoofPlane, at point: Sketch.P) -> DiagramLabel {
-        if interactive && p.id == "A" { return store.inputLabel("rp.p", tx("Pitch"), point.0, point.1, kind: .number, suffix: " / 12") }
+        if interactive && p.id == "A" && !model.inputs.pitchFromWalls { return store.inputLabel("rp.p", tx("Pitch"), point.0, point.1, kind: .number, suffix: " / 12") }
         if interactive && p.id == "B" && model.inputs.template == .asymGable {
             return store.inputLabel("rp.p2", tx("Pitch"), point.0, point.1, kind: .number, suffix: " / 12")
         }

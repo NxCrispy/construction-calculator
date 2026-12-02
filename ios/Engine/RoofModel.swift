@@ -28,6 +28,17 @@ struct RoofInputs: Codable, Equatable {
     var eave2: Double = 0
     var gable1: Double = 0
     var gable2: Double = 0
+    /// Single slope: the pitch comes from the front (low) and back (high) wall heights over the depth.
+    var pitchFromWalls = false
+    var frontHeight: Double?
+    var backHeight: Double?
+
+    /// The pitch used: typed, or from the two wall heights (rise per 12 of the outside-to-outside depth).
+    var effectivePitch: Double? {
+        guard template == .shed, pitchFromWalls else { return pitch }
+        guard let f = frontHeight, let b = backHeight, let w = width, w > 0 else { return nil }
+        return 12 * (b - f) / w
+    }
 }
 
 enum RoofEdgeKind: String, Codable, CaseIterable {
@@ -64,6 +75,7 @@ enum RoofIssue2: String, Equatable {
     case flatGable = "A gable roof needs a pitch on at least one side."
     case noRidge = "These pitches and wall heights don't meet over the building. Check the pitches and the wall plate difference."
     case square = "A pyramid roof is square: one width for every side."
+    case backLower = "The back wall must be the high one: it's lower than the front wall."
 }
 
 struct RoofModel: Equatable {
@@ -137,7 +149,9 @@ struct RoofModel: Equatable {
 
     static func make(_ i: RoofInputs) -> (RoofModel?, RoofIssue2?) {
         let square = i.template == .pyramid
-        guard let L0 = square ? i.width : i.length, let W0 = i.width, let p1 = i.pitch else { return (nil, .missing) }
+        guard let L0 = square ? i.width : i.length, let W0 = i.width, let p1 = i.effectivePitch else { return (nil, .missing) }
+        if i.template == .shed && i.pitchFromWalls, (i.frontHeight ?? 0) < 0 || (i.backHeight ?? 0) < 0 { return (nil, .negative) }
+        if p1 < 0 && i.template == .shed && i.pitchFromWalls { return (nil, .backLower) }
         if i.template == .asymGable && i.pitch2 == nil { return (nil, .missing) }
         let p2 = i.template == .asymGable ? (i.pitch2 ?? 0) : p1
         guard L0 >= 0, W0 >= 0, p1 >= 0, p2 >= 0, i.eave1 >= 0, i.eave2 >= 0, i.gable1 >= 0, i.gable2 >= 0 else { return (nil, .negative) }
@@ -324,6 +338,9 @@ extension RoofInputs {
         eave2 = try c.decodeIfPresent(Double.self, forKey: .eave2) ?? 0
         gable1 = try c.decodeIfPresent(Double.self, forKey: .gable1) ?? 0
         gable2 = try c.decodeIfPresent(Double.self, forKey: .gable2) ?? 0
+        pitchFromWalls = try c.decodeIfPresent(Bool.self, forKey: .pitchFromWalls) ?? false
+        frontHeight = try c.decodeIfPresent(Double.self, forKey: .frontHeight)
+        backHeight = try c.decodeIfPresent(Double.self, forKey: .backHeight)
     }
 }
 
