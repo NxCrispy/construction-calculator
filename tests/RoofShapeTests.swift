@@ -122,8 +122,8 @@ func runRoofShapeFramingTests() {
     check(wf.count(.common) == 71 && wf.count(.valleyJack) == 21, "framing shapes: T 71 commons, 21 valley jacks")
     let mainVJ = wf.members.first { $0.member == .valleyJack && abs($0.position - 160) < 1e-6 }?.cut
     check(n(mainVJ?.run, 128) && mainVJ?.bottomCheek != nil, "framing shapes: main valley jack at 160\" runs 128\"")
-    let wingVJ = wf.members.first { $0.member == .valleyJack && abs($0.position - 160) < 1e-6 && $0.from.y > 288 - 1 && $0.from.y < 288 }?.cut
-        ?? wf.members.first { $0.member == .valleyJack && abs($0.position - 160) < 1e-6 && abs($0.from.x - 240) > 1 && $0.from.y < 288 && $0.from.y > 270 }?.cut
+    // Wing valley jacks run along x to the wing ridge (x = 240); 16" into the main roof is y = 272.
+    let wingVJ = wf.members.first { $0.member == .valleyJack && abs($0.to.x - 240) < 1e-6 && abs($0.to.y - 272) < 1e-6 }?.cut
     check(n(wingVJ?.run, 80), "framing shapes: wing valley jack 16\" into the main roof runs 80\"")
     check(n(wf.ridge, 480 + 144 + 96), "framing shapes: main ridge + wing ridge to where it meets")
 
