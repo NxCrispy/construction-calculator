@@ -299,12 +299,6 @@ struct ToolKeypad: View {
     /// The ft / in / mm / cm row. The Trim Designer hides it: numbers are in your default unit.
     var showUnits = true
 
-    private static let sixteenths: [(Int, Int)] = (1...15).map { n in
-        var (a, b) = (n, 16)
-        while b != 0 { (a, b) = (b, a % b) }
-        return (n / a, 16 / a)
-    }
-
     var body: some View {
         if let edit = store.toolEdit {
             let index = order.firstIndex { $0.key == edit.key }
@@ -342,26 +336,6 @@ struct ToolKeypad: View {
                             }
                         }
                     }
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(Array(Self.sixteenths.enumerated()), id: \.offset) { _, f in
-                                Button { store.pressTool(.fraction(f.0, f.1)) } label: {
-                                    StackedFraction(top: "\(f.0)", bottom: "\(f.1)", size: 14)
-                                        .frame(minWidth: 48, minHeight: 42)
-                                        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("\(f.0) over \(f.1)")
-                            }
-                            Button { store.pressTool(.slash) } label: {
-                                StackedFraction(top: "x", bottom: "y", size: 14)
-                                    .frame(minWidth: 48, minHeight: 42)
-                                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Other fraction")
-                        }
-                    }
                 }
                 GeometryReader { geo in
                     let column = (geo.size.width - 21) / 4
@@ -371,8 +345,12 @@ struct ToolKeypad: View {
                             GridRow { digit(4, h); digit(5, h); digit(6, h) }
                             GridRow { digit(1, h); digit(2, h); digit(3, h) }
                             GridRow {
+                                // 1 [space] 5 / 16: typed the way you say it.
+                                Button(tx("space")) { store.pressTool(.space) }
+                                    .buttonStyle(KeyStyle(kind: .function, height: h))
+                                    .accessibilityLabel(tx("Space, before a fraction"))
+                                digit(0, h)
                                 Button(".") { store.pressTool(.dot) }.buttonStyle(KeyStyle(kind: .digit, height: h))
-                                digit(0, h).gridCellColumns(2)
                             }
                         }
                         .frame(width: column * 3 + 14)
@@ -382,15 +360,9 @@ struct ToolKeypad: View {
                                 .accessibilityLabel("Delete")
                             Button("C") { store.pressTool(.clear) }
                                 .buttonStyle(KeyStyle(kind: .function, height: h))
-                            // Work it out right in the box: 12 ft − 3 1/2 in.
-                            HStack(spacing: 5) {
-                                Button("−") { store.pressTool(.op(.subtract)) }
-                                    .buttonStyle(KeyStyle(kind: .function, height: h))
-                                    .accessibilityLabel(tx("Minus"))
-                                Button("+") { store.pressTool(.op(.add)) }
-                                    .buttonStyle(KeyStyle(kind: .function, height: h))
-                                    .accessibilityLabel(tx("Plus"))
-                            }
+                            Button("/") { store.pressTool(.slash) }
+                                .buttonStyle(KeyStyle(kind: .function, height: h))
+                                .accessibilityLabel(tx("Fraction bar"))
                             Button(next == nil ? tx("Done") : tx("Next")) {
                                 if let next { go(to: next) } else if store.finishEdit() { store.toolEdit = nil }
                             }

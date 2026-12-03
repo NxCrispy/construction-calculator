@@ -183,6 +183,23 @@ fractionSwap.press(.backspace)
 fractionSwap.press(.backspace)
 check(fractionSwap.tokens == [.number("7")], "backspace removes the fraction cleanly")
 
+// Space and slash: 1 [space] 5 / 16 = 1 5/16; 15/16 with no space; space only after a whole number.
+var spaced = CalculatorState()
+spaced.tokens = [.answer(Quantity(value: 21, dimension: 1))]
+for k: Key in [.digit(1), .space, .digit(5), .slash, .digit(1), .digit(6)] { spaced.press(k) }
+check(spaced.tokens == [.number("1 5/16")] && (try? Evaluator.evaluate(spaced.tokens))?.value == 1.3125, "space key: 1 5/16 typed as said")
+spaced.press(.space)
+check(spaced.tokens == [.number("1 5/16")], "space key: no second space")
+var spaced2 = CalculatorState()
+for k: Key in [.digit(1), .digit(5), .slash, .digit(1), .digit(6)] { spaced2.press(k) }
+check((try? Evaluator.evaluate(spaced2.tokens))?.value == 0.9375, "slash key: 15/16")
+var spaced3 = CalculatorState()
+for k: Key in [.digit(2), .dot, .digit(5), .space] { spaced3.press(k) }
+check(spaced3.tokens == [.number("2.5")], "space key: not after a decimal")
+var spaced4 = CalculatorState()
+for k: Key in [.digit(3), .space, .digit(1), .backspace] { spaced4.press(k) }
+check(spaced4.tokens == [.number("3")], "space key: backspace takes it off")
+
 var metric = CalculatorState()
 metric.press(.digit(3)); metric.press(.unit(.meter)); metric.press(.op(.multiply))
 metric.press(.digit(4)); metric.press(.unit(.meter)); metric.press(.equals)

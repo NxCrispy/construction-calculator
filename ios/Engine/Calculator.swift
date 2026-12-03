@@ -24,6 +24,8 @@ enum Key: Equatable {
     case digit(Int)
     case dot
     case slash
+    /// Between the whole number and its fraction: 1 [space] 5 / 16.
+    case space
     case fraction(Int, Int)
     case unit(LengthUnit)
     case op(Op)
@@ -223,6 +225,7 @@ struct CalculatorState {
         case .digit(let d): typeDigit(d)
         case .dot: typeDot()
         case .slash: typeSlash()
+        case .space: typeSpace()
         case .fraction(let n, let d): typeFraction(n, d)
         case .unit(let u): typeUnit(u)
         case .op(let op): typeOp(op)
@@ -318,6 +321,8 @@ struct CalculatorState {
             if !s.contains("."), !s.contains("/") { tokens[i] = .number(s.isEmpty ? "0." : s + ".") }
         case (.number(let s), .slash):
             if !editFresh, !s.contains("/"), !s.contains("."), s.last?.isNumber == true { tokens[i] = .number(s + "/") }
+        case (.number(let s), .space):
+            if !editFresh, !s.isEmpty, s.allSatisfy(\.isNumber) { tokens[i] = .number(s + " ") }
         case (.number(let old), .fraction(let n, let d)):
             let s = fixedNumber(old)
             let f = "\(n)/\(d)"
@@ -412,6 +417,12 @@ struct CalculatorState {
     private mutating func typeSlash() {
         guard let s = lastNumber, !s.contains("/"), !s.contains("."), s.last?.isNumber == true else { return }
         setLastNumber(s + "/")
+    }
+
+    /// A whole number gets a space, so the next digits are its fraction's top: "1" → "1 " → "1 5/16".
+    private mutating func typeSpace() {
+        guard let s = lastNumber, !s.isEmpty, s.allSatisfy(\.isNumber) else { return }
+        setLastNumber(s + " ")
     }
 
     private mutating func typeFraction(_ n: Int, _ d: Int) {

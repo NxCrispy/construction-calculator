@@ -576,7 +576,10 @@ final class CalculatorStore {
     /// What's typed so far in the box being edited, e.g. "9 ft 1 1/2".
     var toolEditText: String {
         guard let edit = toolEdit else { return "" }
-        return MeasureFormat.expression(edit.state.tokens, marks: useMarks) { self.text($0).text }
+        let text = MeasureFormat.expression(edit.state.tokens, marks: useMarks) { self.text($0).text }
+        // After space or slash, show where the next digits go: "1 _", "1 5/_".
+        if case .number(let n)? = edit.state.tokens.last, n.hasSuffix(" ") || n.hasSuffix("/") { return text.trimmingCharacters(in: .whitespaces) + (n.hasSuffix(" ") ? " _" : "_") }
+        return text
     }
 
     // MARK: Tools

@@ -137,6 +137,9 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "space": "espace",
+        "Space, before a fraction": "Espace, avant une fraction",
+        "Fraction bar": "Barre de fraction",
         "Valley jack": "Empannon de noue",
         "Upper rafter": "Chevron supérieur",
         "Cripple rafter": "Chevron boiteux",
