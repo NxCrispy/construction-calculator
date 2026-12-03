@@ -1060,10 +1060,18 @@ struct RoofDrawing: View {
         let f = Fit(all, pad: (0, 0, 0, 0), aspect: aspect)
         let sel = selected.wrappedValue
         // Farther planes first.
-        let order = model.planes.sorted { a, b in
-            func depth(_ p: RoofPlane) -> Double { model.outline(p).map { $0.x + $0.y - $0.z * 0.1 }.reduce(0, +) / Double(p.outline.count) }
-            return depth(a) > depth(b)
+        func depth(_ p: RoofPlane) -> Double { model.outline(p).map { $0.x + $0.y - $0.z * 0.1 }.reduce(0, +) / Double(p.outline.count) }
+        // Dormers go right after the plane they sit on, so they're never hidden under it.
+        let mains = model.planes.filter { !$0.id.hasPrefix("DM") }.sorted { depth($0) > depth($1) }
+        var order: [RoofPlane] = []
+        for m in mains {
+            order.append(m)
+            for (n, d) in model.inputs.dormers.enumerated() where d.plane == m.id {
+                order += model.planes.filter { $0.id == "DM\(n + 1)" || $0.id.hasPrefix("DM\(n + 1)") && $0.id.count == "DM\(n + 1)".count + 1 }
+                    .sorted { depth($0) > depth($1) }
+            }
         }
+        order += model.planes.filter { p in !order.contains { $0.id == p.id } }
         var labels: [DiagramLabel] = []
         if interactive {
             labels.append(store.resultLabel("area", tx("Area"), 0.5, 0.94, store.area(model.totalArea, places: 0), bare: true))
