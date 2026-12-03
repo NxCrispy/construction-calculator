@@ -417,6 +417,19 @@ struct NavDemoRoot: View {
             UserDefaults.standard.set("iso", forKey: "roof.view")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.openRoofRequest = t }
         }
+        if screen == "nav-roof-dormer" || screen == "nav-roof-install" {
+            let cape = make(.gable, "Cap Cod") {
+                $0.length = 480; $0.width = 288; $0.pitch = 12; $0.eave1 = 12; $0.eave2 = 12
+                $0.dormers = [RoofDormer(kind: .gable, plane: "A", width: 72, fromEnd: 72, setBack: 24, wallHeight: 48, pitch: 9),
+                              RoofDormer(kind: .gable, plane: "A", width: 72, fromEnd: 336, setBack: 24, wallHeight: 48, pitch: 9),
+                              RoofDormer(kind: .shed, plane: "B", width: 192, fromEnd: 144, setBack: 24, wallHeight: 60, pitch: 3)]
+            }
+            UserDefaults.standard.set("iso", forKey: "roof.view")
+            UserDefaults.standard.set(screen == "nav-roof-install", forKey: "rf.installOrder")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                if screen == "nav-roof-dormer" { store.openRoofRequest = cape } else { store.loadRoof(cape); store.roofRouteRequest = .framing(cape) }
+            }
+        }
         if screen == "nav-roof-truss" {
             store.updateRoof(gable) { $0.trusses.spacing = 24; $0.trusses.kind = .fink }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.roofRouteRequest = .trusses(gable) }
