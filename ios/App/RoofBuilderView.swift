@@ -359,6 +359,7 @@ struct RoofProjectView: View {
     private func v(_ k: String) -> Double? { store.toolValues[k]?.value }
     private var template: RoofTemplate { project?.inputs.template ?? .gable }
     private var gableType: Bool { [.gable, .asymGable, .gambrel, .butterfly].contains(template) }
+    private var dormerTemplate: Bool { [.gable, .asymGable, .shed].contains(template) }
     private var fromWalls: Bool { template == .shed && project?.inputs.pitchFromWalls == true }
 
     /// The project's measurements, read from the boxes.
@@ -382,6 +383,12 @@ struct RoofProjectView: View {
             o.fromLeft = v("rp.o\(n).l") ?? 0; o.fromEave = v("rp.o\(n).e") ?? 0
             return o
         }
+        i.dormers = dormerTemplate ? (project?.inputs.dormers ?? []).enumerated().map { n, d in
+            var d = d
+            d.width = v("rp.d\(n).w") ?? 0; d.fromEnd = v("rp.d\(n).x") ?? 0; d.setBack = v("rp.d\(n).f") ?? 0
+            d.wallHeight = v("rp.d\(n).h") ?? 0; d.pitch = v("rp.d\(n).p") ?? 0
+            return d
+        } : []
         return i
     }
 
@@ -443,6 +450,15 @@ struct RoofProjectView: View {
             f += [ToolField(key: "rp.o\(n).w", title: name + " · " + tx("width")), ToolField(key: "rp.o\(n).h", title: name + " · " + tx("height, up the slope")),
                   ToolField(key: "rp.o\(n).l", title: name + " · " + tx("from the left edge")), ToolField(key: "rp.o\(n).e", title: name + " · " + tx("up from the eave"))]
         }
+        if dormerTemplate {
+            for n in (project?.inputs.dormers ?? []).indices {
+                let name = tx("Dormer {0}", "\(n + 1)")
+                f += [ToolField(key: "rp.d\(n).w", title: name + " · " + tx("width")), ToolField(key: "rp.d\(n).x", title: name + " · " + tx("from end 1")),
+                      ToolField(key: "rp.d\(n).f", title: name + " · " + tx("front wall in from the main wall")),
+                      ToolField(key: "rp.d\(n).h", title: name + " · " + tx("wall height above the main plate")),
+                      ToolField(key: "rp.d\(n).p", title: name + " · " + tx("pitch"), kind: .number)]
+            }
+        }
         return f
     }
 
@@ -471,6 +487,7 @@ struct RoofProjectView: View {
             if let model {
                 results(model)
                 openings(model)
+                if dormerTemplate { dormers(model) }
                 planes(model)
                 edgesAndRafters(model)
                 if template == .shed { sideWalls(m: model) }
@@ -697,6 +714,57 @@ struct RoofProjectView: View {
         }
     }
 
+    /// Gable or shed dormers sitting on a main plane.
+    private func dormers(_ m: RoofModel) -> some View {
+        let mains = m.planes.filter { !$0.id.hasPrefix("DM") }
+        let issues = m.dormerIssues
+        return Section {
+            ForEach(Array((project?.inputs.dormers ?? []).enumerated()), id: \.element.id) { n, d in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(tx("Dormer {0}", "\(n + 1)")).fontWeight(.semibold)
+                        Spacer()
+                        Picker(tx("Kind"), selection: Binding(get: { d.kind }, set: { k in store.updateRoof(id) { $0.inputs.dormers[n].kind = k } })) {
+                            Text(tx("Gable")).tag(DormerKind.gable)
+                            Text(tx("Shed")).tag(DormerKind.shed)
+                        }
+                        .pickerStyle(.menu)
+                        if mains.count > 1 {
+                            Picker(tx("Plane"), selection: Binding(get: { d.plane }, set: { p in store.updateRoof(id) { $0.inputs.dormers[n].plane = p } })) {
+                                ForEach(mains) { Text(tx("Plane {0}", $0.id)).tag($0.id) }
+                            }
+                            .pickerStyle(.menu)
+                        }
+                        Button(role: .destructive) { removeDormer(n) } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless)
+                    }
+                    MeasureField(title: tx("Width, outside"), key: "rp.d\(n).w")
+                    MeasureField(title: tx("Left side, from end 1"), key: "rp.d\(n).x", placeholder: "0")
+                    MeasureField(title: tx("Front wall, in from the main wall"), key: "rp.d\(n).f", placeholder: "0")
+                    MeasureField(title: tx("Wall height above the main plate"), key: "rp.d\(n).h")
+                    MeasureField(title: tx("Pitch (per 12)"), key: "rp.d\(n).p")
+                    ForEach(issues.filter { $0.index == n }, id: \.self) { i in
+                        Label(i.text, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange)
+                    }
+                }
+            }
+            Button { store.updateRoof(id) { $0.inputs.dormers.append(RoofDormer(plane: mains.first?.id ?? "A")) } } label: { Label(tx("Add a dormer"), systemImage: "plus") }
+            let fl = m.dormerFlashing
+            if fl.step > 0 { CopyRow(title: tx("Step flashing, along the dormer walls"), value: store.length(fl.step)) }
+        } header: { Text(tx("Dormers")) } footer: {
+            Text(tx("The dormer's roof ends at its walls (no overhang). The main roof under it is taken out of the area, and its rafters are cut around it in Framing."))
+        }
+    }
+
+    private func removeDormer(_ n: Int) {
+        store.endEdit()
+        var list = inputs.dormers
+        guard list.indices.contains(n) else { return }
+        list.remove(at: n)
+        store.updateRoof(id) { $0.inputs.dormers = list }
+        store.setDormerKeys(list)
+    }
+
     private func addOpening() {
         store.updateRoof(id) { $0.inputs.openings.append(RoofOpening()) }
     }
@@ -719,7 +787,7 @@ struct RoofProjectView: View {
                         Text(tx("Plane {0}", p.id)).foregroundStyle(.primary)
                         Text(store.number(p.pitch, places: 2) + "/12").foregroundStyle(.secondary).font(.callout)
                         Spacer()
-                        Text(store.area(m.area(p))).monospacedDigit().foregroundStyle(selected == p.id ? Color.brand : .primary)
+                        Text(store.area(m.netArea(p))).monospacedDigit().foregroundStyle(selected == p.id ? Color.brand : .primary)
                     }
                 }
                 .listRowBackground(selected == p.id ? Color.brand.opacity(0.15) : nil)
@@ -1065,6 +1133,17 @@ struct RoofProjectsView: View {
             TextField(tx("Name"), text: $newName)
             Button(tx("Save")) { if let p = renaming, !newName.isEmpty { store.updateRoof(p.id) { $0.name = newName } }; renaming = nil }
             Button(tx("Cancel"), role: .cancel) { renaming = nil }
+        }
+    }
+}
+
+extension DormerIssue {
+    var text: String {
+        switch self {
+        case .belowRoof: return tx("The dormer's walls are below the main roof at its front wall: raise them or move it toward the eave.")
+        case .tooTall: return tx("This dormer would come out above the main ridge.")
+        case .outside: return tx("The dormer is past the end of the roof.")
+        case .shedTooSteep: return tx("A shed dormer has to be flatter than the main roof.")
         }
     }
 }

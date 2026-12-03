@@ -14,6 +14,25 @@ enum RoofGeometry2D {
         return abs(a) / 2
     }
 
+    /// A point inside (or on) a simple polygon, by crossings.
+    static func inside(_ p: UV, _ poly: [UV]) -> Bool {
+        guard poly.count >= 3 else { return false }
+        // On an edge counts as inside.
+        for i in poly.indices {
+            let a = poly[i], b = poly[(i + 1) % poly.count]
+            let cross = (b.u - a.u) * (p.v - a.v) - (b.v - a.v) * (p.u - a.u)
+            if abs(cross) < 1e-6, p.u >= min(a.u, b.u) - 1e-6, p.u <= max(a.u, b.u) + 1e-6, p.v >= min(a.v, b.v) - 1e-6, p.v <= max(a.v, b.v) + 1e-6 { return true }
+        }
+        var c = false
+        var j = poly.count - 1
+        for i in poly.indices {
+            let a = poly[i], b = poly[j]
+            if (a.v > p.v) != (b.v > p.v), p.u < (b.u - a.u) * (p.v - a.v) / (b.v - a.v) + a.u { c.toggle() }
+            j = i
+        }
+        return c
+    }
+
     /// A convex or simple polygon clipped to a rectangle (Sutherland–Hodgman).
     static func clip(_ poly: [UV], u0: Double, u1: Double, v0: Double, v1: Double) -> [UV] {
         func cut(_ pts: [UV], _ inside: (UV) -> Bool, _ hit: (UV, UV) -> UV) -> [UV] {
@@ -101,6 +120,12 @@ struct RoofPlaneFrame {
         return ((p.x - origin.x) * eu.x + (p.y - origin.y) * eu.y) / lu
     }
 
+    /// A point on the plane in this plane's u (along the eave) and v (up the slope).
+    func uv(_ p: RoofPoint) -> UV {
+        let d = p - origin
+        return (d.x * eu.x + d.y * eu.y + d.z * eu.z, d.x * ev.x + d.y * ev.y + d.z * ev.z)
+    }
+
     var width: Double { RoofGeometry2D.bounds(polygon).u1 }
     var height: Double { RoofGeometry2D.bounds(polygon).v1 }
 }
@@ -170,6 +195,8 @@ struct SheathingLayout: Equatable {
             guard let f = RoofPlaneFrame(model, p.id) else { continue }
             let poly = f.polygon
             let b = RoofGeometry2D.bounds(poly)
+            // Dormers sitting on this plane: no sheathing under them.
+            let covered = model.cutouts.filter { $0.plane == p.id }.map { $0.polygon.map(f.uv) }
             let rafters = (framing?.members ?? []).filter { $0.plane == p.id && $0.member != .hip && $0.member != .valley }
                 .map { f.u(ofPlan: $0.from) }.sorted()
             // First end joint on the last rafter that leaves a full sheet from the left edge (or a full sheet without rafters).
@@ -193,13 +220,19 @@ struct SheathingLayout: Equatable {
                     let u0 = k == 0 ? edges[k] : edges[k] + s.gap / 2, u1 = k == edges.count - 2 ? edges[k + 1] : edges[k + 1] - s.gap / 2
                     let shape = RoofGeometry2D.clip(poly, u0: u0, u1: u1, v0: pv0, v1: pv1)
                     guard RoofGeometry2D.area(shape) > 1 else { continue }
+                    let underDormer = covered.contains { c in [(u0, pv0), (u1, pv0), (u0, pv1), (u1, pv1)].allSatisfy { RoofGeometry2D.inside($0, c) } }
+                    if underDormer { continue }
+                    let touchesDormer = covered.contains { c in
+                        let cb = RoofGeometry2D.bounds(c)
+                        return cb.u0 < u1 - 1e-6 && cb.u1 > u0 + 1e-6 && cb.v0 < pv1 - 1e-6 && cb.v1 > pv0 + 1e-6
+                    }
                     col += 1
                     // A whole sheet: a rectangle of the sheet size less at most the gap.
                     let sb = RoofGeometry2D.bounds(shape)
                     let w = sb.u1 - sb.u0, h = sb.v1 - sb.v0
                     let full = abs(RoofGeometry2D.area(shape) - w * h) < 1e-3 && w >= s.sheetLength - s.gap - 1e-6 && h >= s.sheetWidth - s.gap - 1e-6
                         && w <= s.sheetLength + 1e-6 && h <= s.sheetWidth + 1e-6
-                    let hole = model.openings.contains { o in
+                    let hole = touchesDormer || model.openings.contains { o in
                         o.plane == p.id && o.fromLeft < u1 && o.fromLeft + o.width > u0 && o.fromEave < v1 && o.fromEave + o.height > v0
                     }
                     pieces.append(SheathingPiece(id: "\(p.id)·P\(row + 1)-\(col)", plane: p.id, row: row + 1, column: col,

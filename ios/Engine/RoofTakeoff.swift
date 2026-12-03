@@ -44,6 +44,8 @@ struct RoofTakeoffSettings: Equatable {
     var wallFlashing: Double = 0
     var flashingPiece: Double = 120
     /// Valley flashing: piece length and lap between pieces.
+    /// Step flashing along dormer walls: one piece per shingle course (exposure).
+    var stepExposure: Double = 5
     var valleyFlashing = true
     var valleyPiece: Double = 120
     var valleyLap: Double = 6
@@ -183,6 +185,13 @@ struct RoofTakeoff: Equatable {
         if s.valleyFlashing, !valleys.isEmpty, s.valleyPiece > s.valleyLap {
             let n = valleys.reduce(0) { $0 + max(1, up(($1 - s.valleyLap) / (s.valleyPiece - s.valleyLap))) }
             lines.append(TakeoffLine(id: "valley", title: "Valley flashing", quantity: n, unit: .pieces, length: valleys.reduce(0, +), area: nil, note: nil))
+        }
+        let df = model.dormerFlashing
+        if df.step > 0, s.stepExposure > 0 {
+            lines.append(TakeoffLine(id: "step", title: "Step flashing", quantity: up(df.step / s.stepExposure), unit: .pieces, length: df.step, area: nil, note: nil))
+        }
+        if df.apron > 0, s.flashingPiece > 0 {
+            lines.append(TakeoffLine(id: "apron", title: "Dormer apron flashing", quantity: up(df.apron / s.flashingPiece), unit: .pieces, length: df.apron, area: nil, note: nil))
         }
         if s.wallFlashing > 0, s.flashingPiece > 0 {
             lines.append(TakeoffLine(id: "flashing", title: "Wall flashing", quantity: up(s.wallFlashing / s.flashingPiece), unit: .pieces,

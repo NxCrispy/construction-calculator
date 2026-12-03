@@ -154,3 +154,40 @@ func runRoofShapeFramingTests() {
     check(mf.count(.hip) == 8 && n(mf.ridge, 192), "framing shapes: mansard 8 hips, 16' top ridge")
     check(n(mf.members.first { $0.member == .hip && $0.plane == "A" }?.cut?.run, 48 * 2.0.squareRoot()), "framing shapes: mansard band hip 4' × √2 run")
 }
+
+// Dormers. Worked by hand: a gable dormer 6' wide, front wall 4' in from the main wall, plates 3' above the main
+// plate, 8/12: its eaves meet the 6/12 roof 6' in, its ridge (5' up) 10' in.
+func runRoofDormerTests() {
+    func n(_ a: Double?, _ b: Double, _ tol: Double = 1e-2) -> Bool { a.map { abs($0 - b) < tol } ?? false }
+    let M6 = 1.25.squareRoot(), M8 = (1 + 4.0 / 9).squareRoot()
+    var g = RoofInputs(); g.length = 480; g.width = 288; g.pitch = 6
+    let plain = RoofModel.make(g).0!.totalArea
+    g.dormers = [RoofDormer(kind: .gable, plane: "A", width: 72, fromEnd: 204, setBack: 48, wallHeight: 36, pitch: 8)]
+    guard let m = RoofModel.make(g).0 else { check(false, "dormers: gable dormer builds"); return }
+    check(m.planes.count == 4 && m.cutouts.count == 1, "dormers: two dormer planes, one cut-out")
+    check(n(m.totalArea, plain - 3456 * M6 + 2 * 1728 * M8), "dormers: main roof cut out, dormer planes added")
+    check(m.count(.valley) == 2 && n(m.edges.filter { $0.kind == .valley }.first.map { m.edgeLength($0) }, (60.0 * 60 + 24 * 24).squareRoot()), "dormers: two valleys")
+    check(n(m.dormerFlashing.step, 2 * 24 * M6) && n(m.dormerFlashing.apron, 72), "dormers: step flashing and apron")
+    let f = RoofFraming.make(m, FramingDetail())
+    check(f.count(.cripple) == 5 && f.count(.trimmer) == 2 && f.count(.valley) == 2, "dormers: 5 cripples, 2 trimmers, 2 valleys")
+    let vj = f.members.first { $0.member == .valleyJack && $0.plane == "DM1L" && abs($0.position - 80) < 1e-6 }?.cut
+    check(n(vj?.run, 30), "dormers: dormer valley jack 8\" past its eaves runs 30\"")
+    var plainInputs = g; plainInputs.dormers = []
+    let plainSheets = SheathingLayout.make(RoofModel.make(plainInputs).0!, framing: nil, rafterThickness: 1.5, spacing: 16, SheathingSettings())!
+    let dormerSheets = SheathingLayout.make(m, framing: nil, rafterThickness: 1.5, spacing: 16, SheathingSettings())!
+    check(dormerSheets.pieces.filter { $0.plane == "A" && $0.full }.count < plainSheets.pieces.filter { $0.plane == "A" && $0.full }.count
+          && dormerSheets.pieces.contains { $0.aroundOpening }, "dormers: sheets around the dormer are cut")
+    let t = RoofTakeoff.make(m, RoofTakeoffSettings())
+    check(t.lines.first { $0.id == "step" }?.quantity == 11, "dormers: step flashing pieces at 5\" exposure")
+    // Too tall, below the roof, shed.
+    var tall = g; tall.dormers[0].pitch = 18
+    check(RoofModel.make(tall).0?.dormerIssues == [.tooTall(0)], "dormers: dormer above the main ridge flagged")
+    var low = g; low.dormers[0].wallHeight = 12
+    check(RoofModel.make(low).0?.dormerIssues == [.belowRoof(0)], "dormers: plate under the roof flagged")
+    var shed = g
+    shed.dormers = [RoofDormer(kind: .shed, plane: "A", width: 96, fromEnd: 100, setBack: 24, wallHeight: 40, pitch: 2)]
+    if let s = RoofModel.make(shed).0 {
+        check(n(s.totalArea, plain - 96 * 84 * M6 + 96 * 84 * (1 + 1.0 / 36).squareRoot()), "dormers: shed dormer runs back 9' to meet the roof")
+        check(RoofFraming.make(s, FramingDetail()).count(.cripple) > 0, "dormers: shed dormer cripples")
+    }
+}

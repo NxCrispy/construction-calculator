@@ -47,6 +47,8 @@ struct RoofInputs: Codable, Equatable {
     var wallFlashing: Double = 0
     /// Custom roofs: the traced points, lines and planes.
     var traced: TracedRoof?
+    /// Dormers on a gable or single-slope roof.
+    var dormers: [RoofDormer] = []
     /// Wing roofs: the wing's width, how far it sticks out, and where it starts along the main roof (nil: centred).
     var wingWidth: Double?
     var wingLength: Double?
@@ -117,8 +119,12 @@ struct RoofModel: Equatable {
     /// Gable roofs: where the ridge is, measured level from wall 1, and how high above the side-1 plate.
     let ridgeOffset: Double
     let ridgeHeight: Double
+    /// Parts of a plane covered by something sitting on it (a dormer): not roofed twice.
+    var cutouts: [RoofCutout] = []
 
     func outline(_ p: RoofPlane) -> [RoofPoint] { p.outline.map { points[$0] } }
+    /// A plane's sloped area less what dormers cover on it.
+    func netArea(_ p: RoofPlane) -> Double { area(p) - cutouts.filter { $0.plane == p.id }.reduce(0) { $0 + Self.area($1.polygon) } }
 
     /// True area of a flat polygon in 3-D (works for any shape and slope).
     static func area(_ pts: [RoofPoint]) -> Double {
@@ -140,7 +146,7 @@ struct RoofModel: Equatable {
     /// Sloped area of a plane to the wall lines.
     func wallArea(_ p: RoofPlane) -> Double { Self.area(p.walls) }
 
-    var totalArea: Double { planes.reduce(0) { $0 + area($1) } }
+    var totalArea: Double { planes.reduce(0) { $0 + area($1) } - cutouts.reduce(0) { $0 + Self.area($1.polygon) } }
     var totalWallArea: Double { planes.reduce(0) { $0 + wallArea($1) } }
     /// Level (plan) area covered by the roof, overhangs included.
     var planArea: Double { planes.reduce(0) { $0 + Self.planArea(outline($1)) } }
@@ -202,8 +208,10 @@ struct RoofModel: Equatable {
         guard L0 >= 0, W0 >= 0, p1 >= 0, p2 >= 0, i.eave1 >= 0, i.eave2 >= 0, i.gable1 >= 0, i.gable2 >= 0 else { return (nil, .negative) }
         guard L0 > 0, W0 > 0 else { return (nil, .zero) }
         switch i.template {
-        case .gable, .asymGable: return gable(i, L0, W0, p1, p2)
-        case .shed: return (shed(i, L0, W0, p1), nil)
+        case .gable, .asymGable:
+            let (m, issue) = gable(i, L0, W0, p1, p2)
+            return (m?.addingDormers(), issue)
+        case .shed: return (shed(i, L0, W0, p1).addingDormers(), nil)
         case .hip: return hip(i, L0, W0, p1, ends: i.pitch2 ?? p1)
         case .pyramid: return hip(i, L0, W0, p1, ends: p1)
         case .custom, .wing, .crossGable, .gambrel, .mansard, .butterfly: return (nil, .missing)
@@ -411,6 +419,7 @@ extension RoofInputs {
         wingLength = try? c.decodeIfPresent(Double.self, forKey: .wingLength)
         wingOffset = try? c.decodeIfPresent(Double.self, forKey: .wingOffset)
         breakRun = try? c.decodeIfPresent(Double.self, forKey: .breakRun)
+        dormers = (try? c.decodeIfPresent([RoofDormer].self, forKey: .dormers)) ?? []
     }
 }
 

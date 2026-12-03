@@ -28,6 +28,10 @@ enum RoofMember: String, Codable, CaseIterable {
     case valleyJack
     /// Upper rafters of a gambrel or mansard (from the slope break up).
     case upper
+    /// Short rafters cut by an opening (a dormer): from the wall to a header, or from a header up.
+    case cripple
+    /// The doubled rafters each side of an opening.
+    case trimmer
 }
 
 /// Which side of the board the long point is on, standing at the eave looking up the slope.
@@ -337,6 +341,14 @@ struct RoofFraming: Equatable {
                 }
             }
             let ridgeLen = shed ? 0 : L + i.gable1 + i.gable2
+            if !i.dormers.isEmpty && shed {
+                return RoofFraming(members: number(out), ridge: 0, note: "Rafters under dormers on a single-slope roof aren't cut here: frame the opening on site.")
+            }
+            if !i.dormers.isEmpty {
+                let (framed, dormerRidge) = applyDormers(model, d, out)
+                return RoofFraming(members: number(framed), ridge: ridgeLen + dormerRidge,
+                                   note: "Headers, trimmers and the dormer walls follow your detail. Dormer valleys are listed as rafters; on site they're often laid on the sheathing instead.")
+            }
             return RoofFraming(members: number(out), ridge: ridgeLen,
                                note: i.gable1 > 0 || i.gable2 > 0 ? "Lookouts and blocking for the gable overhangs follow your detail: not drawn here." : nil)
         }
@@ -345,7 +357,7 @@ struct RoofFraming: Equatable {
     /// C01…, J01… (longest first), H01…, F01…
     static func number(_ members: [FramingMember]) -> [FramingMember] {
         var out: [FramingMember] = []
-        for (kind, prefix) in [(RoofMember.common, "C"), (.upper, "U"), (.hip, "H"), (.valley, "V"), (.jack, "J"), (.valleyJack, "VJ"), (.fly, "F")] {
+        for (kind, prefix) in [(RoofMember.common, "C"), (.upper, "U"), (.trimmer, "TR"), (.hip, "H"), (.valley, "V"), (.jack, "J"), (.valleyJack, "VJ"), (.cripple, "CR"), (.fly, "F")] {
             var group = members.filter { $0.member == kind }
             if kind == .jack || kind == .valleyJack { group.sort { ($0.cut?.overall ?? 0) > ($1.cut?.overall ?? 0) } }
             for (n, var m) in group.enumerated() {
@@ -410,7 +422,7 @@ struct RoofCutList: Equatable {
             }
         }
         groups.sort { a, b in
-            let order: [RoofMember] = [.hip, .valley, .common, .upper, .fly, .jack, .valleyJack]
+            let order: [RoofMember] = [.hip, .valley, .common, .trimmer, .upper, .fly, .jack, .valleyJack, .cripple]
             let ia = order.firstIndex(of: a.member)!, ib = order.firstIndex(of: b.member)!
             return ia != ib ? ia < ib : a.length > b.length
         }

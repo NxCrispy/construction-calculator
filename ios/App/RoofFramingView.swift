@@ -24,6 +24,10 @@ extension RoofMember {
         case .valley: return tx("Valley rafter")
         case .jack: return tx("Jack rafter")
         case .fly: return tx("Fly rafter")
+        case .valleyJack: return tx("Valley jack")
+        case .upper: return tx("Upper rafter")
+        case .cripple: return tx("Cripple rafter")
+        case .trimmer: return tx("Trimmer rafter")
         }
     }
 }
@@ -138,7 +142,7 @@ struct RoofFramingView: View {
 
     private func summary(_ f: RoofFraming, _ list: RoofCutList) -> some View {
         Section {
-            ForEach([RoofMember.common, .hip, .jack, .fly], id: \.self) { m in
+            ForEach([RoofMember.common, .upper, .trimmer, .hip, .valley, .jack, .valleyJack, .cripple, .fly], id: \.self) { m in
                 if f.count(m) > 0 { CopyRow(title: m.title, value: "\(f.count(m))") }
             }
             if f.ridge > 0 { CopyRow(title: tx("Ridge, theoretical"), value: store.length(f.ridge)) }
@@ -441,9 +445,25 @@ struct RafterCutDetail: View {
             CopyRow(title: tx("Roof angle"), value: store.angleText(cut.angle))
             CopyRow(title: tx("Plumb cut, from square"), value: store.angleText(cut.plumbFromSquare))
             CopyRow(title: tx("Level cut, from square"), value: store.angleText(cut.levelFromSquare))
-            if let ch = cut.cheek { CopyRow(title: cut.doubleCheek ? tx("Double cheek, on the top edge from square") : tx("Cheek, on the top edge from square"), value: store.angleText(ch)) }
+            if let ch = cut.cheek {
+                if let ch2 = cut.cheek2 {
+                    CopyRow(title: tx("Cheek, side-plane face, from square"), value: store.angleText(ch))
+                    CopyRow(title: tx("Cheek, end-plane face, from square"), value: store.angleText(ch2))
+                } else {
+                    CopyRow(title: cut.doubleCheek ? tx("Double cheek, on the top edge from square") : tx("Cheek, on the top edge from square"), value: store.angleText(ch))
+                }
+            }
+            if let bc = cut.bottomCheek { CopyRow(title: tx("Bottom cheek (against the valley), from square"), value: store.angleText(bc)) }
+            if cut.bottomDeduction > 0 { CopyRow(title: tx("Deduction at the bottom, along the slope"), value: store.length(cut.bottomDeduction * cut.multiplier)) }
             if let hand = cut.hand { CopyRow(title: tx("Hand"), value: hand.title) }
-            if let b = cut.backing { CopyRow(title: tx("Backing bevel"), value: store.angleText(b)) }
+            if let b = cut.backing {
+                if let b2 = cut.backing2 {
+                    CopyRow(title: tx("Backing bevel, side-plane face"), value: store.angleText(b))
+                    CopyRow(title: tx("Backing bevel, end-plane face"), value: store.angleText(b2))
+                } else {
+                    CopyRow(title: tx("Backing bevel"), value: store.angleText(b))
+                }
+            }
             if let d = cut.drop { CopyRow(title: cut.member == .valley ? tx("Valley edges below the planes") : tx("Hip drop"), value: store.length(d)) }
             CopyRow(title: tx("Plumb cut length"), value: store.length(cut.plumbDepth))
         } header: { Text(tx("Cuts")) } footer: {
@@ -587,7 +607,8 @@ struct RafterCalculatorView: View {
         guard let p = v("rc.p"), let run = v("rc.run"), run > 0 else { return nil }
         let o = v("rc.over") ?? 0
         switch member {
-        case .common, .fly: return RafterCut.make(member, run: run, pitch: p, overhang: o, detail: detail)
+        case .common, .fly, .upper, .cripple, .trimmer: return RafterCut.make(member, run: run, pitch: p, overhang: o, detail: detail)
+        case .valleyJack: return RafterCut.valleyJack(run: run, pitch: p, detail: detail, valleyThickness: detail.hip.thickness, planAngle: 45, hand: rightHand ? .right : .left)
         case .hip, .valley: return RafterCut.hipOrValley(member, commonRun: run, pitch: p, overhang: o, detail: detail)
         case .jack: return RafterCut.make(.jack, run: run, pitch: p, overhang: o, detail: detail, hand: rightHand ? .right : .left)
         }

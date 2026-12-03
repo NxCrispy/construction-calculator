@@ -256,6 +256,7 @@ final class CalculatorStore {
         for (k, path) in Self.roofFixedKeys where p.inputs[keyPath: path] != 0 { toolValues[k] = Quantity(value: p.inputs[keyPath: path], dimension: 1) }
         for (k, path) in Self.framingKeys { if let v = p.framing[keyPath: path] { toolValues[k] = Quantity(value: v, dimension: 1) } }
         setOpeningKeys(p.inputs.openings)
+        setDormerKeys(p.inputs.dormers)
         let f = p.framing
         for (k, v) in [("rp.f.rt", f.rafter.thickness), ("rp.f.rd", f.rafter.depth), ("rp.f.ht", f.hip.thickness), ("rp.f.hd", f.hip.depth)] {
             toolValues[k] = Quantity(value: v, dimension: 1)
@@ -269,6 +270,16 @@ final class CalculatorStore {
         for (n, o) in openings.enumerated() {
             for (k, v) in [("w", o.width), ("h", o.height), ("l", o.fromLeft), ("e", o.fromEave)] where v != 0 {
                 toolValues["rp.o\(n).\(k)"] = Quantity(value: v, dimension: 1)
+            }
+        }
+    }
+
+    /// Dormer sizes in their boxes (rp.d<n>.w / x / f / h / p).
+    func setDormerKeys(_ dormers: [RoofDormer]) {
+        toolValues = toolValues.filter { !($0.key.hasPrefix("rp.d") && $0.key.contains(".") && $0.key.dropFirst(4).first?.isNumber == true) }
+        for (n, d) in dormers.enumerated() {
+            for (k, v) in [("w", d.width), ("x", d.fromEnd), ("f", d.setBack), ("h", d.wallHeight), ("p", d.pitch)] where v != 0 {
+                toolValues["rp.d\(n).\(k)"] = Quantity(value: v, dimension: k == "p" ? 0 : 1)
             }
         }
     }
