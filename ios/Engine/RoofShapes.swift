@@ -18,6 +18,13 @@ extension RoofModel {
         let hm = W / 2 * sm, hw = ww / 2 * sw
         guard hw <= hm + 1e-9 else { return (nil, .wingTooHigh) }
 
+        // Overhangs: one eave overhang and one gable overhang all around. The wing's eave overhang is set so its
+        // fascia is level with the main roof's (eave × main pitch ÷ wing pitch); then every valley lands on its corner.
+        let ov = i.eave1, g = i.gable1
+        guard ov >= 0, g >= 0 else { return (nil, .negative) }
+        let flush = o <= 1e-9 || o + ww >= L - 1e-9
+        if flush && (ov > 0 || g > 0) { return (nil, .wingOverhangFlush) }
+        let ovw = ov * sm / sw
         var t = TracedRoof()
         var ids: [String: UUID] = [:]
         func pt(_ x: Double, _ y: Double) -> UUID {
@@ -30,34 +37,44 @@ extension RoofModel {
         }
         func line(_ a: UUID, _ b: UUID, _ k: RoofEdgeKind) { if a != b, t.line(a, b) == nil { t.lines.append(TraceLine(a: a, b: b, kind: k)) } }
         let xm = o + ww / 2
+        let x0 = -g, x1 = L + g
         // The ridge, split where a wing's ridge meets it at the same height.
-        var ridgeXs = [0.0, L]
+        var ridgeXs = [x0, x1]
         if abs(hw - hm) < 1e-9 { ridgeXs.insert(xm, at: 1) }
         for k in 0..<(ridgeXs.count - 1) { line(pt(ridgeXs[k], W / 2), pt(ridgeXs[k + 1], W / 2), .ridge) }
         // Gable ends.
-        line(pt(0, 0), pt(0, W / 2), .rake); line(pt(0, W / 2), pt(0, W), .rake)
-        line(pt(L, 0), pt(L, W / 2), .rake); line(pt(L, W / 2), pt(L, W), .rake)
+        line(pt(x0, -ov), pt(x0, W / 2), .rake); line(pt(x0, W / 2), pt(x0, W + ov), .rake)
+        line(pt(x1, -ov), pt(x1, W / 2), .rake); line(pt(x1, W / 2), pt(x1, W + ov), .rake)
+        var wingTops = Set<UUID>()
         for side in both ? [1.0, -1.0] : [1.0] {
-            let wall = side > 0 ? W : 0, out = wall + side * P
+            let wall = side > 0 ? W : 0
+            let eaveY = wall + side * ov, out = wall + side * (P + g)
             let r = pt(xm, wall - side * hw / sm)
-            let c1 = pt(o, wall), c2 = pt(o + ww, wall)
-            if o > 1e-9 { line(pt(0, wall), c1, .eave) }
-            if o + ww < L - 1e-9 { line(c2, pt(L, wall), .eave) }
-            line(c1, pt(o, out), .eave); line(pt(o + ww, out), c2, .eave)
-            line(pt(o, out), pt(xm, out), .rake); line(pt(xm, out), pt(o + ww, out), .rake)
-            line(pt(xm, out), r, .ridge)
+            let c1 = pt(o - ovw, eaveY), c2 = pt(o + ww + ovw, eaveY)
+            if o - ovw > x0 + 1e-9 { line(pt(x0, eaveY), c1, .eave) }
+            if o + ww + ovw < x1 - 1e-9 { line(c2, pt(x1, eaveY), .eave) }
+            let q1 = pt(o - ovw, out), q2 = pt(o + ww + ovw, out), top = pt(xm, out)
+            wingTops.insert(top)
+            line(c1, q1, .eave); line(q2, c2, .eave)
+            line(q1, top, .rake); line(top, q2, .rake)
+            line(top, r, .ridge)
             line(c1, r, .valley); line(c2, r, .valley)
         }
-        if !both { line(pt(0, 0), pt(L, 0), .eave) }
-        // Pitches: wing planes are the ones past the main walls.
+        if !both { line(pt(x0, -ov), pt(x1, -ov), .eave) }
+        // Pitches: the wing's planes are the ones that reach its gable peak.
         for f in t.faces().faces {
-            let c = t.centre(f)
-            let inWing = c.y > W + 1e-6 || c.y < -1e-6
+            let inWing = f.contains { wingTops.contains($0) }
             t.planes.append(TracePlane(key: TracedRoof.key(f), pitch: inWing ? pw : pm))
         }
         let r = t.solve()
         guard let m = r.model, r.problems.isEmpty else { return (nil, .traceProblems) }
-        return (RoofModel(inputs: i, length: L, width: W, points: m.points, planes: m.planes, edges: m.edges, ridgeOffset: W / 2, ridgeHeight: hm), nil)
+        // The solver puts the fascia at 0: back to heights above the plate.
+        let drop = ov * sm
+        let pts = m.points.map { RoofPoint(x: $0.x, y: $0.y, z: $0.z - drop) }
+        let planes = m.planes.map { p in RoofPlane(id: p.id, pitch: p.pitch, outline: p.outline, walls: p.outline.map { pts[$0] }) }
+        var inputs = i
+        inputs.eave2 = ov; inputs.gable2 = g
+        return (RoofModel(inputs: inputs, length: L, width: W, points: pts, planes: planes, edges: m.edges, ridgeOffset: W / 2, ridgeHeight: hm), nil)
     }
 
     /// Two slopes a side: steep lower slopes over `breakRun` (level, from each wall), flatter upper slopes to the ridge.

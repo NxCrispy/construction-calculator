@@ -422,7 +422,7 @@ struct RoofProjectView: View {
         case .hip, .pyramid, .mansard:
             f.append(ToolField(key: "rp.e1", title: tx("Overhang, all around")))
         case .wing, .crossGable:
-            break
+            f.append(ToolField(key: "rp.e1", title: tx("Eave overhang")))
         case .shed:
             f.append(ToolField(key: "rp.e1", title: tx("Low eave overhang")))
             f.append(ToolField(key: "rp.e2", title: tx("High side overhang")))
@@ -432,7 +432,9 @@ struct RoofProjectView: View {
         case .custom:
             break
         }
-        if gableType || template == .shed {
+        if template == .wing || template == .crossGable {
+            f.append(ToolField(key: "rp.g1", title: tx("Gable overhang")))
+        } else if gableType || template == .shed {
             f.append(ToolField(key: "rp.g1", title: project?.splitGables == true ? tx("Gable overhang, end 1") : tx("Gable overhang")))
             if project?.splitGables == true { f.append(ToolField(key: "rp.g2", title: tx("Gable overhang, end 2"))) }
         }
@@ -587,7 +589,7 @@ struct RoofProjectView: View {
             if template == .hip {
                 Text(tx("Give the ends their own pitch if they differ: the hips follow, and the end overhang is set so the fascia stays level."))
             } else if template == .wing || template == .crossGable {
-                Text(tx("The wing's valleys run from the inside corners up to where its ridge meets the main roof. Overhangs aren't added on wing roofs yet."))
+                Text(tx("The wing's valleys run from the inside corners up to where its ridge meets the main roof. One eave and one gable overhang all around; the wing's eave overhang is set so the fascia stays level."))
             } else if template == .gambrel || template == .mansard {
                 Text(tx("Lower slope run: level distance from the wall to the slope change."))
             } else if template == .pyramid {

@@ -88,3 +88,69 @@ func runRoofTrussExportTests() {
     let back = try? JSONDecoder().decode(TrussPlan.self, from: JSONEncoder().encode(plan))
     check(back == plan, "trusses: plan saves")
 }
+
+// Framing the newer shapes. Expected values worked out by hand (runs from plan geometry, Pythagoras).
+func runRoofShapeFramingTests() {
+    func n(_ a: Double?, _ b: Double, _ tol: Double = 1e-3) -> Bool { a.map { abs($0 - b) < tol } ?? false }
+    let d = FramingDetail()
+    let M6 = 1.25.squareRoot()
+
+    // Hip 40' × 24', sides 6/12, ends 12/12: ridge 28', ends run 6'. Side jacks hit the hip at 2 × their distance.
+    var h = RoofInputs(); h.template = .hip; h.length = 480; h.width = 288; h.pitch = 6; h.pitch2 = 12
+    let hm = RoofModel.make(h).0!
+    let hf = RoofFraming.make(hm, d)
+    check(hf.count(.hip) == 4 && hf.count(.jack) == 48 && n(hf.ridge, 336), "framing shapes: unequal hip 4 hips, 48 jacks, 28' ridge")
+    let sideJack = hf.members.first { $0.member == .jack && $0.plane == "A" && abs($0.position - 16) < 1e-6 }?.cut
+    check(n(sideJack?.run, 32) && n(sideJack?.planAngle, atan(0.5) * 180 / .pi), "framing shapes: side jack run 32\", 26.57° to the hip")
+    check(n(sideJack?.longFace, 1.5) && n(sideJack?.deductionLevel, 0.75 / sin(atan(0.5))), "framing shapes: side jack long face and hip deduction")
+    let hipCut = hf.members.first { $0.member == .hip }?.cut
+    check(n(hipCut?.run, (144.0 * 144 + 72 * 72).squareRoot()) && n(hipCut?.rise, 72), "framing shapes: unequal hip run and rise")
+    check(hipCut?.cheek2 != nil && hipCut?.backing2 != nil, "framing shapes: unequal hip has two cheeks and two backings")
+    // End rafters get the seat that keeps them at the side rafters' height above the plate.
+    let sideCommon = hf.members.first { $0.member == .common && $0.plane == "A" }?.cut
+    let endCommon = hf.members.first { $0.member == .common && $0.plane == "B" }?.cut
+    check(n(sideCommon?.hap, endCommon?.hap ?? 0) && n(endCommon?.seat, 7.25 * 2.0.squareRoot() - (7.25 * M6 - 1.75)), "framing shapes: end seat matches the side HAP")
+    // Equal pitches: same as the regular hip.
+    h.pitch2 = nil
+    let rf = RoofFraming.make(RoofModel.make(h).0!, d)
+    check(rf.count(.jack) == 64 && rf.count(.common) == 28, "framing shapes: regular hip unchanged")
+
+    // T roof: 16' wing, 12' out, centred, all 6/12. Wing ridge meets the main roof 8' in from the back wall.
+    var w = RoofInputs(); w.template = .wing; w.length = 480; w.width = 288; w.pitch = 6; w.wingWidth = 192; w.wingLength = 144
+    let wf = RoofFraming.make(RoofModel.make(w).0!, d)
+    check(wf.count(.valley) == 2 && n(wf.members.first { $0.member == .valley }?.cut?.lineLength, 144), "framing shapes: two 12' valleys")
+    check(wf.count(.common) == 71 && wf.count(.valleyJack) == 21, "framing shapes: T 71 commons, 21 valley jacks")
+    let mainVJ = wf.members.first { $0.member == .valleyJack && abs($0.position - 160) < 1e-6 }?.cut
+    check(n(mainVJ?.run, 128) && mainVJ?.bottomCheek != nil, "framing shapes: main valley jack at 160\" runs 128\"")
+    let wingVJ = wf.members.first { $0.member == .valleyJack && abs($0.position - 160) < 1e-6 && $0.from.y > 288 - 1 && $0.from.y < 288 }?.cut
+        ?? wf.members.first { $0.member == .valleyJack && abs($0.position - 160) < 1e-6 && abs($0.from.x - 240) > 1 && $0.from.y < 288 && $0.from.y > 270 }?.cut
+    check(n(wingVJ?.run, 80), "framing shapes: wing valley jack 16\" into the main roof runs 80\"")
+    check(n(wf.ridge, 480 + 144 + 96), "framing shapes: main ridge + wing ridge to where it meets")
+
+    // T roof with 12" overhangs all around: plan area of the outline × 1.118034.
+    w.eave1 = 12; w.gable1 = 12
+    if let m = RoofModel.make(w).0 {
+        check(n(m.totalArea, (504.0 * 312 + 216 * 144) * M6, 1e-2), "framing shapes: T roof area with overhangs")
+        check(n(m.total(.valley), 2 * 162, 1e-3), "framing shapes: valleys run out to the overhang corners")
+        check(n(m.points.map(\.z).max(), 72, 1e-6), "framing shapes: heights still from the plate")
+    } else { check(false, "framing shapes: T roof with overhangs builds") }
+    var lw = w; lw.wingOffset = 0
+    check(RoofModel.make(lw).1 == .wingOverhangFlush, "framing shapes: L with overhangs refused, not guessed")
+
+    // Gambrel: lower 24/12 over 6', upper 6/12.
+    var g = RoofInputs(); g.template = .gambrel; g.length = 480; g.width = 288; g.pitch = 24; g.pitch2 = 6; g.breakRun = 72
+    let gf = RoofFraming.make(RoofModel.make(g).0!, d)
+    check(gf.count(.common) == 62 && gf.count(.upper) == 62, "framing shapes: gambrel 62 lower, 62 upper")
+    check(n(gf.members.first { $0.member == .upper }?.cut?.lineLength, 72 * M6) && n(gf.members.first { $0.member == .common }?.cut?.lineLength, 72 * 5.0.squareRoot()), "framing shapes: gambrel rafter lengths")
+
+    // Butterfly: rafters from the valley up over the outer walls.
+    var b = RoofInputs(); b.template = .butterfly; b.length = 480; b.width = 288; b.pitch = 6
+    let bf = RoofFraming.make(RoofModel.make(b).0!, d)
+    check(bf.count(.common) == 62 && n(bf.members.first?.cut?.run, 144), "framing shapes: butterfly 62 rafters, 12' run")
+
+    // Mansard: 4' band at 24/12 all around, 6/12 hip top.
+    var ma = RoofInputs(); ma.template = .mansard; ma.length = 480; ma.width = 288; ma.pitch = 24; ma.pitch2 = 6; ma.breakRun = 48
+    let mf = RoofFraming.make(RoofModel.make(ma).0!, d)
+    check(mf.count(.hip) == 8 && n(mf.ridge, 192), "framing shapes: mansard 8 hips, 16' top ridge")
+    check(n(mf.members.first { $0.member == .hip && $0.plane == "A" }?.cut?.run, 48 * 2.0.squareRoot()), "framing shapes: mansard band hip 4' × √2 run")
+}

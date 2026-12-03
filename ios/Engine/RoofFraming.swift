@@ -24,6 +24,10 @@ struct Lumber: Codable, Equatable, Hashable {
 
 enum RoofMember: String, Codable, CaseIterable {
     case common, hip, valley, jack, fly
+    /// Between a valley and a ridge (cut at both ends, no seat).
+    case valleyJack
+    /// Upper rafters of a gambrel or mansard (from the slope break up).
+    case upper
 }
 
 /// Which side of the board the long point is on, standing at the eave looking up the slope.
@@ -93,6 +97,7 @@ enum CutIssue: String, Equatable {
     case notchTooDeep = "The seat is too long for this rafter: the notch would cut through it."
     case overLimit = "The notch is deeper than the approved limit you entered."
     case tooShort = "The deductions are longer than the rafter's run."
+    case hapMismatch = "With this seat, rafters at the two pitches can't sit at the same height above the plate: check the seat."
     case noRun = "Enter a run longer than 0."
 }
 
@@ -119,9 +124,17 @@ struct RafterCut: Equatable {
     /// Hips and valleys: backing bevel and drop.
     let backing: Double?
     let drop: Double?
-    let issues: [CutIssue]
+    var issues: [CutIssue]
     /// Shed rafters: a second seat on the high wall, at the same height above plate.
     var highNotch = false
+    /// Jacks: angle in plan between this rafter and the hip or valley it meets (45° on a regular roof).
+    var planAngle: Double = 45
+    /// Hips and valleys between two pitches: the second cheek and backing.
+    var cheek2: Double? = nil
+    var backing2: Double? = nil
+    /// Valley jacks: the cheek and level deduction at the low end, against the valley.
+    var bottomCheek: Double? = nil
+    var bottomDeduction: Double = 0
 
     var angle: Double { atan(slope) * 180 / .pi }
     var multiplier: Double { (1 + slope * slope).squareRoot() }
@@ -133,9 +146,10 @@ struct RafterCut: Equatable {
     var shortened: Double { (run - deductionLevel) * multiplier }
     var tail: Double { overhang * multiplier }
     /// The board you need: long point to long point.
-    var overall: Double { (run - deductionLevel + longFace + overhang) * multiplier + lumber.depth * slope }
-    /// A single cheek at 45° in plan: the long face reaches half the thickness further (level) than the centreline.
-    var longFace: Double { cheek != nil && !doubleCheek ? lumber.thickness / 2 : 0 }
+    var overall: Double { (run - deductionLevel + longFace + overhang - bottomDeduction + bottomLongFace) * multiplier + lumber.depth * slope }
+    /// A single cheek: the long face reaches further (level) than the centreline by half the thickness ÷ tan(plan angle).
+    var longFace: Double { cheek != nil && !doubleCheek ? lumber.thickness / 2 / tan(planAngle * .pi / 180) : 0 }
+    var bottomLongFace: Double { bottomCheek != nil ? lumber.thickness / 2 / tan(planAngle * .pi / 180) : 0 }
     /// Inside heel of the high-wall seat (shed rafters): twice the low one, the seat runs downhill.
     var highHeel: Double? { highNotch ? seat.map { 2 * $0 * slope } : nil }
     /// Perpendicular wood left over the notch.
@@ -150,7 +164,7 @@ struct RafterCut: Equatable {
     /// bottom edge. The cut-away notch is part of the outline.
     var outline: [(Double, Double)] {
         let s = slope, P = plumbDepth, h = hap
-        let xr = run - deductionLevel + longFace, xt = -overhang
+        let xr = run - deductionLevel + longFace, xt = -overhang + bottomDeduction - bottomLongFace
         var pts: [(Double, Double)] = [(xt, h + xt * s), (xr, h + xr * s), (xr, h - P + xr * s)]
         if highNotch, let seat, seat > 0 {
             let w = run, b = { (x: Double) in h - P + x * s }
@@ -169,9 +183,9 @@ struct RafterCut: Equatable {
 
     // MARK: Building
 
-    /// A common, fly or jack rafter (jacks: `run` is the distance from the corner to the jack, hip centre deduction).
+    /// A common, fly or jack rafter (jacks: `run` is the level run to the hip's centre, `planAngle` the angle to it).
     static func make(_ member: RoofMember, run: Double, pitch: Double, overhang: Double, detail: FramingDetail,
-                     hipThickness: Double? = nil, hand: CutHand? = nil) -> RafterCut {
+                     hipThickness: Double? = nil, hand: CutHand? = nil, planAngle: Double = 45, topDeduction: Double? = nil) -> RafterCut {
         let s = pitch / 12
         let lumber = detail.rafter
         let M = (1 + s * s).squareRoot()
@@ -183,46 +197,78 @@ struct RafterCut: Equatable {
         let heel = notched ? detail.seatLength * s : nil
         if notched && hap <= 1e-9 { issues.append(.notchTooDeep) }
         if let heel, let limit = detail.maxNotch, heel > limit + 1e-9 { issues.append(.overLimit) }
+        let phi = planAngle * .pi / 180
         let deduction: Double
         switch member {
-        case .jack: deduction = (hipThickness ?? detail.hip.thickness) / 2 * 2.0.squareRoot()
-        default: deduction = detail.ridgeT / 2
+        case .jack: deduction = (hipThickness ?? detail.hip.thickness) / 2 / sin(phi)
+        default: deduction = topDeduction ?? detail.ridgeT / 2
         }
         if run <= 0 { issues.append(.noRun) } else if deduction >= run { issues.append(.tooShort) }
-        let cheek = member == .jack ? atan(cos(atan(s))) * 180 / .pi : nil
+        let cheek = member == .jack ? atan(cos(atan(s)) / tan(phi)) * 180 / .pi : nil
         return RafterCut(member: member, run: run, rise: run * s, slope: s, lumber: lumber, deductionLevel: deduction,
                          overhang: overhang, hap: hap, seat: seat, heel: heel, cheek: cheek, doubleCheek: false,
-                         hand: member == .jack ? hand : nil, backing: nil, drop: nil, issues: issues)
+                         hand: member == .jack ? hand : nil, backing: nil, drop: nil, issues: issues, planAngle: planAngle)
     }
 
     /// A regular hip or valley (equal pitches, square corner): `commonRun` is the commons' run, `overhang` theirs.
     static func hipOrValley(_ member: RoofMember, commonRun: Double, pitch: Double, overhang: Double, detail: FramingDetail) -> RafterCut {
-        let s = pitch / 12
+        general(member, c: commonRun, e: commonRun, sidePitch: pitch, endPitch: pitch, overhang: overhang, endOverhang: overhang,
+                ridgeAngle: 45, detail: detail)
+    }
+
+    /// A hip or valley between two planes at their own pitches. In plan it runs `e` along the side plane's eave and
+    /// `c` across it (up the side plane's slope); `ridgeAngle` is the plan angle to what it meets at the top.
+    static func general(_ member: RoofMember, c: Double, e: Double, sidePitch ps: Double, endPitch pe: Double,
+                        overhang o: Double, endOverhang oe: Double, ridgeAngle: Double, detail: FramingDetail) -> RafterCut {
+        let ss = ps / 12, se = pe / 12
         let lumber = detail.hip
-        let run = commonRun * 2.0.squareRoot()
-        let rise = commonRun * s
-        let sh = run > 0 ? rise / run : s / 2.0.squareRoot()
+        let h = (c * c + e * e).squareRoot()
+        let rise = c * ss
+        let sh = h > 0 ? rise / h : 0
         let Mh = (1 + sh * sh).squareRoot()
         let thetaH = atan(sh)
-        // Same height above plate as the commons, less the drop when the top isn't backed (hips only).
-        let common = make(.common, run: commonRun, pitch: pitch, overhang: overhang, detail: detail)
-        let drop = lumber.thickness / 2 * tan(thetaH)
+        let t = lumber.thickness
+        // Height above plate from the side commons; dropped hips sit lower so both top corners meet the planes.
+        let common = make(.common, run: c, pitch: ps, overhang: o, detail: detail)
+        let dropSide = h > 0 ? t / 2 * ss * e / h : 0, dropEnd = h > 0 ? t / 2 * se * c / h : 0
+        let drop = max(dropSide, dropEnd)
         let hap = member == .hip && detail.hipTop == .drop ? common.hap - drop : common.hap
         let P = lumber.depth * Mh
         var issues: [CutIssue] = []
         var seat: Double?, heel: Double?
-        if detail.birdsmouth && s > 0 {
+        if detail.birdsmouth && sh > 0 {
             let sl = (P - hap) / sh
             if sl < 0 { seat = 0; heel = 0 } else { seat = sl; heel = P - hap }
             if hap <= 1e-9 { issues.append(.notchTooDeep) }
             if let heel, let limit = detail.maxNotch, heel > limit + 1e-9 { issues.append(.overLimit) }
         }
-        let deduction = detail.hipAtRidge == .ridgeEnd ? detail.ridgeT / 2 * 2.0.squareRoot() : 0
-        if run <= 0 { issues.append(.noRun) } else if deduction >= run { issues.append(.tooShort) }
-        return RafterCut(member: member, run: run, rise: rise, slope: sh, lumber: lumber, deductionLevel: deduction,
-                         overhang: overhang * 2.0.squareRoot(), hap: hap, seat: seat, heel: heel,
-                         cheek: atan(cos(thetaH)) * 180 / .pi, doubleCheek: true, hand: nil,
-                         backing: atan(sin(thetaH)) * 180 / .pi, drop: drop, issues: issues)
+        let phi = ridgeAngle * .pi / 180
+        let deduction = detail.hipAtRidge == .ridgeEnd ? detail.ridgeT / 2 / max(sin(phi), 1e-9) : 0
+        if h <= 0 { issues.append(.noRun) } else if deduction >= h { issues.append(.tooShort) }
+        func cheekAt(_ a: Double) -> Double { atan(cos(thetaH) / tan(a)) * 180 / .pi }
+        let b1 = atan(dropSide / (t / 2) * cos(thetaH)) * 180 / .pi, b2 = atan(dropEnd / (t / 2) * cos(thetaH)) * 180 / .pi
+        let equal = abs(ridgeAngle - 45) < 1e-9 && abs(b1 - b2) < 1e-9
+        return RafterCut(member: member, run: h, rise: rise, slope: sh, lumber: lumber, deductionLevel: deduction,
+                         overhang: (o * o + oe * oe).squareRoot(), hap: hap, seat: seat, heel: heel,
+                         cheek: cheekAt(phi), doubleCheek: true, hand: nil,
+                         backing: b1, drop: drop, issues: issues,
+                         cheek2: equal ? nil : cheekAt(.pi / 2 - phi), backing2: equal ? nil : b2)
+    }
+
+    /// A valley jack: from a valley up to a ridge. Cheek at the bottom against the valley (plan angle `planAngle`),
+    /// plumb at the top against the ridge. No seat, no tail.
+    static func valleyJack(run: Double, pitch: Double, detail: FramingDetail, valleyThickness: Double, planAngle: Double, hand: CutHand?) -> RafterCut {
+        let s = pitch / 12
+        let phi = planAngle * .pi / 180
+        let bottom = valleyThickness / 2 / sin(phi)
+        let top = detail.ridgeT / 2
+        var issues: [CutIssue] = []
+        if run <= 0 { issues.append(.noRun) } else if top + bottom >= run { issues.append(.tooShort) }
+        let P = detail.rafter.depth * (1 + s * s).squareRoot()
+        return RafterCut(member: .valleyJack, run: run, rise: run * s, slope: s, lumber: detail.rafter, deductionLevel: top,
+                         overhang: 0, hap: P, seat: nil, heel: nil, cheek: nil, doubleCheek: false, hand: hand,
+                         backing: nil, drop: nil, issues: issues, planAngle: planAngle,
+                         bottomCheek: atan(cos(atan(s)) / tan(phi)) * 180 / .pi, bottomDeduction: bottom)
     }
 }
 
@@ -255,10 +301,13 @@ struct RoofFraming: Equatable {
         var out: [FramingMember] = []
         let first = d.firstCentre ?? S
         switch i.template {
-        case .custom, .wing, .crossGable, .gambrel, .mansard, .butterfly:
-            return RoofFraming(members: [], ridge: 0, note: "Framing for this roof shape isn't worked out yet: geometry and materials only.")
-        case .hip where model.unequalHip:
-            return RoofFraming(members: [], ridge: model.total(.ridge), note: "Framing for hips with a different end pitch isn't worked out yet: geometry and materials only.")
+        case .custom:
+            return RoofFraming(members: [], ridge: 0, note: "Framing for drawn and traced roofs isn't worked out: geometry and materials only.")
+        case .hip, .pyramid: return hipFrame(model, d)
+        case .mansard: return mansardFrame(model, d)
+        case .wing, .crossGable: return wingFrame(model, d)
+        case .gambrel: return gambrelFrame(model, d)
+        case .butterfly: return butterflyFrame(model, d)
         case .gable, .asymGable, .shed:
             let L = model.length, W = model.width
             let plan = LayoutCalc.plan(length: L, spacing: S, width: t, firstCentre: first, ends: true).0
@@ -290,66 +339,15 @@ struct RoofFraming: Equatable {
             let ridgeLen = shed ? 0 : L + i.gable1 + i.gable2
             return RoofFraming(members: number(out), ridge: ridgeLen,
                                note: i.gable1 > 0 || i.gable2 > 0 ? "Lookouts and blocking for the gable overhangs follow your detail: not drawn here." : nil)
-        case .hip, .pyramid:
-            let swap = model.width > model.length
-            let L = max(model.length, model.width), W = min(model.length, model.width)
-            let c = W / 2, o = i.eave1, p = model.planes[0].pitch
-            func pt(_ x: Double, _ y: Double) -> RoofPoint { swap ? RoofPoint(x: y, y: x, z: 0) : RoofPoint(x: x, y: y, z: 0) }
-            let common = RafterCut.make(.common, run: c, pitch: p, overhang: o, detail: d)
-            func jack(_ run: Double, _ hand: CutHand) -> RafterCut {
-                RafterCut.make(.jack, run: run, pitch: p, overhang: o, detail: d, hipThickness: d.hip.thickness, hand: hand)
-            }
-            // Sides (planes A at y = 0 and C at y = W), on spacing from the end-1 corner.
-            let sidePlan = LayoutCalc.plan(length: L, spacing: S, width: t, firstCentre: first, ends: false).0
-            let xs = (sidePlan?.pieces.map(\.centre) ?? []).map { d.fromEnd2 ? L - $0 : $0 }.sorted()
-            for (plane, y0, sign) in [("A", -o, 1.0), ("C", W + o, -1.0)] {
-                for x in xs {
-                    let toY = { (run: Double) in sign > 0 ? run : W - run }
-                    if x < c - 1e-9 {
-                        out.append(FramingMember(id: "", member: .jack, plane: plane, from: pt(x, y0), to: pt(x, toY(x)), position: x,
-                                                 cut: jack(x, sign > 0 ? .right : .left), isKing: false))
-                    } else if x > L - c + 1e-9 {
-                        out.append(FramingMember(id: "", member: .jack, plane: plane, from: pt(x, y0), to: pt(x, toY(L - x)), position: L - x,
-                                                 cut: jack(L - x, sign > 0 ? .left : .right), isKing: false))
-                    } else {
-                        out.append(FramingMember(id: "", member: .common, plane: plane, from: pt(x, y0), to: pt(x, c), position: x,
-                                                 cut: common, isKing: false))
-                    }
-                }
-            }
-            // Ends (planes B at x = L and D at x = 0): a king common in the middle, jacks on spacing each way.
-            var ys: [Double] = []
-            var k = 1
-            while c - Double(k) * S > t / 2 - 1e-9 { ys.append(c - Double(k) * S); ys.append(c + Double(k) * S); k += 1 }
-            for (plane, x0, sign) in [("B", L + o, -1.0), ("D", -o, 1.0)] {
-                let xEnd = sign > 0 ? 0.0 : L
-                out.append(FramingMember(id: "", member: .common, plane: plane, from: pt(x0, c), to: pt(xEnd + sign * c, c),
-                                         position: c, cut: common, isKing: true))
-                for y in ys.sorted() {
-                    let run = min(y, W - y)
-                    // Looking up the slope from end D (x = 0) the +y side is on the left.
-                    let away: CutHand = (y < c) == (sign > 0) ? .left : .right
-                    out.append(FramingMember(id: "", member: .jack, plane: plane, from: pt(x0, y), to: pt(xEnd + sign * run, y),
-                                             position: y, cut: jack(run, away), isKing: false))
-                }
-            }
-            let hipCut = RafterCut.hipOrValley(.hip, commonRun: c, pitch: p, overhang: o, detail: d)
-            let corners = [(0.0, 0.0, c, c), (L, 0, L - c, c), (L, W, L - c, c), (0, W, c, c)]
-            for (n, (x, y, tx, ty)) in corners.enumerated() {
-                let dx = x == 0 ? -o : o, dy = y == 0 ? -o : o
-                out.append(FramingMember(id: "", member: .hip, plane: ["A", "B", "C", "D"][n], from: pt(x + dx, y + dy), to: pt(tx, ty),
-                                         position: 0, cut: hipCut, isKing: false))
-            }
-            return RoofFraming(members: number(out), ridge: L - W, note: nil)
         }
     }
 
     /// C01…, J01… (longest first), H01…, F01…
-    private static func number(_ members: [FramingMember]) -> [FramingMember] {
+    static func number(_ members: [FramingMember]) -> [FramingMember] {
         var out: [FramingMember] = []
-        for (kind, prefix) in [(RoofMember.common, "C"), (.hip, "H"), (.valley, "V"), (.jack, "J"), (.fly, "F")] {
+        for (kind, prefix) in [(RoofMember.common, "C"), (.upper, "U"), (.hip, "H"), (.valley, "V"), (.jack, "J"), (.valleyJack, "VJ"), (.fly, "F")] {
             var group = members.filter { $0.member == kind }
-            if kind == .jack { group.sort { ($0.cut?.overall ?? 0) > ($1.cut?.overall ?? 0) } }
+            if kind == .jack || kind == .valleyJack { group.sort { ($0.cut?.overall ?? 0) > ($1.cut?.overall ?? 0) } }
             for (n, var m) in group.enumerated() {
                 m.id = prefix + String(format: "%02d", n + 1)
                 out.append(m)
@@ -412,7 +410,7 @@ struct RoofCutList: Equatable {
             }
         }
         groups.sort { a, b in
-            let order: [RoofMember] = [.hip, .valley, .common, .fly, .jack]
+            let order: [RoofMember] = [.hip, .valley, .common, .upper, .fly, .jack, .valleyJack]
             let ia = order.firstIndex(of: a.member)!, ib = order.firstIndex(of: b.member)!
             return ia != ib ? ia < ib : a.length > b.length
         }

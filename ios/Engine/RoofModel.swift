@@ -101,6 +101,7 @@ enum RoofIssue2: String, Equatable {
     case hipEndsTooFlat = "The ends are too flat for this length: the hips would cross before the ridge."
     case wingTooHigh = "The wing's ridge comes out higher than the main ridge: make the wing narrower or flatter."
     case wingOutside = "The wing has to sit within the main roof's length."
+    case wingOverhangFlush = "Overhangs on a wing flush with an end (an L) aren't worked out: set them to 0, or move the wing in."
     case breakTooWide = "The lower slopes are wider than half the building."
     case traceProblems = "The traced roof isn't finished: see the checks."
     case backLower = "The back wall must be the high one: it's lower than the front wall."
