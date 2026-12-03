@@ -70,3 +70,22 @@ func runRoofTraceTests() {
     check(BlueprintText.parse("T01") == [.truss("T01")], "drawing text: truss mark")
     check(n(BlueprintText.disagreement(scale: 0.96, measured: 100, known: 100), 0.04), "drawing text: second reference 4 % off")
 }
+
+// Straightening a slanted photo: a 40' × 24' rectangle seen at an angle comes back square with the right scale.
+func runPerspectiveTests() {
+    func n(_ a: Double?, _ b: Double, _ tol: Double = 1e-6) -> Bool { a.map { abs($0 - b) < tol } ?? false }
+    // A known projective view of the rectangle (0,0)-(480,288) inches at 2 px/in.
+    let view = Homography(m: [1.1, 0.2, 100, 0.05, 0.9, 80, 0.0004, 0.0002, 1])
+    let real: [(Double, Double)] = [(0, 0), (960, 0), (960, 576), (0, 576)]
+    let taps = [real[2], real[0], real[3], real[1]].map { view.apply($0)! }      // tapped in any order
+    guard let r = PerspectiveFix.make(taps, realWidth: 480, realHeight: 288) else { check(false, "perspective: straightens"); return }
+    check(n(r.rect.h / r.rect.w, 0.6), "perspective: real proportions")
+    check(n(r.scale, 480 / r.rect.w), "perspective: scale from the real width")
+    // The middle of the rectangle lands in the middle.
+    let mid = r.transform.apply(view.apply((480, 288))!)!
+    check(n(mid.0, r.rect.w / 2, 1e-4) && n(mid.1, r.rect.h / 2, 1e-4), "perspective: centre maps to centre")
+    // A point a quarter along the top edge stays a quarter along.
+    let q = r.transform.apply(view.apply((240, 0))!)!
+    check(n(q.0, r.rect.w / 4, 1e-4) && n(q.1, 0, 1e-4), "perspective: straight lines stay straight, evenly")
+    check(PerspectiveFix.order([(0, 0), (10, 0), (5, 0), (0, 10)]) == nil, "perspective: three in a line refused")
+}

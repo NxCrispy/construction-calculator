@@ -400,6 +400,40 @@ struct StockBoard: Equatable {
     let stock: Double
     var pieces: [Double]
     var used: Double
+    /// What's left after the last cut (one more kerf off).
+    func leftover(kerf: Double) -> Double { max(0, stock - used - kerf) }
+}
+
+/// One step of putting the rafters up.
+struct InstallStep: Equatable, Identifiable {
+    var id: Int { number }
+    let number: Int
+    let title: String
+    let members: [FramingMember]
+}
+
+extension RoofFraming {
+    /// The usual order on site: ridge and the commons that hold it (hip-end kings first), then hips and valleys,
+    /// the rest of the commons and trimmers, jacks along each hip and valley from the corner up, cripples, then fly rafters.
+    var installOrder: [InstallStep] {
+        func along(_ a: FramingMember, _ b: FramingMember) -> Bool {
+            a.plane != b.plane ? a.plane < b.plane : (a.position != b.position ? a.position < b.position : a.id < b.id)
+        }
+        let kings = members.filter { $0.isKing }.sorted(by: along)
+        let hips = members.filter { $0.member == .hip || $0.member == .valley }.sorted(by: along)
+        let commons = members.filter { !$0.isKing && [.common, .trimmer, .upper].contains($0.member) }.sorted(by: along)
+        let jacks = members.filter { $0.member == .jack || $0.member == .valleyJack }.sorted { a, b in
+            a.plane != b.plane ? a.plane < b.plane : ((a.cut?.overall ?? 0) != (b.cut?.overall ?? 0) ? (a.cut?.overall ?? 0) < (b.cut?.overall ?? 0) : a.position < b.position)
+        }
+        let cripples = members.filter { $0.member == .cripple }.sorted(by: along)
+        let fly = members.filter { $0.member == .fly }.sorted(by: along)
+        var steps: [InstallStep] = []
+        for (title, list) in [("Ridge-end and king commons", kings), ("Hips and valleys", hips), ("Commons", commons),
+                              ("Jacks, from the corner up", jacks), ("Cripples around openings", cripples), ("Fly rafters", fly)] where !list.isEmpty {
+            steps.append(InstallStep(number: steps.count + 1, title: title, members: list))
+        }
+        return steps
+    }
 }
 
 struct RoofCutList: Equatable {
@@ -408,6 +442,11 @@ struct RoofCutList: Equatable {
     let boards: [Lumber: [StockBoard]]
     /// Longer than your longest stock: never spliced here.
     let tooLong: [String]
+    /// Pieces left on the boards after cutting, longest first, per lumber size (only those worth keeping).
+    let offcuts: [Lumber: [Double]]
+
+    /// Offcuts shorter than this go in the scrap pile.
+    static let keepOffcut: Double = 12
 
     static func make(_ f: RoofFraming, _ d: FramingDetail) -> RoofCutList {
         var groups: [CutGroup] = []
@@ -428,6 +467,7 @@ struct RoofCutList: Equatable {
         }
         var boards: [Lumber: [StockBoard]] = [:]
         var tooLong: [String] = []
+        var offcuts: [Lumber: [Double]] = [:]
         let stocks = d.stockLengths.filter { $0 > 0 }.sorted()
         for lumber in Set(groups.map(\.lumber)) {
             var pieces: [(Double, String)] = []
@@ -437,8 +477,10 @@ struct RoofCutList: Equatable {
             let (b, long) = pack(pieces, stocks: stocks, kerf: d.kerfValue)
             boards[lumber] = b
             tooLong += long
+            let left = b.map { $0.leftover(kerf: d.kerfValue) }.filter { $0 >= keepOffcut }.sorted(by: >)
+            if !left.isEmpty { offcuts[lumber] = left }
         }
-        return RoofCutList(groups: groups, boards: boards, tooLong: tooLong.sorted())
+        return RoofCutList(groups: groups, boards: boards, tooLong: tooLong.sorted(), offcuts: offcuts)
     }
 
     /// Longest pieces first, each into the fullest board it fits; otherwise a new board of the shortest stock that

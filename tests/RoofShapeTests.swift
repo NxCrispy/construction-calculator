@@ -191,3 +191,23 @@ func runRoofDormerTests() {
         check(RoofFraming.make(s, FramingDetail()).count(.cripple) > 0, "dormers: shed dormer cripples")
     }
 }
+
+// Install order and offcuts.
+func runRoofInstallTests() {
+    var h = RoofInputs(); h.template = .hip; h.length = 480; h.width = 288; h.pitch = 6
+    guard let m = RoofModel.make(h).0 else { check(false, "install: hip roof builds"); return }
+    let f = RoofFraming.make(m, FramingDetail())
+    let steps = f.installOrder
+    check(steps.map(\.members.count).reduce(0, +) == f.members.count, "install: every member in one step")
+    let firstTitle = f.members.contains { $0.isKing } ? "Ridge-end and king commons" : "Hips and valleys"
+    check(steps.first?.title == firstTitle && steps.contains { $0.title == "Hips and valleys" }, "install: kings first, then hips")
+    if let jacks = steps.first(where: { $0.title.hasPrefix("Jacks") })?.members {
+        let firstPlane = jacks.prefix { $0.plane == jacks[0].plane }
+        check(zip(firstPlane, firstPlane.dropFirst()).allSatisfy { ($0.cut?.overall ?? 0) <= ($1.cut?.overall ?? 0) + 1e-9 }, "install: jacks shortest first")
+    }
+    let list = RoofCutList.make(f, FramingDetail())
+    let boards = list.boards.values.flatMap { $0 }
+    let kept = boards.map { $0.leftover(kerf: 0.125) }.filter { $0 >= RoofCutList.keepOffcut }.count
+    check(list.offcuts.values.map(\.count).reduce(0, +) == kept, "install: offcuts are the leftovers worth keeping")
+    check(list.offcuts.values.allSatisfy { zip($0, $0.dropFirst()).allSatisfy { $0 >= $1 } }, "install: offcuts longest first")
+}

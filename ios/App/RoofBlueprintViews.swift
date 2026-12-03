@@ -3,6 +3,7 @@ import PDFKit
 import Vision
 import PhotosUI
 import UniformTypeIdentifiers
+import CoreImage
 
 // Blueprints for Roof Builder: import a PDF, image or photo (kept with the roof), pick the page, set the scale
 // from known distances, trace the roof by hand (the reliable way), with dimensions and pitches read from the
@@ -62,6 +63,61 @@ enum BlueprintFiles {
         }
         cache[key] = out
         return out
+    }
+
+    /// A straightened copy of a page: the tapped corners made square, the rest of the page kept around it.
+    /// Saved as a new image blueprint; returns it with where the rectangle's top edge landed (for the scale).
+    static func straighten(_ b: RoofBlueprint, page: Int, corners: [(Double, Double)], realWidth: Double?, realHeight: Double?) -> (RoofBlueprint, top: ((Double, Double), (Double, Double)))? {
+        guard let img = image(b, page: page), let cg = img.cgImage, let fix = PerspectiveFix.make(corners, realWidth: realWidth, realHeight: realHeight) else { return nil }
+        let W = Double(cg.width), H = Double(cg.height)
+        let input = CIImage(cgImage: cg)
+        let ctx = CIContext()
+        // Where the page's corners go; keep the area around the rectangle (half its size each way).
+        let mapped = [(0.0, 0.0), (W, 0), (0, H), (W, H)].map { fix.transform.apply($0) }
+        let mw = fix.rect.w / 2, mh = fix.rect.h / 2
+        var x0 = -mw, x1 = fix.rect.w + mw, y0 = -mh, y1 = fix.rect.h + mh
+        var output: CIImage?
+        if mapped.allSatisfy({ $0 != nil }) {
+            let m = mapped.map { $0! }
+            x0 = max(x0, m.map(\.0).min()!); x1 = min(x1, m.map(\.0).max()!)
+            y0 = max(y0, m.map(\.1).min()!); y1 = min(y1, m.map(\.1).max()!)
+            let f = CIFilter(name: "CIPerspectiveTransform")
+            f?.setValue(input, forKey: kCIInputImageKey)
+            // Core Image has y going up: flip.
+            f?.setValue(CIVector(x: m[0].0, y: -m[0].1), forKey: "inputTopLeft")
+            f?.setValue(CIVector(x: m[1].0, y: -m[1].1), forKey: "inputTopRight")
+            f?.setValue(CIVector(x: m[2].0, y: -m[2].1), forKey: "inputBottomLeft")
+            f?.setValue(CIVector(x: m[3].0, y: -m[3].1), forKey: "inputBottomRight")
+            output = f?.outputImage
+        } else {
+            // Too slanted to keep the whole page: just the tapped rectangle.
+            guard let q = PerspectiveFix.order(corners) else { return nil }
+            x0 = 0; x1 = fix.rect.w; y0 = 0; y1 = fix.rect.h
+            let f = CIFilter(name: "CIPerspectiveCorrection")
+            f?.setValue(input, forKey: kCIInputImageKey)
+            f?.setValue(CIVector(x: q[0].0, y: H - q[0].1), forKey: "inputTopLeft")
+            f?.setValue(CIVector(x: q[1].0, y: H - q[1].1), forKey: "inputTopRight")
+            f?.setValue(CIVector(x: q[2].0, y: H - q[2].1), forKey: "inputBottomRight")
+            f?.setValue(CIVector(x: q[3].0, y: H - q[3].1), forKey: "inputBottomLeft")
+            if let out = f?.outputImage {
+                // Stretch to the rectangle's size, origin at 0, y flipped like the other case.
+                let e = out.extent
+                output = out.transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))
+                    .transformed(by: CGAffineTransform(scaleX: fix.rect.w / e.width, y: fix.rect.h / e.height))
+                    .transformed(by: CGAffineTransform(translationX: 0, y: -fix.rect.h))
+            }
+        }
+        guard let output, x1 > x0, y1 > y0 else { return nil }
+        let crop = CGRect(x: x0, y: -y1, width: x1 - x0, height: y1 - y0)
+        // Same long side as every page, so the scale holds when it's opened again.
+        let k = Double(longSide) / max(x1 - x0, y1 - y0)
+        let scaled = output.cropped(to: crop).transformed(by: CGAffineTransform(translationX: -x0, y: y1))
+            .transformed(by: CGAffineTransform(scaleX: k, y: k))
+        let size = CGRect(x: 0, y: 0, width: ((x1 - x0) * k).rounded(), height: ((y1 - y0) * k).rounded())
+        guard let out = ctx.createCGImage(scaled, from: size), let data = UIImage(cgImage: out).jpegData(compressionQuality: 0.92),
+              var saved = save(data, name: b.name + " · " + tx("straightened"), ext: "jpg") else { return nil }
+        saved.rotation = 0
+        return (saved, (((0 - x0) * k, (0 - y0) * k), ((fix.rect.w - x0) * k, (0 - y0) * k)))
     }
 
     /// Dimensions, pitches, scale notes and truss marks on the page: from the PDF's own text when it has some,
@@ -197,6 +253,9 @@ struct RoofTraceView: View {
     @State private var showDetected = true
     @State private var canvas: CGSize = .zero
     @State private var didFit = false
+    /// Corners being tapped to straighten a slanted photo.
+    @State private var straightening: [(Double, Double)]?
+    @State private var straightenFailed = false
 
     private var project: RoofProject? { store.roofProjects.first { $0.id == projectID } }
     private var traced: TracedRoof { project?.inputs.traced ?? TracedRoof() }
@@ -253,7 +312,7 @@ struct RoofTraceView: View {
             }
         }
         .toolKeypad([ToolField(key: "tr.len", title: tx("Exact length")), ToolField(key: "tr.pitch", title: tx("Pitch (per 12)"), kind: .number),
-                     ToolField(key: "tr.cal", title: tx("Known distance"))])
+                     ToolField(key: "tr.cal", title: tx("Known distance")), ToolField(key: "tr.sw", title: tx("Real width")), ToolField(key: "tr.sh", title: tx("Real height"))])
         .task(id: "\(traced.blueprint?.uuidString ?? "")-\(traced.page)-\(blueprint?.rotation ?? 0)") {
             detected = []
             if let b = blueprint { detected = await BlueprintFiles.detect(b, page: traced.page) }
@@ -290,6 +349,11 @@ struct RoofTraceView: View {
                         .disabled(!traced.points.isEmpty)
                     }
                     Button { rotate() } label: { Label(tx("Turn"), systemImage: "rotate.right").font(.caption) }
+                        .disabled(!traced.points.isEmpty)
+                    Button {
+                        straightening = straightening == nil ? [] : nil
+                        store.toolValues["tr.sw"] = nil; store.toolValues["tr.sh"] = nil
+                    } label: { Label(tx("Straighten"), systemImage: "perspective").font(.caption) }
                         .disabled(!traced.points.isEmpty)
                     Spacer()
                     Toggle(tx("Text found"), isOn: $showDetected).font(.caption).fixedSize()
@@ -330,7 +394,7 @@ struct RoofTraceView: View {
                     Button(tx("Delete"), role: .destructive) { save { $0.references.removeAll { $0.id == id }; $0.calibrate() }; pick = nil }
                 }
             case nil:
-                hint
+                if let corners = straightening { straightenPanel(corners) } else { hint }
             }
             problemsLine
         }
@@ -338,6 +402,55 @@ struct RoofTraceView: View {
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white.opacity(0.04))
+    }
+
+    /// Four corners of something you know is rectangular (the building outline is best), then its real size.
+    @ViewBuilder
+    private func straightenPanel(_ corners: [(Double, Double)]) -> some View {
+        if corners.count < 4 {
+            Text(tx("Photo taken at an angle? Tap the 4 corners of something rectangular, like the building outline ({0} of 4).", "\(corners.count)"))
+                .foregroundStyle(.secondary)
+        } else {
+            Text(tx("Its real size, if you know it, also sets the scale:")).foregroundStyle(.secondary)
+            HStack {
+                MeasureField(title: tx("Width"), key: "tr.sw")
+                MeasureField(title: tx("Height"), key: "tr.sh")
+            }
+            HStack {
+                Button(tx("Straighten")) { applyStraighten(corners) }.buttonStyle(.borderedProminent)
+                Button(tx("Start over")) { straightening = [] }.buttonStyle(.bordered)
+            }
+        }
+        if straightenFailed { Text(tx("Couldn't straighten with those corners: tap them again, going around.")).foregroundStyle(.orange).font(.caption) }
+        Button(tx("Cancel")) { straightening = nil; straightenFailed = false }.font(.caption)
+    }
+
+    private func applyStraighten(_ corners: [(Double, Double)]) {
+        guard let b = blueprint else { return }
+        let rw = store.toolValues["tr.sw"]?.value, rh = store.toolValues["tr.sh"]?.value
+        guard let (saved, top) = BlueprintFiles.straighten(b, page: traced.page, corners: corners, realWidth: rw, realHeight: rh) else {
+            straightenFailed = true; return
+        }
+        let scaled = (rw ?? 0) > 0
+        store.updateRoof(projectID) { p in
+            p.blueprints.append(saved)
+            var t = p.inputs.traced ?? TracedRoof()
+            t.blueprint = saved.id
+            t.page = 0
+            t.references = []
+            t.scale = 0
+            if let rw, rw > 0 {
+                t.references = [TraceReference(ax: top.0.0, ay: top.0.1, bx: top.1.0, by: top.1.1, inches: rw, source: .manual)]
+                t.calibrate()
+            }
+            t.confirmed = false
+            p.inputs.traced = t
+        }
+        straightening = nil
+        straightenFailed = false
+        store.toolEdit = nil
+        mode = scaled ? .outline : .calibrate
+        DispatchQueue.main.async { fit() }
     }
 
     @ViewBuilder
@@ -481,6 +594,15 @@ struct RoofTraceView: View {
                 }
                 c.stroke(grid, with: .color(.white.opacity(0.08)), lineWidth: 0.5)
             }
+            // Corners tapped for straightening.
+            if let corners = straightening, !corners.isEmpty {
+                var q = Path()
+                let pts = corners.map { screen($0.0, $0.1) }
+                q.move(to: pts[0]); pts.dropFirst().forEach { q.addLine(to: $0) }
+                if pts.count == 4 { q.closeSubpath() }
+                c.stroke(q, with: .color(.orange), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                for p in pts { c.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12)), with: .color(.orange)) }
+            }
             // Planes.
             for (n, (name, face)) in named.enumerated() {
                 var path = Path()
@@ -584,6 +706,12 @@ struct RoofTraceView: View {
 
     private func tap(_ s: CGPoint) {
         store.toolEdit = nil
+        if var corners = straightening {
+            if corners.count >= 4 { corners = [] }
+            corners.append(world(s))
+            straightening = corners
+            return
+        }
         switch mode {
         case .outline:
             var newChain = chain

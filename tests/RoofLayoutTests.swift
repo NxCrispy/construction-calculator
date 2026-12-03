@@ -40,6 +40,14 @@ func runRoofLayoutTests() {
     }
     check(SheathingLayout.pack([piece("a", 40, 20), piece("b", 30, 10)], s) == (1, 2), "sheathing: slanted ends share a sheet turned end for end")
     check(SheathingLayout.pack([piece("a", 90, 70), piece("b", 60, 40)], s).0 == 2, "sheathing: too wide to share")
+    // Hip-end triangles from two different planes, 48" at the base, nest one up and one down in one sheet.
+    func tri(_ id: String, _ plane: String) -> SheathingPiece {
+        SheathingPiece(id: id, plane: plane, row: 1, column: 1, rect: (0, 48, 0, 30), shape: [(0, 0), (48, 0), (24, 30)], full: false, aroundOpening: false)
+    }
+    check(SheathingLayout.pack([tri("a", "C"), tri("b", "D")], s) == (1, 2), "sheathing: triangles from two planes share a sheet")
+    // Both ends slanted (a parallelogram) pairs with a row end.
+    let para = SheathingPiece(id: "p", plane: "B", row: 2, column: 1, rect: (0, 50, 0, 48), shape: [(0, 0), (30, 0), (50, 48), (20, 48)], full: false, aroundOpening: false)
+    check(SheathingLayout.pack([para, piece("e", 40, 20)], s) == (1, 2), "sheathing: a piece slanted both ends pairs too")
 
     // Metal: 36" coverage on the flat plane, 8 panels of 12'; runs over the maximum split with an end lap.
     var ms = MetalSettings(); ms.maxLength = 480

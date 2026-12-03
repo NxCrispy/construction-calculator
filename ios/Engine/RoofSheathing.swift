@@ -263,26 +263,46 @@ struct SheathingLayout: Equatable {
     /// Cut pieces into sheets, keeping the strength axis along the sheet. First, row-end pieces cut on a slant pair
     /// up when one, turned end for end, fits the other's offcut. The rest are packed by their bounding rectangles on
     /// shelves. Never claims a minimum.
+    struct Ends { let l0, r0, l1, r1, h: Double }
+
     static func pack(_ cut: [SheathingPiece], _ s: SheathingSettings) -> (Int, Int) {
         var left = cut
         var sheets = 0, shared = 0
-        // A full-height piece with one square end and one slanted end: widths at the bottom and top.
-        func ends(_ p: SheathingPiece) -> (bottom: Double, top: Double, squareLeft: Bool)? {
-            guard p.shape.count == 4, p.height >= s.sheetWidth - s.gap - 1e-6 else { return nil }
+        // A piece with straight sides between a level bottom and a level top (a trapezoid or a triangle, like the
+        // ends of a hip plane): its left and right edges at the bottom and the top, with the leftmost point at 0.
+        func ends(_ p: SheathingPiece) -> Ends? {
+            guard p.shape.count == 3 || p.shape.count == 4 else { return nil }
             let b = RoofGeometry2D.bounds(p.shape)
+            let h = b.v1 - b.v0
+            guard h > 1e-6, h <= s.sheetWidth + 1e-6 else { return nil }
             let bottom = p.shape.filter { abs($0.v - b.v0) < 1e-6 }.map(\.u), top = p.shape.filter { abs($0.v - b.v1) < 1e-6 }.map(\.u)
-            guard bottom.count == 2, top.count == 2 else { return nil }
-            let leftSquare = abs(bottom.min()! - top.min()!) < 1e-6, rightSquare = abs(bottom.max()! - top.max()!) < 1e-6
-            guard leftSquare != rightSquare else { return nil }
-            return (bottom.max()! - bottom.min()!, top.max()! - top.min()!, leftSquare)
+            guard !bottom.isEmpty, !top.isEmpty, bottom.count + top.count == p.shape.count else { return nil }
+            let m = min(bottom.min()!, top.min()!)
+            // Rectangles go on the shelves below, where three can share a sheet.
+            if abs(bottom.min()! - top.min()!) < 1e-6 && abs(bottom.max()! - top.max()!) < 1e-6 { return nil }
+            return Ends(l0: bottom.min()! - m, r0: bottom.max()! - m, l1: top.min()! - m, r1: top.max()! - m, h: h)
         }
-        // Cut a from one end of a sheet; b, turned end for end, from what's left of it.
+        // Two pieces of the same height side by side in one sheet: the second as it is or turned end for end.
+        func fit(_ a: Ends, _ b: Ends) -> Bool {
+            guard abs(a.h - b.h) < 1e-6 else { return false }
+            let L = s.sheetLength
+            // b as it is, to the right of a.
+            let x1 = max(a.r0 - b.l0, a.r1 - b.l1) + s.kerf
+            if max(x1 + b.r0, x1 + b.r1) <= L + 1e-9 { return true }
+            // b turned end for end: its top at the bottom, mirrored across.
+            let w = max(b.r0, b.r1)
+            let t = Ends(l0: w - b.r1, r0: w - b.l1, l1: w - b.r0, r1: w - b.l0, h: b.h)
+            let x2 = max(a.r0 - t.l0, a.r1 - t.l1) + s.kerf
+            return max(x2 + t.r0, x2 + t.r1) <= L + 1e-9
+        }
+        // Pair the widest pieces first, each with the widest partner that still fits.
         var i = 0
+        left.sort { $0.width > $1.width }
         while i < left.count {
             guard let a = ends(left[i]) else { i += 1; continue }
             let match = left.indices.first { j in
-                guard j != i, left[j].plane == left[i].plane, let b = ends(left[j]), b.squareLeft == a.squareLeft else { return false }
-                return b.top <= s.sheetLength - a.bottom - s.kerf + 1e-9 && b.bottom <= s.sheetLength - a.top - s.kerf + 1e-9
+                guard j != i, let b = ends(left[j]) else { return false }
+                return fit(a, b) || fit(b, a)
             }
             if let j = match {
                 sheets += 1; shared += 2

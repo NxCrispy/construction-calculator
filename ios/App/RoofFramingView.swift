@@ -72,6 +72,7 @@ struct RoofFramingView: View {
     @State private var selected: String?
     @State private var showDetail = false
     @State private var opened: CutGroup?
+    @AppStorage("rf.installOrder") private var installOrder = false
 
     private var project: RoofProject? { store.roofProjects.first { $0.id == id } }
     private func v(_ k: String) -> Double? { store.toolValues[k]?.value }
@@ -124,8 +125,9 @@ struct RoofFramingView: View {
                     }
                 } footer: { Text(tx("Tap a rafter on the plan to pick it out.")) }
                 summary(framing, list)
-                pieces(list)
+                if installOrder { install(framing, list) } else { pieces(list) }
                 stock(list, d)
+                offcuts(list)
             } else {
                 Text(tx("Finish this roof's measurements first.")).foregroundStyle(.secondary)
             }
@@ -152,8 +154,63 @@ struct RoofFramingView: View {
         }
     }
 
+    private var orderPicker: some View {
+        Picker(tx("Order"), selection: $installOrder) {
+            Text(tx("By piece")).tag(false)
+            Text(tx("Install order")).tag(true)
+        }
+        .pickerStyle(.segmented)
+    }
+
+    /// Every member in the order it usually goes up, step by step.
+    private func install(_ f: RoofFraming, _ list: RoofCutList) -> some View {
+        Section {
+            orderPicker
+            ForEach(f.installOrder) { step in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(step.number). " + tx(step.title)).fontWeight(.semibold)
+                    ForEach(step.members, id: \.id) { m in
+                        Button { opened = list.groups.first { $0.ids.contains(m.id) } } label: {
+                            HStack {
+                                Text(m.id).foregroundStyle(Color.brand).monospacedDigit().frame(width: 52, alignment: .leading)
+                                Text(tx("Plane {0}", m.plane)).font(.caption).foregroundStyle(.secondary)
+                                Spacer()
+                                if let c = m.cut { Text(store.length(c.overall)).monospacedDigit().foregroundStyle(.primary) }
+                            }
+                            .font(.callout)
+                        }
+                    }
+                }
+            }
+        } header: { Text(tx("Pieces")) } footer: { Text(tx("A usual order: your crew and the design may differ. Jacks go up in pairs, one each side, so the hip stays straight.")) }
+    }
+
+    /// What's left on the boards after cutting: keep these for blocking or the short jacks of the next roof.
+    private func offcuts(_ list: RoofCutList) -> some View {
+        Group {
+            if !list.offcuts.isEmpty {
+                Section {
+                    ForEach(Array(list.offcuts.keys).sorted { $0.depth < $1.depth }, id: \.self) { lumber in
+                        let left = list.offcuts[lumber] ?? []
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(lumber.name(metric: store.isMetric) ?? (store.length(lumber.thickness) + " × " + store.length(lumber.depth))).fontWeight(.semibold)
+                                Spacer()
+                                Text(store.length(left.reduce(0, +))).foregroundStyle(.secondary).monospacedDigit()
+                            }
+                            Text(left.map { store.length($0) }.joined(separator: " · ")).font(.callout).monospacedDigit()
+                        }
+                    }
+                } header: { Text(tx("Offcuts")) } footer: {
+                    Text(tx("Left on the boards after cutting, {0} and longer. Short jacks are already cut from leftovers where they fit.", store.length(RoofCutList.keepOffcut)))
+                }
+            }
+        }
+    }
+
     private func pieces(_ list: RoofCutList) -> some View {
         Section {
+            orderPicker
             ForEach(list.groups) { g in
                 Button { opened = g } label: {
                     HStack {
@@ -410,6 +467,12 @@ struct RafterCutDetail: View {
     var body: some View {
         Section {
             RafterBoardDrawing(cut: cut).listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+            if cut.cheek != nil || cut.bottomCheek != nil {
+                CutEnd3DDrawing(cut: cut).frame(height: 170).listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+            }
+            if (cut.member == .hip || cut.member == .valley), cut.backing != nil || cut.drop != nil {
+                HipEndDrawing(cut: cut).frame(height: 150).listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+            }
             if cut.cheek != nil {
                 CheekTopDrawing(cut: cut).frame(height: 110).listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
             }
@@ -572,6 +635,131 @@ struct CheekTopDrawing: View {
             c.stroke(board, with: .color(.brand), lineWidth: 2)
             c.draw(Text(tx("Top of the board")).font(.caption2).foregroundStyle(.white.opacity(0.7)), at: CGPoint(x: w * 0.3, y: y0 - 10))
             c.draw(Text(String(format: "%.1f°", ch)).font(.caption.weight(.semibold)).foregroundStyle(Color.brand), at: CGPoint(x: end + 34, y: h / 2))
+        }
+        .background(Color.drawing, in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+/// The top end of a cheek-cut member in 3D: the plumb cut with its cheek (or two), so you can see which way it leans.
+struct CutEnd3DDrawing: View {
+    let cut: RafterCut
+
+    private struct P3 { var x, y, z: Double }
+
+    var body: some View {
+        Canvas { c, size in
+            let th = atan(cut.slope)
+            let a = P3(x: cos(th), y: 0, z: sin(th))            // along the board
+            let n = P3(x: -sin(th), y: 0, z: cos(th))           // up through the board's depth
+            let t = cut.lumber.thickness, D = cut.lumber.depth
+            let Lb = D * 2.2
+            let top = cut.cheek != nil
+            let phi = cut.planAngle * .pi / 180
+            // Vertical cut planes through the board's centre at the end, by their plan direction.
+            let centre = P3(x: Lb * a.x + D / 2 * n.x, y: 0, z: Lb * a.z + D / 2 * n.z)
+            var traces: [(Double, Double)] = []
+            if !top && cut.bottomCheek == nil { traces = [(0, 1)] }
+            else if cut.doubleCheek { traces = [(cos(phi), sin(phi)), (cos(phi), -sin(phi))] }
+            else { traces = [(cos(phi), (cut.hand == .left ? -1 : 1) * sin(phi))] }
+            func end(_ w: Double, _ h: Double) -> P3 {
+                // Where the long edge at (w, h) meets the nearest cut plane.
+                let o = P3(x: h * n.x, y: w, z: h * n.z)
+                var best = Double.infinity
+                for (dx, dy) in traces {
+                    let mx = -dy, my = dx
+                    let den = mx * a.x
+                    guard abs(den) > 1e-9 else { continue }
+                    let s = (mx * (centre.x - o.x) + my * (centre.y - o.y)) / den
+                    best = min(best, s)
+                }
+                if !best.isFinite { best = Lb }
+                return P3(x: o.x + best * a.x, y: o.y, z: o.z + best * a.z)
+            }
+            func start(_ w: Double, _ h: Double) -> P3 { P3(x: h * n.x, y: w, z: h * n.z) }
+            // Camera: turned 35° about the vertical, looking down 22°.
+            let yaw = -35.0 * .pi / 180, pitch = 22.0 * .pi / 180
+            func proj(_ p: P3) -> CGPoint {
+                let x1 = p.x * cos(yaw) - p.y * sin(yaw), y1 = p.x * sin(yaw) + p.y * cos(yaw)
+                return CGPoint(x: x1, y: -(p.z * cos(pitch) - y1 * sin(pitch)))
+            }
+            var corners: [P3] = []
+            for w in [-t / 2, t / 2] { for h in [0, D] { corners += [start(w, h), end(w, h)] } }
+            let mid = traces.count == 2 ? [end(0, 0), end(0, D)] : []
+            let all = (corners + mid).map(proj)
+            let minX = all.map(\.x).min()!, maxX = all.map(\.x).max()!, minY = all.map(\.y).min()!, maxY = all.map(\.y).max()!
+            let k = min((size.width - 40) / (maxX - minX), (size.height - 30) / (maxY - minY))
+            let ox = (size.width - (maxX - minX) * k) / 2 - minX * k, oy = (size.height - (maxY - minY) * k) / 2 - minY * k
+            func S(_ p: P3) -> CGPoint { let q = proj(p); return CGPoint(x: q.x * k + ox, y: q.y * k + oy) }
+            func face(_ pts: [P3], _ op: Double) {
+                var path = Path()
+                path.addLines(pts.map(S)); path.closeSubpath()
+                c.fill(path, with: .color(Color.brand.opacity(op)))
+                c.stroke(path, with: .color(Color.brand), lineWidth: 1.5)
+            }
+            let near = -t / 2, far = t / 2
+            // The far side first, then the top, the near side and the end.
+            face([start(far, 0), end(far, 0), end(far, D), start(far, D)], 0.12)
+            if traces.count == 2 {
+                face([end(near, D), end(0, D), end(far, D), start(far, D), start(near, D)], 0.32)
+                face([start(near, 0), end(near, 0), end(near, D), start(near, D)], 0.22)
+                face([end(0, 0), end(far, 0), end(far, D), end(0, D)], 0.45)
+                face([end(near, 0), end(0, 0), end(0, D), end(near, D)], 0.55)
+            } else {
+                face([start(near, D), end(near, D), end(far, D), start(far, D)], 0.32)
+                face([start(near, 0), end(near, 0), end(near, D), start(near, D)], 0.22)
+                face([end(near, 0), end(far, 0), end(far, D), end(near, D)], 0.5)
+            }
+            let label = cut.doubleCheek ? tx("Double cheek") : (top ? tx("Cheek at the top") : tx("Cheek at the bottom"))
+            c.draw(Text(label).font(.caption2).foregroundStyle(.white.opacity(0.7)), at: CGPoint(x: 60, y: 12))
+        }
+        .background(Color.drawing, in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+/// Looking down a hip or valley: its top edges bevelled to the two roof planes, and how far it sits below them.
+struct HipEndDrawing: View {
+    @Environment(CalculatorStore.self) private var store
+    let cut: RafterCut
+    var body: some View {
+        Canvas { c, size in
+            let t = cut.lumber.thickness, D = min(cut.lumber.depth, t * 2.4)
+            let k = min((size.width - 120) / t, (size.height - 40) / D)
+            let w = t * k, h = D * k
+            let x0 = (size.width - w) / 2, y0 = (size.height - h) / 2 + 6
+            let b1 = (cut.backing ?? 0) * .pi / 180, b2 = (cut.backing2 ?? cut.backing ?? 0) * .pi / 180
+            let r1 = w / 2 * tan(b1), r2 = w / 2 * tan(b2)
+            let hip = cut.member == .hip
+            var p = Path()
+            if hip {
+                p.move(to: CGPoint(x: x0, y: y0 + r1)); p.addLine(to: CGPoint(x: x0 + w / 2, y: y0)); p.addLine(to: CGPoint(x: x0 + w, y: y0 + r2))
+            } else {
+                p.move(to: CGPoint(x: x0, y: y0)); p.addLine(to: CGPoint(x: x0 + w / 2, y: y0 + max(r1, r2))); p.addLine(to: CGPoint(x: x0 + w, y: y0))
+            }
+            p.addLine(to: CGPoint(x: x0 + w, y: y0 + h)); p.addLine(to: CGPoint(x: x0, y: y0 + h)); p.closeSubpath()
+            c.fill(p, with: .color(Color.brand.opacity(0.28)))
+            c.stroke(p, with: .color(Color.brand), lineWidth: 2)
+            // The roof planes over it (unbacked hips: the planes touch the outside corners).
+            var roof = Path()
+            let lift = hip ? 0 : max(r1, r2)
+            roof.move(to: CGPoint(x: x0 - 40, y: y0 + r1 * (1 + 80 / w) - lift * 0)); roof.addLine(to: CGPoint(x: x0 + w / 2, y: y0 + (hip ? 0 : lift)))
+            roof.addLine(to: CGPoint(x: x0 + w + 40, y: y0 + r2 * (1 + 80 / w)))
+            if !hip {
+                roof = Path()
+                roof.move(to: CGPoint(x: x0 - 40, y: y0 - r1 * 80 / w)); roof.addLine(to: CGPoint(x: x0 + w / 2, y: y0 + max(r1, r2)))
+                roof.addLine(to: CGPoint(x: x0 + w + 40, y: y0 - r2 * 80 / w))
+            }
+            c.stroke(roof, with: .color(.white.opacity(0.5)), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            if let b = cut.backing {
+                c.draw(Text(String(format: "%.1f°", b)).font(.caption.weight(.semibold)).foregroundStyle(Color.brand), at: CGPoint(x: x0 - 28, y: y0 + h / 2))
+            }
+            if let b2 = cut.backing2 {
+                c.draw(Text(String(format: "%.1f°", b2)).font(.caption.weight(.semibold)).foregroundStyle(Color.brand), at: CGPoint(x: x0 + w + 28, y: y0 + h / 2))
+            }
+            let label = hip ? tx("Hip end, looking down its length") : tx("Valley end, looking down its length")
+            c.draw(Text(label).font(.caption2).foregroundStyle(.white.opacity(0.7)), at: CGPoint(x: size.width / 2, y: 10))
+            if let d = cut.drop, d > 0 {
+                c.draw(Text(tx("Drop") + " " + store.length(d)).font(.caption2).foregroundStyle(.white.opacity(0.8)), at: CGPoint(x: size.width / 2, y: size.height - 8))
+            }
         }
         .background(Color.drawing, in: RoundedRectangle(cornerRadius: 14))
     }
