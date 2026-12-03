@@ -60,7 +60,7 @@ func runRoofShapeTests() {
         check(n(m.total(.ridge), 336), "shapes: unequal hip ridge 28'")
         check(n(m.totalArea, 2 * (480 + 336) / 2 * 144 * M6 + 2 * 288 * 72 / 2 * 2.0.squareRoot()), "shapes: unequal hip area")
         check(n(m.hipRafter?.run, (144.0 * 144 + 72 * 72).squareRoot()), "shapes: unequal hip run")
-        check(RoofFraming.make(m, FramingDetail()).members.isEmpty, "shapes: unequal hip framing not guessed")
+        check(!RoofFraming.make(m, FramingDetail()).members.isEmpty, "shapes: unequal hip is framed")
     }
     h.pitch2 = 2
     check(RoofModel.make(h).1 == .hipEndsTooFlat, "shapes: ends too flat for the length")
