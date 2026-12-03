@@ -78,6 +78,8 @@ struct TrimDrawOptions {
     /// on paper overlaps here too. Drawn in the editor's style.
     var paperLabels = false
     var levelLayout: Bool { clean || paperLabels }
+    /// Editor with the keypad up (less room): 90° bends aren't marked unless picked, so the lengths can be read.
+    var quietRightAngles = false
     /// Keep the colour label inside this area (the order-sheet box) when there's room.
     var labelArea: CGRect?
 }
@@ -464,7 +466,7 @@ struct TrimLayout {
                     dimensions.append(mark)
                     // Fold angle between the flange and the fold.
                     let flangeBack = end == .start ? main[1] : main[main.count - 2]
-                    if !(options.clean && abs(hem.included - 90) < 0.01),
+                    if !((options.clean || options.quietRightAngles) && abs(hem.included - 90) < 0.01),
                        let a = Self.angleMark(at: e, toward: flangeBack, and: tip, degrees: hem.included, format: format,
                                               font: font, fontSize: fontSize, bend: nil) {
                         occupied.append(a.textRect)
@@ -500,6 +502,7 @@ struct TrimLayout {
                 for i in profile.segments.indices.dropFirst() {
                     guard let bend = profile.segments[i].bend, bend.included < 179.5, bend.included > 0.5 else { continue }
                     if options.clean && abs(bend.included - 90) < 0.01 { continue }  // paper only: "all bends 90° unless marked"
+                    if options.quietRightAngles && abs(bend.included - 90) < 0.01 && options.selection != .bend(i) { continue }
                     if profile.segments[i].hideAngle && !options.showHidden { continue }
                     if let a = Self.angleMark(at: main[i], toward: main[i - 1], and: main[i + 1], degrees: bend.included,
                                               format: format, font: font, fontSize: fontSize, bend: i) {

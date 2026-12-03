@@ -137,6 +137,13 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "That would cross the trim. Draw it the other way.": "Ça croiserait la moulure. Dessinez-la de l'autre côté.",
+        "Folded back over the last section.": "Repliée sur la dernière section.",
+        "Make it a hem": "En faire un ourlet",
+        "Crosses the trim": "Croise la moulure",
+        "This section crosses the trim": "Cette section croise la moulure",
+        "Flip direction": "Inverser le sens",
+        "Close": "Fermer",
         "space": "espace",
         "Space, before a fraction": "Espace, avant une fraction",
         "Fraction bar": "Barre de fraction",

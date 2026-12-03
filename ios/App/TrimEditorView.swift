@@ -182,6 +182,15 @@ struct TrimItemScreen: View {
 
 enum TrimEditorMode { case draw, select, face, fold, erase, vent }
 
+/// A short message over the drawing, sometimes with one thing to do about it.
+private struct TrimNotice: Equatable {
+    var id = UUID()
+    var text: String
+    var action: String?
+    var end: TrimEnd?
+    var length: Double = 0
+}
+
 private enum TrimDrag {
     case none, pan(CGPoint), dimension(Int), finish(Vec2), draw(fromStart: Bool), swing(Int), rotate(Int, aroundEnd: Bool)
     case ventEnd(Int, end: Bool)
@@ -206,6 +215,10 @@ struct TrimEditor: View {
     @State private var selection: TrimHit?
     @State private var drag: TrimDrag = .none
     @State private var rubber: (CGPoint, CGPoint)?
+    /// The section being drawn would cross the trim (drawn red, not added).
+    @State private var rubberCrosses = false
+    @State private var rubberLength: Double = 0
+    @State private var notice: TrimNotice?
     @State private var editingVentNote: Int?
     @State private var ventNoteText = ""
     /// Freehand: the finger's path while drawing.
@@ -342,6 +355,7 @@ struct TrimEditor: View {
         o.issues = issues
         o.showHidden = true
         o.paperLabels = true
+        o.quietRightAngles = calc.toolEdit != nil
         if let a = paperArea {
             let p0 = view.point(a.min), p1 = view.point(a.max)
             o.labelArea = CGRect(x: min(p0.x, p1.x), y: min(p0.y, p1.y), width: abs(p1.x - p0.x), height: abs(p1.y - p0.y))
@@ -392,16 +406,18 @@ struct TrimEditor: View {
                             cg.setLineWidth(2.5)
                             cg.strokeEllipse(in: r)
                         }
-                        if let line = rubber {
+                        if let line = rubber, rubberLength > 0 {
                             let (a, b) = line
-                            cg.setStrokeColor(TrimStyle.screen.selection)
-                            cg.setLineWidth(2)
-                            cg.setLineDash(phase: 0, lengths: [6, 4])
+                            let colour = rubberCrosses ? TrimStyle.screen.error : TrimStyle.screen.selection
+                            cg.setStrokeColor(colour)
+                            cg.setLineWidth(3)
+                            cg.setLineCap(.round)
                             cg.move(to: a); cg.addLine(to: b); cg.strokePath()
-                            cg.setLineDash(phase: 0, lengths: [])
-                            let len = view.world(b) - view.world(a)
-                            TrimText.draw("≈ " + format.short(len.length), center: CGPoint(x: b.x, y: b.y - 22),
-                                          font: TrimText.font(13, bold: true), color: TrimStyle.screen.selection, in: cg)
+                            cg.setFillColor(colour)
+                            cg.fillEllipse(in: CGRect(x: b.x - 5, y: b.y - 5, width: 10, height: 10))
+                            let label = rubberCrosses ? tx("Crosses the trim") : format.short(rubberLength)
+                            TrimText.draw(label, center: CGPoint(x: b.x, y: b.y - 24),
+                                          font: TrimText.font(15, bold: true), color: colour, in: cg)
                         }
                     }
                 }
@@ -412,6 +428,7 @@ struct TrimEditor: View {
                     onPinch: { scale, focal in zoom(scale, at: focal) },
                     onPan: { delta in view.offset.x += delta.x; view.offset.y += delta.y; userMoved = true }
                 )
+                banner(issues)
             }
             .onAppear {
                 canvas = geo.size
@@ -419,6 +436,8 @@ struct TrimEditor: View {
                 if current.profile.segments.isEmpty { mode = .draw }
             }
             .onChange(of: geo.size) { _, size in canvas = size; fitIfNeeded() }
+            // A length typed or a section added: keep it all on screen.
+            .onChange(of: current.profile) { _, _ in DispatchQueue.main.async { keepInView() } }
             .onChange(of: calc.toolEdit == nil) { _, _ in DispatchQueue.main.async { fitIfNeeded() } }
         }
         .clipped()
@@ -426,12 +445,47 @@ struct TrimEditor: View {
         .accessibilityLabel(tx("Trim drawing, {0} sections", "\(current.profile.segments.count)"))
     }
 
+    /// Over the bottom of the drawing: what just happened, or what's wrong with the section being worked on,
+    /// with the one thing to do about it.
+    @ViewBuilder
+    private func banner(_ issues: [TrimIssue]) -> some View {
+        let crossing = issues.contains { $0.message == "The profile crosses over itself" }
+        VStack {
+            Spacer()
+            if let n = notice {
+                HStack(spacing: 10) {
+                    Text(n.text).font(.footnote.weight(.medium)).foregroundStyle(.white)
+                    if let action = n.action, let end = n.end {
+                        Button(action) { makeHem(end, length: n.length) }
+                            .font(.footnote.weight(.semibold)).buttonStyle(.borderedProminent).tint(Color.brand)
+                    }
+                    Button { notice = nil } label: { Image(systemName: "xmark").font(.caption.weight(.bold)) }
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(tx("Close"))
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Color.charcoal.opacity(0.95), in: Capsule())
+            } else if crossing, case .segment? = selection {
+                HStack(spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    Text(tx("This section crosses the trim")).font(.footnote.weight(.medium)).foregroundStyle(.white)
+                    Button(tx("Flip direction")) { flipDirection() }
+                        .font(.footnote.weight(.semibold)).buttonStyle(.borderedProminent).tint(.red)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Color.charcoal.opacity(0.95), in: Capsule())
+            }
+        }
+        .padding(.bottom, 8)
+        .animation(.easeOut(duration: 0.15), value: notice)
+    }
+
     private var toolbar: some View {
         VStack(spacing: 4) {
         HStack(spacing: 4) {
             tool(tx("Draw"), "pencil.line", active: mode == .draw && !freehand) { pen(freehand: false) }
             tool(tx("Freehand"), "scribble", active: mode == .draw && freehand) { pen(freehand: true) }
-            tool(tx("Undo"), "arrow.uturn.backward", enabled: trims.canUndo(itemID)) { calc.toolEdit = nil; trims.undo(orderID, itemID); selection = nil; ghost = [] }
+            tool(tx("Undo"), "arrow.uturn.backward", enabled: trims.canUndo(itemID)) { calc.toolEdit = nil; trims.undo(orderID, itemID); selection = nil; ghost = []; notice = nil }
             tool(tx("Redo"), "arrow.uturn.forward", enabled: trims.canRedo(itemID)) { calc.toolEdit = nil; trims.redo(orderID, itemID); selection = nil }
             tool(tx("Delete"), "trash", enabled: selection != nil || (mode == .face && item.profile.finishedFace != nil)) {
                 if mode == .face && selection == nil { selection = .finishLabel }
@@ -992,14 +1046,59 @@ struct TrimEditor: View {
                                      offset: CGPoint(x: target.midX + (paper.view.offset.x - box.width / 2) * k,
                                                      y: target.midY + (paper.view.offset.y - box.height / 2) * k))
             paperArea = (view.world(onScreen(CGPoint(x: area.minX, y: area.maxY))), view.world(onScreen(CGPoint(x: area.maxX, y: area.minY))))
+            // The order-sheet box is wider than the room left above the keypad: grow the trim and its measurements
+            // (together, so they still sit as on paper) until they fill the space, and keep the text readable.
+            fill(target)
         }
         userMoved = false
     }
 
+    /// Scales the drawing and its text up about the middle until what's drawn fills `target` (never down).
+    private func fill(_ target: CGRect) {
+        for _ in 0..<3 {
+            let b = currentLayout().contentBounds
+            guard !b.isNull, b.width > 1, b.height > 1 else { return }
+            let f = min(target.width / b.width, target.height / b.height, 3)
+            let grow = max(f, 1)
+            let minText: CGFloat = 13
+            let k = max(grow, textSize < minText ? minText / textSize : 1)
+            // Centre what's drawn in the target at the new size.
+            let c = view.world(CGPoint(x: b.midX, y: b.midY))
+            view = TrimViewTransform(scale: view.scale * k, offset: .zero)
+            view.offset = CGPoint(x: target.midX - CGFloat(c.x) * view.scale, y: target.midY + CGFloat(c.y) * view.scale)
+            textSize *= k
+            if abs(k - 1) < 0.02 { break }
+        }
+        // Text kept readable can push past the edges: then the drawing shrinks (the text stays).
+        for _ in 0..<3 {
+            let b = currentLayout().contentBounds
+            guard !b.isNull, b.width > 1, b.height > 1 else { return }
+            let f = min(target.width / b.width, target.height / b.height)
+            guard f < 0.98 else { break }
+            let c = view.world(CGPoint(x: b.midX, y: b.midY))
+            view.scale *= f
+            view.offset = CGPoint(x: target.midX - CGFloat(c.x) * view.scale, y: target.midY + CGFloat(c.y) * view.scale)
+        }
+    }
+
+    /// After the trim changes (a length typed, a section added): frame it again only when something went off the
+    /// screen, or (if you haven't moved the view) when it's got small. Otherwise the view stays still while you work.
+    private func keepInView() {
+        guard canvas.width > 10, !item.profile.segments.isEmpty, case .none = drag, stroke.isEmpty else { return }
+        let b = currentLayout().contentBounds
+        guard !b.isNull else { return }
+        let rect = CGRect(origin: .zero, size: canvas).insetBy(dx: 4, dy: 4)
+        if !rect.contains(b) { fit(); return }
+        if !userMoved && b.width < canvas.width * 0.5 && b.height < canvas.height * 0.5 { fit() }
+    }
+
+    /// After a change: if any of the trim or its measurements went off the screen, frame it again, even if you'd
+    /// moved the view yourself. Nothing is ever left cut off.
     private func fitIfOffscreen() {
-        let rect = CGRect(origin: .zero, size: canvas).insetBy(dx: 20, dy: 20)
-        let g = TrimGeometry(item.profile, thickness: item.material.thickness)
-        if g.allPoints.map(view.point).contains(where: { !rect.contains($0) }) { fit() }
+        guard canvas.width > 10, !item.profile.segments.isEmpty else { return }
+        let rect = CGRect(origin: .zero, size: canvas).insetBy(dx: 4, dy: 4)
+        let b = currentLayout().contentBounds
+        if !b.isNull && !rect.contains(b) { fit() }
     }
 
     private func zoom(_ scale: CGFloat, at focal: CGPoint) {
@@ -1186,8 +1285,11 @@ struct TrimEditor: View {
             case .draw:
                 // Point to point: drag from the last point (or the first one) to where the next corner goes.
                 let g = TrimGeometry(item.profile, thickness: item.material.thickness)
-                let first = view.point(g.points[0])
-                let fromStart = !item.profile.segments.isEmpty && hypot(first.x - start.x, first.y - start.y) < 28
+                let first = view.point(g.points[0]), last = view.point(g.points[g.points.count - 1])
+                // Starting at the first point adds at the start, unless the last point is closer (a small drawing).
+                let dFirst = hypot(first.x - start.x, first.y - start.y), dLast = hypot(last.x - start.x, last.y - start.y)
+                let fromStart = !item.profile.segments.isEmpty && dFirst < 28 && dFirst < dLast
+                notice = nil
                 drag = .draw(fromStart: fromStart)
                 if item.profile.segments.isEmpty && !startPlaced {
                     trims.updateItem(orderID, itemID) { $0.profile.start = snapPoint(view.world(start)) }
@@ -1257,9 +1359,17 @@ struct TrimEditor: View {
             case .draw(let fromStart):
                 if freehand {
                     if let last = stroke.last, hypot(p.x - last.x, p.y - last.y) >= 2 { stroke.append(p) }
+                } else if let d = drawnSection(to: p, fromStart: fromStart) {
+                    // The line snaps as you drag, so what you see is what gets added.
+                    rubber = (view.point(d.origin), view.point(d.tip))
+                    rubberCrosses = d.crosses
+                    rubberLength = d.length
                 } else {
                     let g = TrimGeometry(item.profile, thickness: item.material.thickness)
-                    rubber = (view.point(fromStart ? g.points[0] : g.points[g.points.count - 1]), p)
+                    let o = view.point(fromStart ? g.points[0] : g.points[g.points.count - 1])
+                    rubber = (o, o)
+                    rubberCrosses = false
+                    rubberLength = 0
                 }
             case .none:
                 break
@@ -1272,6 +1382,7 @@ struct TrimEditor: View {
                     stroke = []
                 } else {
                     rubber = nil
+                    rubberLength = 0
                     addDrawn(to: p, fromStart: fromStart)
                 }
             }
@@ -1282,6 +1393,7 @@ struct TrimEditor: View {
             drag = .none
         default:
             rubber = nil
+            rubberLength = 0
             stroke = []
             drag = .none
         }
@@ -1293,49 +1405,134 @@ struct TrimEditor: View {
         return Vec2(x: (w.x / step).rounded() * step, y: (w.y / step).rounded() * step)
     }
 
-    /// Adds a drawn section toward `p`. The finger only gives a rough direction and length:
-    /// the keypad opens right away for the exact length.
-    private func addDrawn(to p: CGPoint, fromStart: Bool) {
+    /// The section a point-to-point drag would add, worked out the same way while dragging and on letting go:
+    /// the angle snapped (level, plumb and 45° pull hardest, then every 15°), the length rounded to 1/16" (1 mm).
+    private struct DrawnSection {
+        let origin: Vec2
+        let tip: Vec2
+        let length: Double
+        let profile: TrimProfile
+        let index: Int
+        let crosses: Bool
+        /// Drawn straight back over the section it comes from: a fold back (and maybe a hem).
+        let foldBack: Bool
+    }
+
+    private func snapAngle(_ a: Double) -> Double {
+        if settings.angleSnap && abs(settings.angleStep - 15) > 0.01 {
+            return (a / settings.angleStep).rounded() * settings.angleStep
+        }
+        let r90 = (a / 90).rounded() * 90
+        if abs(a - r90) < 10 { return r90 }
+        let r45 = (a / 45).rounded() * 45
+        if abs(a - r45) < 7 { return r45 }
+        return settings.angleSnap ? (a / 15).rounded() * 15 : a
+    }
+
+    private func drawnSection(to p: CGPoint, fromStart: Bool) -> DrawnSection? {
         let current = item
         let g = TrimGeometry(current.profile, thickness: current.material.thickness, radius: current.fabrication.insideRadius)
+        guard !g.points.isEmpty else { return nil }
         let origin = fromStart ? g.points[0] : g.points[g.points.count - 1]
-        let target = snapPoint(view.world(p))
+        let target = view.world(p)
         let v = target - origin
-        guard v.length * Double(view.scale) > 12 else { return }
-        var angle = v.degrees
-        if settings.angleSnap {
-            angle = (angle / settings.angleStep).rounded() * settings.angleStep
-        } else {
-            for axis in [-180.0, -90, 0, 90, 180] where abs(angle - axis) < 4 { angle = axis }
-        }
+        guard v.length * Double(view.scale) > 12 else { return nil }
+        let angle = snapAngle(v.degrees)
         let step = format.metric ? 1 / 25.4 : 1.0 / 16
         let length = max(step, (v.length / step).rounded() * step)
         let t = thickness, r = radius
-        func bend(from a: Double, to b: Double) -> TrimBend {
+        var foldBack = false
+        func bend(from a: Double, to b: Double, side: Vec2) -> TrimBend {
             var turn = b - a
             while turn > 180 { turn -= 360 }
             while turn <= -180 { turn += 360 }
-            turn = max(-179, min(179, turn))
+            if abs(abs(turn) - 180) < 0.5 {
+                // Straight back: a fold back, turning toward the side the finger went.
+                foldBack = true
+                let dir = Vec2(x: cos(a * .pi / 180), y: sin(a * .pi / 180))
+                return TrimBend(included: 0, turn: dir.cross(side) >= 0 ? .left : .right)
+            }
             return abs(turn) < 0.01 ? TrimBend(included: 180, turn: .left)
                                     : TrimBend(included: 180 - abs(turn), turn: turn > 0 ? .left : .right)
         }
+        var profile = current.profile
         var index = 0
-        change { item in
-            if item.profile.segments.isEmpty {
-                item.profile.heading = angle
-                item.profile.append(length: length, bend: TrimBend(included: 180, turn: .left))
-                index = 0
-            } else if fromStart {
-                // Walking toward the old start, the new section points the other way.
-                item.profile.prepend(length: length, bend: bend(from: angle + 180, to: g.directions[0]), thickness: t, radius: r)
-                index = 0
-            } else {
-                item.profile.append(length: length, bend: bend(from: g.directions[g.directions.count - 1], to: angle))
-                index = item.profile.segments.count - 1
-            }
+        let side = target - origin
+        if profile.segments.isEmpty {
+            profile.heading = angle
+            profile.append(length: length, bend: TrimBend(included: 180, turn: .left))
+        } else if fromStart {
+            // Walking toward the old start, the new section points the other way.
+            profile.prepend(length: length, bend: bend(from: angle + 180, to: g.directions[0], side: Vec2(x: -side.x, y: -side.y)), thickness: t, radius: r)
+        } else {
+            profile.append(length: length, bend: bend(from: g.directions[g.directions.count - 1], to: angle, side: side))
+            index = profile.segments.count - 1
         }
-        selection = .segment(index)
-        begin(TrimKeys.seg(index), title: tx("Section {0}", "\(index + 1)"), current: length)
+        let ng = TrimGeometry(profile, thickness: current.material.thickness, radius: current.fabrication.insideRadius)
+        let rad = angle * .pi / 180
+        let tip = foldBack ? (fromStart ? ng.points[0] : ng.points[ng.points.count - 1])
+                           : origin + Vec2(x: cos(rad) * length, y: sin(rad) * length)
+        return DrawnSection(origin: origin, tip: tip, length: length, profile: profile, index: index,
+                            crosses: TrimValidation.crossings(ng), foldBack: foldBack)
+    }
+
+    /// Adds a drawn section toward `p`. The finger only gives a rough direction and length:
+    /// the keypad opens right away for the exact length. A section that would cross the trim isn't added.
+    private func addDrawn(to p: CGPoint, fromStart: Bool) {
+        guard let d = drawnSection(to: p, fromStart: fromStart) else { return }
+        if d.crosses {
+            showNotice(tx("That would cross the trim. Draw it the other way."))
+            return
+        }
+        change { $0.profile = d.profile }
+        selection = .segment(d.index)
+        if d.foldBack {
+            notice = TrimNotice(text: tx("Folded back over the last section."), action: tx("Make it a hem"),
+                                end: fromStart ? .start : .end, length: d.length)
+        }
+        begin(TrimKeys.seg(d.index), title: tx("Section {0}", "\(d.index + 1)"), current: d.length)
+    }
+
+    private func showNotice(_ text: String) {
+        notice = TrimNotice(text: text)
+        let id = notice?.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { if notice?.id == id { notice = nil } }
+    }
+
+    /// The section just drawn back over the last one becomes a hem of that length at that end.
+    private func makeHem(_ end: TrimEnd, length: Double) {
+        calc.toolEdit = nil
+        let before = item
+        let g0 = TrimGeometry(before.profile, thickness: thickness, radius: radius)
+        let tip = end == .start ? g0.points[0] : g0.points[g0.points.count - 1]
+        guard before.profile.segments.count >= 2 else { return }
+        func with(_ face: TrimFace) -> TrimProfile {
+            var p = before.profile
+            if end == .start { p.delete(0, thickness: thickness, radius: radius) } else { p.delete(p.segments.count - 1, thickness: thickness, radius: radius) }
+            p.setHem(end, TrimHem(type: .closed, length: length, toward: face))
+            return p
+        }
+        // The hem folds toward whichever face puts it where it was drawn.
+        func distance(_ p: TrimProfile) -> Double {
+            let g = TrimGeometry(p, thickness: thickness, radius: radius)
+            let path = end == .start ? g.startHem : g.endHem
+            return path.map { ($0 - tip).length }.min() ?? .infinity
+        }
+        let a = with(.a), b = with(.b)
+        change { $0.profile = distance(a) <= distance(b) ? a : b }
+        selection = .hem(end)
+        notice = nil
+    }
+
+    /// Flips which way the picked section bends off the one before it (a section typed the wrong way).
+    private func flipDirection() {
+        guard case .segment(let i) = selection else { return }
+        change { item in
+            let k = i > 0 ? i : 1
+            guard item.profile.segments.indices.contains(k), var b = item.profile.segments[k].bend else { return }
+            b.turn = b.turn.flipped
+            item.profile.setBend(k, b, anchor: i == 0 ? .end : .start, thickness: thickness, radius: radius)
+        }
     }
 
     /// Turns a finger stroke into sections: straightens it, squares the angles (90° and 45° first), rounds the
