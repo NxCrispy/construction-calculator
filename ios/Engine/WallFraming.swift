@@ -36,6 +36,10 @@ struct FramingSettings: Equatable, Codable {
     var firstOffset = 0.0
     var markReference = MarkReference.edge
     var doubleEndStuds = false
+    /// Exterior wall: sloped (draining) sills are allowed. Interior walls keep sills flat.
+    var exteriorWall = true
+    /// Where a layout mark lands beside a king, add a stud there to carry the sheathing (never shifts the layout).
+    var collisionSupports = false
 }
 
 struct WallSection: Equatable {
@@ -116,6 +120,9 @@ struct FramedWall {
     var issues: [WallIssue]
     /// Where the underside of the top plates changes slope (mitred plate joints).
     var joints: [Double]
+    /// Every piece, openings included (filled when framed with openings).
+    var members: [WallMember] = []
+    var openings: [OpeningLayout] = []
 
     var length: Double { (points.last?.x ?? 0) - (points.first?.x ?? 0) }
     var endStuds: Int { studs.filter { $0.kind == .end }.count }

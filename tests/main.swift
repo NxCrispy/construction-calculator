@@ -336,6 +336,7 @@ check(Tools.pattern("1 2 1") == [1, 2, 1] && Tools.pattern("2,1") == [2, 1] && T
 
 runTrimTests()
 runWallTests()
+runWallOpeningTests()
 runConcreteTests()
 runPanelTests()
 runRoofTests()
