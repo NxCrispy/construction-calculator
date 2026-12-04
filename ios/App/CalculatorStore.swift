@@ -28,6 +28,11 @@ final class CalculatorStore {
         didSet { UserDefaults.standard.set(haptics, forKey: "haptics") }
     }
 
+    /// Main calculator: type fractions with space and / keys (1 space 5 / 16) instead of the fraction key's grid.
+    var typedFractions: Bool {
+        didSet { UserDefaults.standard.set(typedFractions, forKey: "typedFractions") }
+    }
+
     /// Show feet and inches as ' and " instead of ft and in.
     var useMarks: Bool {
         didSet { UserDefaults.standard.set(useMarks, forKey: "useMarks") }
@@ -369,6 +374,7 @@ final class CalculatorStore {
         let savedPrecision = defaults.integer(forKey: "precision")
         precision = [2, 4, 8, 16, 32, 64].contains(savedPrecision) ? savedPrecision : 16
         haptics = defaults.object(forKey: "haptics") as? Bool ?? true
+        typedFractions = defaults.bool(forKey: "typedFractions")
         if persistent {
             if let data = defaults.data(forKey: Self.savedToolsKey),
                let saved = try? JSONDecoder().decode([SavedToolCalc].self, from: data) { savedTools = saved }

@@ -139,7 +139,7 @@ struct CalculatorView: View {
             otherLine = store.otherSystemText(result)
         } else {
             topLine = state.preview.map { "= " + store.text($0).text } ?? " "
-            mainLine = expression.isEmpty ? "0" : expression
+            mainLine = expression.isEmpty ? "0" : expression + Self.nextDigitsCue(state.tokens)
         }
 
         return VStack(alignment: .trailing, spacing: 4) {
@@ -251,6 +251,12 @@ struct CalculatorView: View {
 
     // MARK: Keypad
 
+    /// After space or /, shows where the next digits go: "1 _", "1 5/_".
+    static func nextDigitsCue(_ tokens: [Token]) -> String {
+        guard case .number(let n)? = tokens.last else { return "" }
+        return n.hasSuffix(" ") ? " _" : n.hasSuffix("/") ? "_" : ""
+    }
+
     /// 1/16 to 15/16, reduced: 2/16 shows as 1/8.
     private static let sixteenths: [(Int, Int)] = (1...15).map { n in
         var (a, b) = (n, 16)
@@ -264,6 +270,15 @@ struct CalculatorView: View {
         return Grid(horizontalSpacing: 10, verticalSpacing: 10) {
             GridRow {
                 key(isEmpty && !showingResult ? "AC" : "C", .function, keyHeight) { store.press(.clear) }
+                if store.typedFractions {
+                    // 1 [space] 5 / 16: typed the way you say it.
+                    HStack(spacing: 6) {
+                        key(.function, keyHeight, label: "Space, before a fraction", action: { store.press(.space) }) {
+                            Text("space").font(.system(size: 15, weight: .medium, design: .rounded)).minimumScaleFactor(0.7).lineLimit(1)
+                        }
+                        key("/", .function, keyHeight, label: "Fraction bar") { store.press(.slash) }
+                    }
+                } else {
                 key(showFractions ? .selected : .function, keyHeight,
                     label: showFractions ? "Close fractions" : "Fractions", action: {
                     showFractions.toggle()
@@ -271,10 +286,11 @@ struct CalculatorView: View {
                 }) {
                     FractionKeyIcon()
                 }
+                }
                 key(systemImage: "delete.left", .function, keyHeight, label: "Delete") { store.press(.backspace) }
                 key("÷", .op, keyHeight) { store.press(.op(.divide)) }
             }
-            if showFractions {
+            if showFractions && !store.typedFractions {
                 // Tap a fraction: it's added to the number you're typing (7 → 7 3/8) and the grid closes.
                 ForEach(0..<4, id: \.self) { row in
                     GridRow {
