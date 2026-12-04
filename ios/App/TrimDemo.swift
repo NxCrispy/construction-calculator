@@ -108,12 +108,12 @@ struct WallDemoRoot: View {
                 set("wall.s.0.run", 72); set("wall.s.0.end", 144)
                 set("wall.s.1.run", 96); set("wall.s.1.end", 144)
                 set("wall.s.2.run", 120); set("wall.s.2.end", 108)
-            case "wall-openings", "wall-cutlist":
+            case "wall-openings", "wall-cutlist", "wall-materials", "wall-editor":
                 // The spec's example: 9 ft 2×6 wall, a 61 1/4 × 49 1/4 window at 37 in with a 3/8 outward sill, and a door.
                 d.set(WallKind.rake.rawValue, forKey: "wall.kind")
                 d.set(LumberSize.x6.rawValue, forKey: "wall.lumber")
                 d.set(0, forKey: "wall.entry")
-                d.set(screen == "wall-cutlist" ? 2 : 1, forKey: "wall.tab")
+                d.set(screen == "wall-cutlist" ? 2 : (screen == "wall-materials" ? 3 : 1), forKey: "wall.tab")
                 set("wall.length", 168); set("wall.low", 108); set("wall.high", 108)
                 var w = WallOpening(tag: "W01")
                 w.exactRO = true

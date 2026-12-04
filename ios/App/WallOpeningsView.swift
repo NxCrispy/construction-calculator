@@ -52,9 +52,9 @@ extension OpeningIssue {
         case .tooTallForHeader: return tx("The opening (with its head flat) is above the header. Lower it or move the header.")
         case .headerAboveTop: return tx("The header doesn't fit under the top plates.")
         case .sillBelowPlate: return tx("The sill ends up below the bottom plate.")
-        case .collision(let c): return tx("The layout mark at {0} lands against a king: nothing on the layout there to carry the sheathing. Check the sheet joint, or add supports in Framing options.", store.length(c))
-        case .gapAboveHeader(let g): return tx("{0} gap above the header: too small for cripples, shim or fill it.", store.length(g))
-        case .smallInfill(let g): return tx("{0} between the head flat and the header: too small for cripples, fill it solid.", store.length(g))
+        case .collision(let c): return tx("The layout mark at {0} lands against a king: nothing on the layout there to carry the sheathing. Check the sheet joint, or add supports in Framing options.", store.inches(c))
+        case .gapAboveHeader(let g): return tx("{0} gap above the header: too small for cripples, shim or fill it.", store.inches(g))
+        case .smallInfill(let g): return tx("{0} between the head flat and the header: too small for cripples, fill it solid.", store.inches(g))
         case .slopedOnInteriorWall: return tx("Sloped sills are for exterior walls only.")
         case .gridUnknown: return tx("Cripple count needs where the layout starts (distance to the rough opening).")
         }
@@ -190,25 +190,25 @@ struct OpeningEditor: View {
     private func summary(_ lo: OpeningLayout?, _ w: FramedWall?) -> some View {
         Section {
             if let lo, !lo.issues.contains(.sizeMissing) {
-                row(tx("Rough opening"), store.length(lo.roWidth) + " × " + store.length(lo.roHeight), strong: true)
-                if opening.sloped { row(tx("At the exterior edge"), store.length(lo.exteriorHeight)) }
-                row(tx("Head"), store.length(lo.roHead))
-                row(opening.kind.hasSill ? tx("Sill (top, interior)") : tx("Bottom"), store.length(lo.roBottom))
-                row(tx("Header"), store.length(lo.headerBottom) + " – " + store.length(lo.headerTop))
+                row(tx("Rough opening"), store.inches(lo.roWidth) + " × " + store.inches(lo.roHeight), strong: true)
+                if opening.sloped { row(tx("At the exterior edge"), store.inches(lo.exteriorHeight)) }
+                row(tx("Head"), store.inches(lo.roHead))
+                row(opening.kind.hasSill ? tx("Sill (top, interior)") : tx("Bottom"), store.inches(lo.roBottom))
+                row(tx("Header"), store.inches(lo.headerBottom) + " – " + store.inches(lo.headerTop))
                 if let w {
                     let mine = w.members.filter { $0.opening == opening.tag }
                     let jack = mine.first { $0.role == .jack }, king = mine.first { $0.role == .king }
-                    if let jack { row(tx("Jack studs"), store.length(jack.length)) }
-                    if let king { row(tx("King studs"), store.length(king.length)) }
+                    if let jack { row(tx("Jack studs"), store.inches(jack.length)) }
+                    if let king { row(tx("King studs"), store.inches(king.length)) }
                     if let c = lo.lowerCripple, opening.kind.hasSill {
                         let count = mine.filter { $0.role == .lowerCripple }.count
-                        let lengths = abs(c.long - c.short) > 1e-9 ? store.length(c.long) + " / " + store.length(c.short) : store.length(c.long)
+                        let lengths = abs(c.long - c.short) > 1e-9 ? store.inches(c.long) + " / " + store.inches(c.short) : store.inches(c.long)
                         row(tx("Lower cripples"), (lo.issues.contains(.gridUnknown) ? "? × " : "\(count) × ") + lengths)
                     }
                     let upper = mine.filter { $0.role == .upperCripple }
-                    if !upper.isEmpty { row(tx("Upper cripples"), "\(upper.count) × " + store.length(upper.map(\.length).max() ?? 0)) }
+                    if !upper.isEmpty { row(tx("Upper cripples"), "\(upper.count) × " + store.inches(upper.map(\.length).max() ?? 0)) }
                     let infill = mine.filter { $0.role == .infill }
-                    if !infill.isEmpty { row(tx("Infill cripples"), "\(infill.count) × " + store.length(infill[0].length)) }
+                    if !infill.isEmpty { row(tx("Infill cripples"), "\(infill.count) × " + store.inches(infill[0].length)) }
                 }
             } else {
                 Text(tx("Enter the size to see the framing.")).foregroundStyle(.secondary)
@@ -282,7 +282,7 @@ struct OpeningEditor: View {
                 Text(title)
                 Spacer()
                 if let t = v(f) {
-                    Text(perSide ? store.length(t / 2) + " " + tx("each side") + " · " + store.length(t) : store.length(t) + " " + tx("total"))
+                    Text(perSide ? store.inches(t / 2) + " " + tx("each side") + " · " + store.inches(t) : store.inches(t) + " " + tx("total"))
                         .foregroundStyle(Color.brand).monospacedDigit()
                 } else {
                     Text(tx("Pick one")).foregroundStyle(.orange)
@@ -395,8 +395,8 @@ struct OpeningEditor: View {
                 Text(tx("Custom")).tag("")
             }
             if opening.headerName.isEmpty {
-                MeasureField(title: tx("Header depth (height)"), key: k + "hd", placeholder: store.length(opening.headerDepth))
-                MeasureField(title: tx("Ply thickness"), key: k + "hpt", placeholder: store.length(opening.headerPlyThickness))
+                MeasureField(title: tx("Header depth (height)"), key: k + "hd", placeholder: store.inches(opening.headerDepth))
+                MeasureField(title: tx("Ply thickness"), key: k + "hpt", placeholder: store.inches(opening.headerPlyThickness))
             }
             Stepper(tx("{0} plies", "\(opening.headerPlies)"), value: $opening.headerPlies, in: 1...4)
             Toggle(tx("Flat under the header, between the jacks"), isOn: $opening.headFlat)
@@ -406,8 +406,8 @@ struct OpeningEditor: View {
                 Stepper(tx("Jacks right: {0}", "\(opening.jacksRight)"), value: $opening.jacksRight, in: 1...4)
                 Stepper(tx("Kings left: {0}", "\(opening.kingsLeft)"), value: $opening.kingsLeft, in: 0...3)
                 Stepper(tx("Kings right: {0}", "\(opening.kingsRight)"), value: $opening.kingsRight, in: 0...3)
-                if opening.headFlat { MeasureField(title: tx("Head flat thickness"), key: k + "hft", placeholder: store.length(1.5)) }
-                if opening.topFlat { MeasureField(title: tx("Top flat thickness"), key: k + "tft", placeholder: store.length(1.5)) }
+                if opening.headFlat { MeasureField(title: tx("Head flat thickness"), key: k + "hft", placeholder: store.inches(1.5)) }
+                if opening.topFlat { MeasureField(title: tx("Top flat thickness"), key: k + "tft", placeholder: store.inches(1.5)) }
             }
         } header: {
             Text(tx("Header"))
@@ -456,9 +456,9 @@ struct OpeningEditor: View {
                 Text(tx("Double")).tag(2)
             }
             DisclosureGroup(tx("Sill details"), isExpanded: $showSillDetail) {
-                MeasureField(title: tx("Sill board thickness"), key: k + "st", placeholder: store.length(1.5))
+                MeasureField(title: tx("Sill board thickness"), key: k + "st", placeholder: store.inches(1.5))
                 if sloped {
-                    MeasureField(title: tx("Run across the sill"), key: k + "run", placeholder: store.length(w?.settings.studDepth ?? 3.5))
+                    MeasureField(title: tx("Run across the sill"), key: k + "run", placeholder: store.inches(w?.settings.studDepth ?? 3.5))
                     Picker(tx("Sill thickness counted as"), selection: $opening.sillGeometry) {
                         Text(tx("Same vertical thickness")).tag(SillGeometry.verticalThickness)
                         Text(tx("Tilted board, exact")).tag(SillGeometry.rigidBoard)
@@ -554,18 +554,18 @@ struct SillSectionDrawing: View {
             c.draw(Text(tx("INTERIOR")).font(f).foregroundColor(Color(red: 0.4, green: 0.85, blue: 0.6)), at: CGPoint(x: x0, y: 14), anchor: .leading)
             c.draw(Text(tx("EXTERIOR")).font(f).foregroundColor(.orange), at: CGPoint(x: x0 + w, y: 14), anchor: .trailing)
             let small = Font.system(size: 12, weight: .medium)
-            c.draw(Text(tx("LONG") + "\n" + store.length(lc.long)).font(small).foregroundColor(.white),
+            c.draw(Text(tx("LONG") + "\n" + store.inches(lc.long)).font(small).foregroundColor(.white),
                    at: CGPoint(x: x0 - 8, y: (yBase + yTop + sillH) / 2), anchor: .trailing)
-            c.draw(Text(tx("SHORT") + "\n" + store.length(lc.short)).font(small).foregroundColor(.white),
+            c.draw(Text(tx("SHORT") + "\n" + store.inches(lc.short)).font(small).foregroundColor(.white),
                    at: CGPoint(x: x0 + w + 8, y: (yBase + yTop + sillH + exaggerate) / 2), anchor: .leading)
-            c.draw(Text(tx("Drop {0}", store.length(o.sillDrop)) + " · " + store.number(lo.bevel, places: 2) + "° " + tx("from square"))
+            c.draw(Text(tx("Drop {0}", store.inches(o.sillDrop)) + " · " + store.number(lo.bevel, places: 2) + "° " + tx("from square"))
                     .font(small).foregroundColor(amber), at: CGPoint(x: size.width / 2, y: 32))
-            c.draw(Text(store.length(lo.sillRun) + " " + tx("run")).font(.system(size: 11)).foregroundColor(.gray),
+            c.draw(Text(store.inches(lo.sillRun) + " " + tx("run")).font(.system(size: 11)).foregroundColor(.gray),
                    at: CGPoint(x: size.width / 2, y: yBase + 13))
         }
         .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
         .accessibilityLabel(tx("Sill drains to the exterior. Long point {0} interior, short point {1} exterior.",
-                               store.length(layout.lowerCripple?.long ?? 0), store.length(layout.lowerCripple?.short ?? 0)))
+                               store.inches(layout.lowerCripple?.long ?? 0), store.inches(layout.lowerCripple?.short ?? 0)))
     }
 }
 
@@ -593,7 +593,7 @@ struct PlateMarksView: View {
             Button { selected = m.member.id } label: {
                 HStack {
                     Text(m.symbol).font(.headline.monospaced()).frame(width: 26).foregroundStyle(Color.brand)
-                    Text(store.isMetric ? store.length(m.near + Double(markEdge) * W / 2)
+                    Text(store.isMetric ? store.inches(m.near + Double(markEdge) * W / 2)
                                         : store.text(Quantity(value: m.near + Double(markEdge) * W / 2, dimension: 1), as: .inches).text)
                         .monospacedDigit()
                     Spacer()
@@ -630,8 +630,8 @@ struct MemberCutList: View {
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 1) {
-                        Text(store.length(g.length)).monospacedDigit().foregroundStyle(Color.brand)
-                        if abs(g.length - g.short) > 1e-6 { Text(store.length(g.short)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+                        Text(store.inches(g.length)).monospacedDigit().foregroundStyle(Color.brand)
+                        if abs(g.length - g.short) > 1e-6 { Text(store.inches(g.short)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
                     }
                 }
                 .opacity(g.opening.map { blocked.contains($0) } == true ? 0.45 : 1)
@@ -682,7 +682,7 @@ struct WallMaterialsView: View {
                     Text(tx("{0} boards", "\(line.boards.count)")).foregroundStyle(Color.brand).monospacedDigit()
                 }
                 Text(boardText(line.boards)).font(.callout).monospacedDigit()
-                Text(tx("{0} pieces · {1} of cuts", "\(line.pieces)", store.length(line.linear))).font(.caption).foregroundStyle(.secondary)
+                Text(tx("{0} pieces · {1} of cuts", "\(line.pieces)", store.inches(line.linear))).font(.caption).foregroundStyle(.secondary)
                 if line.tooLong > 0 { Text(tx("{0} longer than your longest board", "\(line.tooLong)")).font(.caption).foregroundStyle(.red) }
             }
         }
@@ -714,7 +714,9 @@ struct WallMaterialsView: View {
     private func boardText(_ boards: [StockBoard]) -> String {
         var counts: [Double: Int] = [:]
         for b in boards { counts[b.stock, default: 0] += 1 }
-        return counts.keys.sorted(by: >).map { "\(counts[$0]!) × " + store.length($0) }.joined(separator: "  ·  ")
+        return counts.keys.sorted(by: >).map { l in
+            "\(counts[l]!) × " + (store.isMetric ? store.length(l) : (l.truncatingRemainder(dividingBy: 12) == 0 ? "\(Int(l / 12))′" : store.inches(l)))
+        }.joined(separator: "  ·  ")
     }
 }
 
@@ -738,7 +740,7 @@ struct WallStockSettings: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(all, id: \.self) { l in
-                        Button(store.isMetric ? store.length(l) : (l.truncatingRemainder(dividingBy: 12) == 0 ? "\(Int(l / 12))′" : store.length(l))) {
+                        Button(store.isMetric ? store.inches(l) : (l.truncatingRemainder(dividingBy: 12) == 0 ? "\(Int(l / 12))′" : store.inches(l))) {
                             var set = on
                             if set.contains(l) { set.remove(l) } else { set.insert(l) }
                             raw.wrappedValue = set.sorted().map { String($0) }.joined(separator: ",")

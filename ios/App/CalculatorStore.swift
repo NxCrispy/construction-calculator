@@ -596,6 +596,11 @@ final class CalculatorStore {
     }
 
     /// A length (in inches) in the user's current units, e.g. "7 ft 11 7/8 in" or "2435.2 mm".
+    /// Framing numbers the way a framer marks them: all inches (61 1/4, not 5 ft 1 1/4), or mm in metric.
+    func inches(_ v: Double) -> String {
+        isMetric ? length(v) : text(Quantity(value: v, dimension: 1), as: .inches).text
+    }
+
     func length(_ inches: Double) -> String {
         text(Quantity(value: inches, dimension: 1)).text
     }

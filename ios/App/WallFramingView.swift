@@ -57,6 +57,8 @@ struct WallFramingTool: View {
     @State private var editing: UUID?
 
     private var kind: WallKind { WallKind(rawValue: kindRaw) ?? .rake }
+    /// Screenshots only: the results right under the drawing.
+    static var demoResultsFirst: Bool { ["wall-openings", "wall-cutlist", "wall-materials"].contains(TrimDemo.screen ?? "") }
     private var lumber: LumberSize { LumberSize(rawValue: lumberRaw) ?? .x4 }
     private func v(_ key: String) -> Double? { store.toolValues[key]?.value }
 
@@ -224,6 +226,7 @@ struct WallFramingTool: View {
                 .pickerStyle(.segmented)
             }
             drawingSection(wall, issue: entry == 1 ? nil : p.issue)
+            if Self.demoResultsFirst, let wall { resultViews(wall) }
             if entry == 1 {
                 quickInputs
             } else {
@@ -237,7 +240,7 @@ struct WallFramingTool: View {
                 openingsSection(wall)
             }
             framingOptions
-            if let wall, wall.isValid || entry == 1, !wall.members.isEmpty || !wall.studs.isEmpty {
+            if let wall, wall.isValid || entry == 1, !wall.members.isEmpty || !wall.studs.isEmpty, !Self.demoResultsFirst {
                 resultViews(wall)
                 Section {
                     ShareLink(item: shareText(wall)) { Label(tx("Share cut list"), systemImage: "square.and.arrow.up") }
@@ -256,6 +259,7 @@ struct WallFramingTool: View {
         .charcoalBackground()
         .toolKeypad(order)
         .onAppear(perform: migrateRakeValues)
+        .task { if TrimDemo.screen == "wall-editor" { editing = openings.first?.id } }
         .onDisappear { store.toolEdit = nil }
         .sheet(item: Binding(get: { detail.map(StudRef.init) }, set: { detail = $0?.number })) { ref in
             if let wall, wall.isValid {
@@ -646,12 +650,12 @@ struct WallFramingTool: View {
             : WallFraming.cutList(w, title: header, language: .device, format: { store.length($0) }, angle: { angleText($0) })
         let blocked = Set(w.openings.filter { $0.issues.contains { $0.blocking } }.map(\.tag))
         for lo in w.openings where !lo.issues.contains(.sizeMissing) {
-            text += "\n\n" + lo.tag + " · " + lo.opening.kind.title + ": " + tx("RO {0}", store.length(lo.roWidth) + " × " + store.length(lo.roHeight))
-                + ", " + tx("head {0}", store.length(lo.roHead))
+            text += "\n\n" + lo.tag + " · " + lo.opening.kind.title + ": " + tx("RO {0}", store.inches(lo.roWidth) + " × " + store.inches(lo.roHeight))
+                + ", " + tx("head {0}", store.inches(lo.roHead))
             if blocked.contains(lo.tag) { text += "\n" + tx("Not listed until fixed: {0}", lo.tag); continue }
             for g in WallFraming.groups(w.members) where g.opening == lo.tag {
-                var line = "\(g.count)× " + g.role.title + ": " + store.length(g.length)
-                if abs(g.length - g.short) > 1e-6 { line += " / " + store.length(g.short) }
+                var line = "\(g.count)× " + g.role.title + ": " + store.inches(g.length)
+                if abs(g.length - g.short) > 1e-6 { line += " / " + store.inches(g.short) }
                 if g.bevelNote == .interiorLong { line += " (" + tx("Interior LONG / exterior SHORT, {0}° from square", store.number(g.bevel, places: 2)) + ")" }
                 text += "\n" + line
             }
@@ -731,7 +735,7 @@ extension WallFramingTool {
             HStack {
                 Text(m.role.title + (m.opening.map { " · " + $0 } ?? "")).fontWeight(.semibold)
                 Spacer()
-                Text(store.length(m.length) + (abs(m.length - m.short) > 1e-6 ? " / " + store.length(m.short) : ""))
+                Text(store.inches(m.length) + (abs(m.length - m.short) > 1e-6 ? " / " + store.inches(m.short) : ""))
                     .foregroundStyle(Color.brand).monospacedDigit()
             }
             Group {
@@ -767,8 +771,8 @@ extension WallFramingTool {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(o.tag + " · " + o.kind.title).foregroundStyle(.primary)
                             if let lo, !lo.issues.contains(.sizeMissing) {
-                                Text(tx("RO {0}", store.length(lo.roWidth) + " × " + store.length(lo.roHeight)) + " · "
-                                     + tx("head {0}", store.length(lo.roHead)))
+                                Text(tx("RO {0}", store.inches(lo.roWidth) + " × " + store.inches(lo.roHeight)) + " · "
+                                     + tx("head {0}", store.inches(lo.roHead)))
                                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                             } else {
                                 Text(tx("Enter the size")).font(.caption).foregroundStyle(.orange)
@@ -933,9 +937,9 @@ extension WallFramingTool {
                         let mine = wall.members.filter { $0.opening == lo.tag }
                         let count: (MemberRole) -> Int = { r in mine.filter { $0.role == r }.count }
                         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 2) {
-                            GridRow { Text(tx("Rough opening")).foregroundStyle(.secondary); Text(store.length(lo.roWidth) + " × " + store.length(lo.roHeight)) }
-                            GridRow { Text(tx("Head / sill")).foregroundStyle(.secondary); Text(store.length(lo.roHead) + " / " + store.length(lo.roBottom)) }
-                            GridRow { Text(tx("Header")).foregroundStyle(.secondary); Text(lo.opening.headerName.isEmpty ? store.length(lo.opening.headerDepth) : lo.opening.headerName) + Text(" × \(lo.opening.headerPlies) · " + store.length(lo.headerLength)) }
+                            GridRow { Text(tx("Rough opening")).foregroundStyle(.secondary); Text(store.inches(lo.roWidth) + " × " + store.inches(lo.roHeight)) }
+                            GridRow { Text(tx("Head / sill")).foregroundStyle(.secondary); Text(store.inches(lo.roHead) + " / " + store.inches(lo.roBottom)) }
+                            GridRow { Text(tx("Header")).foregroundStyle(.secondary); Text(lo.opening.headerName.isEmpty ? store.inches(lo.opening.headerDepth) : lo.opening.headerName) + Text(" × \(lo.opening.headerPlies) · " + store.inches(lo.headerLength)) }
                             GridRow { Text(tx("Kings / jacks")).foregroundStyle(.secondary); Text("\(count(.king)) / \(count(.jack))") }
                             GridRow { Text(tx("Cripples")).foregroundStyle(.secondary); Text("\(count(.lowerCripple)) + \(count(.upperCripple) + count(.infill))") }
                         }
@@ -956,10 +960,10 @@ extension WallFramingTool {
         let groups = WallFraming.groups(w.members).filter { $0.opening.map { !blocked.contains($0) } ?? true }
         let items = groups.map { g in
             var details: [WorkItem.Detail] = [WorkItem.Detail(name: tx("Quantity"), value: "\(g.count)")]
-            if abs(g.length - g.short) > 1e-6 { details.append(WorkItem.Detail(name: tx("Short point"), value: store.length(g.short))) }
+            if abs(g.length - g.short) > 1e-6 { details.append(WorkItem.Detail(name: tx("Short point"), value: store.inches(g.short))) }
             if g.bevel > 0.01 { details.append(WorkItem.Detail(name: tx("Angle"), value: angleText(g.bevel))) }
             if g.bevelNote == .interiorLong { details.append(WorkItem.Detail(name: tx("Long point"), value: tx("interior"))) }
-            return WorkItem(id: g.key, number: "\(g.count)×", value: store.length(g.length),
+            return WorkItem(id: g.key, number: "\(g.count)×", value: store.inches(g.length),
                             caption: g.role.title + (g.opening.map { " · " + $0 } ?? ""), details: details, tag: g.opening)
         }
         let reference = blocked.isEmpty ? tx("Cut lengths, long point first.") : tx("Not listed until fixed: {0}", blocked.sorted().joined(separator: ", "))
@@ -1202,7 +1206,7 @@ struct WallDiagram: View {
                            size: CGSize(width: CGFloat(lo.roWidth) * f.sc, height: CGFloat(lo.roHeight) * f.sc))
             let bad = lo.issues.contains { $0.blocking }
             ctx.stroke(Path(r), with: .color(bad ? .red : .orange), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
-            let size = store.length(lo.roWidth) + " × " + store.length(lo.roHeight)
+            let size = store.inches(lo.roWidth) + " × " + store.inches(lo.roHeight)
             if r.width > 70 && r.height > 34 {
                 ctx.draw(Text(lo.tag).font(.system(size: 12, weight: .bold)).foregroundColor(bad ? .red : .white), at: CGPoint(x: r.midX, y: r.midY - 8))
                 ctx.draw(Text(size).font(.system(size: 11, weight: .medium)).foregroundColor(Color(white: 0.8)), at: CGPoint(x: r.midX, y: r.midY + 8))

@@ -88,5 +88,7 @@ shot nav-roof-dormer -trimDemo nav-roof-dormer
 shot nav-roof-install -trimDemo nav-roof-install
 shot wall-openings -trimDemo wall-openings
 shot wall-cutlist -trimDemo wall-cutlist
+shot wall-materials -trimDemo wall-materials
+shot wall-editor -trimDemo wall-editor
 shot home-again -trimDemo home
 xcrun simctl shutdown "$DEV" || true
