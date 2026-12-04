@@ -1,0 +1,671 @@
+import SwiftUI
+import PDFKit
+import PhotosUI
+import Vision
+import UniformTypeIdentifiers
+
+// Roof Builder's quick tools: Framing & cuts (a hub), Material order (no framing needed) and Read blueprint
+// (written dimensions first, no scale or tracing in normal use).
+
+// MARK: - Framing & cuts
+
+struct FramingHubView: View {
+    @Environment(CalculatorStore.self) private var store
+    @State private var choosing = false
+    @State private var opened: UUID?
+    @State private var rafter = false
+    @State private var trusses = false
+
+    var body: some View {
+        List {
+            Section {
+                row(tx("One rafter"), tx("Common, hip, valley, jack: lengths and cuts"), "ruler") { rafter = true }
+                row(tx("Whole roof"), tx("Pick the shape, enter its size: every rafter and cut"), "house") { choosing = true }
+                row(tx("Truss layout"), tx("Placement marks and counts"), "triangle") {
+                    if store.roofProjects.isEmpty { choosing = true } else { trusses = true }
+                }
+            }
+            if !store.roofProjects.isEmpty {
+                Section {
+                    ForEach(store.roofProjects.prefix(4)) { p in
+                        NavigationLink(value: RoofRoute.framing(p.id)) { RoofProjectRow(project: p) }
+                    }
+                } header: { Text(tx("Recent roofs")) }
+            }
+        }
+        .navigationTitle(tx("Framing & cuts"))
+        .charcoalBackground()
+        .navigationDestination(isPresented: $rafter) { RafterCalculatorView() }
+        .navigationDestination(isPresented: $trusses) { RoofProjectsView(trusses: true) }
+        .navigationDestination(item: $opened) { RoofProjectView(id: $0) }
+        .sheet(isPresented: $choosing) {
+            RoofTemplatePicker(pick: { t in
+                choosing = false
+                let id = store.newRoof(t)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { opened = id }
+            })
+        }
+    }
+
+    private func row(_ title: String, _ subtitle: String, _ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: icon).font(.title3).foregroundStyle(Color.brand).frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline).foregroundStyle(.primary)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            }
+            .padding(.vertical, 4)
+        }
+    }
+}
+
+// MARK: - Material order
+
+/// Settings shared by Material order and Read blueprint.
+struct QuickOrderPrefs {
+    static func settings(_ store: CalculatorStore) -> QuickOrderSettings {
+        let d = UserDefaults.standard
+        var s = QuickOrderSettings()
+        switch d.string(forKey: "mo.sheet") ?? (store.isMetric ? "1220" : "4x8") {
+        case "4x9": s.sheetLength = 108
+        case "4x10": s.sheetLength = 120
+        case "1220": s.sheetWidth = 1220 / 25.4; s.sheetLength = 2440 / 25.4
+        case "custom":
+            s.sheetWidth = store.toolValues["mo.sw"]?.value ?? 48
+            s.sheetLength = store.toolValues["mo.sl"]?.value ?? 96
+        default: break
+        }
+        if let c = store.toolValues["mo.cov"]?.value, c > 0 { s.bundleCoverage = store.isMetric ? c / 0.00064516 : c * 144 }
+        s.reserveSheets = Int(store.toolValues["mo.rs"]?.value ?? 0)
+        s.reserveBundles = Int(store.toolValues["mo.rb"]?.value ?? 0)
+        return s
+    }
+
+    static var waste: Double {
+        get { UserDefaults.standard.object(forKey: "mo.waste") as? Double ?? 10 }
+        set { UserDefaults.standard.set(newValue, forKey: "mo.waste") }
+    }
+}
+
+/// Plywood sheets and shingle bundles in seconds: roof size, a known area, or a count of sheets or bundles.
+struct QuickMaterialOrderView: View {
+    @Environment(CalculatorStore.self) private var store
+    /// 0 roof size, 1 area, 2 sheets / bundles, 3 a saved roof.
+    @AppStorage("mo.entry") private var entry = 0
+    @AppStorage("mo.areaKind") private var areaKindRaw = QuickAreaKind.sloped.rawValue
+    @AppStorage("mo.countKind") private var countKindRaw = QuickCountKind.sheets.rawValue
+    @AppStorage("mo.split") private var split = false
+    @AppStorage("mo.waste") private var waste = 10.0
+    @AppStorage("mo.sheet") private var sheetRaw = "4x8"
+    @AppStorage("mo.roof") private var roofID = ""
+    @State private var showSettings = false
+    @State private var copied = false
+    @State private var detailed: UUID?
+
+    private func v(_ k: String) -> Double? { store.toolValues[k]?.value }
+    private var areaKind: QuickAreaKind { QuickAreaKind(rawValue: areaKindRaw) ?? .sloped }
+    private var countKind: QuickCountKind { QuickCountKind(rawValue: countKindRaw) ?? .sheets }
+    private var settings: QuickOrderSettings { QuickOrderPrefs.settings(store) }
+    private var areaUnit: Double { store.isMetric ? 1 / 0.00064516 : 144 }   // ft² or m² → square inches
+
+    /// Sloped and plan area from what's entered, or nil.
+    private var area: (projected: Double?, sloped: Double)? {
+        switch entry {
+        case 1:
+            guard let a = v("mo.area") else { return nil }
+            return QuickOrder.area(a * areaUnit, kind: areaKind, pitch: v("mo.p"))
+        case 2:
+            guard let c = v("mo.count"), c >= 1 else { return nil }
+            return QuickOrder.area(count: Int(c.rounded()), of: countKind, settings).map { (nil, $0) }
+        case 3:
+            guard let p = store.roofProjects.first(where: { $0.id.uuidString == roofID }), let m = RoofModel.make(p.inputs).0 else { return nil }
+            return (nil, m.netArea)
+        default:
+            guard let w = v("mo.w"), let l = v("mo.l"), let p = v("mo.p") else { return nil }
+            let oh = v("mo.oh") ?? 0
+            return QuickOrder.footprint(width: min(w, l), length: max(w, l), pitch: p,
+                                        eave: split ? (v("mo.eave") ?? 0) : oh, gable: split ? (v("mo.gable") ?? 0) : oh)
+        }
+    }
+
+    /// A straight count conversion adds no waste unless you pick some.
+    private var effectiveWaste: Double { waste }
+
+    private var order: QuickOrder? {
+        area.flatMap { QuickOrder.make(sloped: $0.sloped, projected: $0.projected, waste: effectiveWaste, settings) }
+    }
+
+    private var fields: [ToolField] {
+        var f: [ToolField] = []
+        switch entry {
+        case 1:
+            f.append(ToolField(key: "mo.area", title: areaKind == .sloped ? tx("Roof surface (sloped)") : tx("Plan area (flat)"), kind: .number))
+            if areaKind == .projected { f.append(ToolField(key: "mo.p", title: tx("Pitch (per 12)"), kind: .number)) }
+        case 2: f.append(ToolField(key: "mo.count", title: countKind == .sheets ? tx("Sheets") : tx("Bundles"), kind: .number))
+        case 3: break
+        default:
+            f += [ToolField(key: "mo.w", title: tx("Width")), ToolField(key: "mo.l", title: tx("Length")),
+                  ToolField(key: "mo.p", title: tx("Pitch (per 12)"), kind: .number)]
+            f += split ? [ToolField(key: "mo.eave", title: tx("Eave overhang"), optional: true), ToolField(key: "mo.gable", title: tx("Gable overhang"), optional: true)]
+                       : [ToolField(key: "mo.oh", title: tx("Overhang"), optional: true)]
+        }
+        f.append(ToolField(key: "mo.wc", title: tx("Waste %"), kind: .number, optional: true))
+        return f
+    }
+
+    var body: some View {
+        let o = order
+        Form {
+            if let o { answer(o) }
+            Section {
+                Picker(tx("From"), selection: Binding(get: { entry }, set: { store.endEdit(); entry = $0 })) {
+                    Text(tx("Roof size")).tag(0)
+                    Text(tx("Area")).tag(1)
+                    Text(tx("Count")).tag(2)
+                    if !store.roofProjects.isEmpty { Text(tx("Saved roof")).tag(3) }
+                }
+                .pickerStyle(.segmented)
+                inputs
+                wasteRow
+            }
+            if let o { details(o) }
+            settingsSection
+        }
+        .navigationTitle(tx("Material order"))
+        .charcoalBackground()
+        .toolKeypad(fields)
+        .onDisappear { store.toolEdit = nil }
+        .onChange(of: store.toolValues["mo.wc"]) { _, q in if let q { waste = max(0, q.value) } }
+        .navigationDestination(item: $detailed) { RoofMaterialsView(projectID: $0) }
+    }
+
+    // MARK: Answer
+
+    private func answer(_ o: QuickOrder) -> some View {
+        Section {
+            AnswerCard(items: [
+                AnswerItem(label: tx("Roof surface"), value: store.area(o.sloped)),
+                AnswerItem(label: tx("Plywood sheets"), value: "\(o.sheets)", big: true),
+                AnswerItem(label: tx("Shingle bundles"), value: "\(o.bundles)", big: true),
+            ], share: orderText(o))
+        } footer: {
+            Text(tx("{0}% waste included. Starter and cap shingles are separate.", store.number(o.waste, places: 0)))
+        }
+    }
+
+    @ViewBuilder
+    private var inputs: some View {
+        switch entry {
+        case 1:
+            Picker(tx("This area is"), selection: $areaKindRaw) {
+                Text(tx("The roof surface")).tag(QuickAreaKind.sloped.rawValue)
+                Text(tx("Flat, on the plan")).tag(QuickAreaKind.projected.rawValue)
+            }
+            MeasureField(title: areaKind == .sloped ? tx("Roof surface (sloped)") : tx("Plan area (flat)"), key: "mo.area", kind: .number,
+                         suffix: store.isMetric ? " m²" : " ft²")
+            if areaKind == .projected { pitchField }
+        case 2:
+            Picker(tx("I have"), selection: $countKindRaw) {
+                Text(tx("Sheets")).tag(QuickCountKind.sheets.rawValue)
+                Text(tx("Bundles")).tag(QuickCountKind.bundles.rawValue)
+            }
+            .pickerStyle(.segmented)
+            MeasureField(title: countKind == .sheets ? tx("Sheets") : tx("Bundles"), key: "mo.count", kind: .number)
+        case 3:
+            Picker(tx("Roof"), selection: $roofID) {
+                Text(tx("Pick one")).tag("")
+                ForEach(store.roofProjects) { Text($0.name).tag($0.id.uuidString) }
+            }
+            if let p = store.roofProjects.first(where: { $0.id.uuidString == roofID }) {
+                Button(tx("Detailed materials for {0}", p.name)) { detailed = p.id }
+            }
+        default:
+            MeasureField(title: tx("Width"), key: "mo.w")
+            MeasureField(title: tx("Length"), key: "mo.l")
+            pitchField
+            if split {
+                MeasureField(title: tx("Eave overhang"), key: "mo.eave", placeholder: "0")
+                MeasureField(title: tx("Gable overhang"), key: "mo.gable", placeholder: "0")
+            } else {
+                MeasureField(title: tx("Overhang"), key: "mo.oh", placeholder: "0")
+            }
+            Toggle(tx("Different eave and gable overhangs"), isOn: $split).font(.callout)
+        }
+    }
+
+    private var pitchField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            MeasureField(title: tx("Pitch (per 12)"), key: "mo.p", kind: .number, suffix: " / 12")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach([3.0, 4, 5, 6, 7, 8, 9, 10, 12], id: \.self) { p in
+                        let on = v("mo.p").map { abs($0 - p) < 1e-9 } ?? false
+                        Button("\(Int(p))/12") { store.endEdit(); store.toolValues["mo.p"] = Quantity(value: p, dimension: 0) }
+                            .font(.subheadline.monospacedDigit()).buttonStyle(.bordered).tint(on ? Color.brand : Color.gray)
+                    }
+                }
+            }
+        }
+    }
+
+    private var wasteRow: some View {
+        HStack(spacing: 6) {
+            Text(tx("Waste")).font(.callout)
+            ForEach([0.0, 5, 10, 15, 20], id: \.self) { w in
+                Button("\(Int(w))%") { store.endEdit(); waste = w; store.toolValues["mo.wc"] = nil }
+                    .font(.callout.monospacedDigit()).buttonStyle(.bordered)
+                    .tint(abs(waste - w) < 1e-9 ? Color.brand : Color.gray)
+            }
+            Button { store.beginEdit("mo.wc", title: tx("Waste %"), kind: .number) } label: { Image(systemName: "ellipsis") }
+                .buttonStyle(.bordered).tint(![0.0, 5, 10, 15, 20].contains(waste) ? Color.brand : Color.gray)
+                .accessibilityLabel(tx("Other waste"))
+        }
+    }
+
+    private func details(_ o: QuickOrder) -> some View {
+        Section {
+            if let p = o.projected { CopyRow(title: tx("Plan area"), value: store.area(p)) }
+            CopyRow(title: tx("Roof surface"), value: store.area(o.sloped))
+            CopyRow(title: tx("Roofing squares"), value: store.number(o.sloped / 14_400, places: 2))
+            CopyRow(title: tx("Sheets, without waste"), value: "\(o.minimumSheets)")
+            CopyRow(title: tx("Bundles, without waste"), value: "\(o.minimumBundles)")
+        } footer: {
+            Text(tx("Sheets bought with waste don't all end up on the roof: offcuts are part of the order."))
+        }
+    }
+
+    private var settingsSection: some View {
+        Section {
+            DisclosureGroup(tx("Material settings"), isExpanded: $showSettings) {
+                Picker(tx("Sheet"), selection: $sheetRaw) {
+                    Text("4 × 8").tag("4x8"); Text("4 × 9").tag("4x9"); Text("4 × 10").tag("4x10")
+                    Text("1220 × 2440").tag("1220"); Text(tx("Custom")).tag("custom")
+                }
+                if sheetRaw == "custom" {
+                    MeasureField(title: tx("Sheet width"), key: "mo.sw")
+                    MeasureField(title: tx("Sheet length"), key: "mo.sl")
+                }
+                MeasureField(title: tx("Bundle covers"), key: "mo.cov", kind: .number,
+                             suffix: store.isMetric ? " m²" : " ft²", placeholder: store.isMetric ? "2.97 m²" : "32 ft²")
+                Text(tx("{0} bundles per square", store.number(settings.bundlesPerSquare, places: 2))).font(.caption).foregroundStyle(.secondary)
+                MeasureField(title: tx("Extra sheets"), key: "mo.rs", kind: .number, placeholder: "0")
+                MeasureField(title: tx("Extra bundles"), key: "mo.rb", kind: .number, placeholder: "0")
+            }
+        } footer: {
+            if showSettings { Text(tx("A generic bundle covers 32 ft², like a 4 × 8 sheet. Use your product's coverage (some are 33 1/3 ft²).")) }
+        }
+    }
+
+    private func orderText(_ o: QuickOrder) -> String {
+        let s = settings
+        let sheet = store.isMetric ? store.length(s.sheetWidth) + " × " + store.length(s.sheetLength)
+                                   : "\(Int(s.sheetWidth / 12)) × \(Int(s.sheetLength / 12))"
+        return [tx("Roof order"),
+                tx("Roof surface {0} ({1}% waste)", store.area(o.sloped), store.number(o.waste, places: 0)),
+                tx("Plywood / OSB {0}: {1} sheets", sheet, "\(o.sheets)"),
+                tx("Shingles ({0} per bundle): {1} bundles", store.area(s.bundleCoverage), "\(o.bundles)"),
+                tx("Starter and caps not included.")].joined(separator: "\n")
+    }
+}
+
+// MARK: - Answer card
+
+struct AnswerItem: Identifiable {
+    var id: String { label }
+    var label: String
+    var value: String
+    var big = false
+}
+
+/// The answer, first: the numbers you came for, big. Tap one to copy it; share them all.
+struct AnswerCard: View {
+    let items: [AnswerItem]
+    var share: String?
+    @State private var copied: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(items) { item in
+                    Button {
+                        UIPasteboard.general.string = item.value
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        copied = item.label
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if copied == item.label { copied = nil } }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(copied == item.label ? tx("Copied") : item.label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(item.value)
+                                .font(item.big ? .system(size: 34, weight: .bold, design: .rounded) : .title3.weight(.semibold))
+                                .foregroundStyle(Color.brand).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(tx("Copies it"))
+                }
+            }
+            if let share {
+                HStack(spacing: 10) {
+                    Button {
+                        UIPasteboard.general.string = share
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        copied = "all"
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if copied == "all" { copied = nil } }
+                    } label: {
+                        Text(copied == "all" ? tx("Copied") : tx("Copy order")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                    }
+                    .buttonStyle(.borderedProminent).tint(Color.brand).foregroundStyle(.black)
+                    ShareLink(item: share) { Image(systemName: "square.and.arrow.up").padding(.vertical, 6) }
+                        .buttonStyle(.bordered)
+                }
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
+    }
+}
+
+// MARK: - Read blueprint
+
+enum SmartBlueprintReader {
+    /// Every line of text on each page with its box (in the page image's pixels) and whether it reads up the page.
+    static func texts(_ b: RoofBlueprint) async -> [PlanText] {
+        var out: [PlanText] = []
+        for page in 0..<min(b.pageCount, 40) {
+            guard let img = BlueprintFiles.image(b, page: page) else { continue }
+            if b.isPDF, let doc = PDFDocument(url: BlueprintFiles.url(b)), let p = doc.page(at: page),
+               let text = p.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let r = p.bounds(for: .mediaBox)
+                let k = img.size.width / r.width
+                let ns = text as NSString
+                ns.enumerateSubstrings(in: NSRange(location: 0, length: ns.length), options: .byLines) { line, range, _, _ in
+                    guard let line, !line.trimmingCharacters(in: .whitespaces).isEmpty, let sel = p.selection(for: range) else { return }
+                    let bb = sel.bounds(for: p)
+                    let vertical = bb.height > bb.width * 1.5 && line.count > 2
+                    out.append(PlanText(text: line, page: page + 1, x: (bb.minX - r.minX) * k, y: (r.maxY - bb.maxY) * k,
+                                        w: bb.width * k, h: bb.height * k, vertical: vertical))
+                }
+                continue
+            }
+            guard let cg = img.cgImage else { continue }
+            out += await ocr(cg, page: page + 1)
+        }
+        return out
+    }
+
+    /// Text read on the phone; rotated words come back as vertical text.
+    static func ocr(_ cg: CGImage, page: Int) async -> [PlanText] {
+        await withCheckedContinuation { cont in
+            let request = VNRecognizeTextRequest { req, _ in
+                let W = Double(cg.width), H = Double(cg.height)
+                let out: [PlanText] = ((req.results as? [VNRecognizedTextObservation]) ?? []).compactMap { o in
+                    guard let s = o.topCandidates(1).first?.string else { return nil }
+                    let bb = o.boundingBox
+                    return PlanText(text: s, page: page, x: bb.minX * W, y: (1 - bb.maxY) * H, w: bb.width * W, h: bb.height * H,
+                                    vertical: bb.height * H > bb.width * W * 1.5 && s.count > 2)
+                }
+                cont.resume(returning: out)
+            }
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = false
+            request.recognitionLanguages = ["en-US", "fr-FR"]
+            DispatchQueue.global(qos: .userInitiated).async {
+                do { try VNImageRequestHandler(cgImage: cg).perform([request]) } catch { cont.resume(returning: []) }
+            }
+        }
+    }
+}
+
+/// Import a plan, read its written dimensions, check what was found, get materials (or a roof to frame).
+struct SmartBlueprintView: View {
+    @Environment(CalculatorStore.self) private var store
+    @AppStorage("mo.waste") private var waste = 10.0
+    @State private var importing = false
+    @State private var photo: PhotosPickerItem?
+    @State private var blueprint: RoofBlueprint?
+    @State private var reading: RoofPlanReading?
+    @State private var busy = false
+    @State private var failed = false
+    @State private var shown: PlanText?
+    @State private var shape = RoofTemplate.gable
+    @State private var openedRoof: UUID?
+    @State private var tracing: UUID?
+    @State private var toOrder = false
+
+    private func v(_ k: String) -> Double? { store.toolValues[k]?.value }
+
+    /// Each value: yours if you changed it, otherwise what the plan says.
+    private func value(_ key: String, _ p: PlanValue?) -> (Double?, PlanValueStatus) {
+        if let mine = v(key) { return (mine, .corrected) }
+        return (p?.value, p?.status ?? .missing)
+    }
+
+    var body: some View {
+        let r = reading
+        let L = value("pb.l", r?.length), W = value("pb.w", r?.width), P = value("pb.p", r?.pitch), O = value("pb.oh", r?.overhang)
+        let area: (projected: Double, sloped: Double)? = {
+            guard let l = L.0, let w = W.0, let p = P.0, L.1 != .conflicting, W.1 != .conflicting, P.1 != .conflicting else { return nil }
+            return QuickOrder.footprint(width: min(w, l), length: max(w, l), pitch: p, eave: O.0 ?? 0, gable: O.0 ?? 0)
+        }()
+        let order = area.flatMap { QuickOrder.make(sloped: $0.sloped, projected: $0.projected, waste: waste, QuickOrderPrefs.settings(store)) }
+        Form {
+            if let order {
+                Section {
+                    AnswerCard(items: [AnswerItem(label: tx("Roof surface"), value: store.area(order.sloped)),
+                                       AnswerItem(label: tx("Plywood sheets"), value: "\(order.sheets)", big: true),
+                                       AnswerItem(label: tx("Shingle bundles"), value: "\(order.bundles)", big: true)])
+                } footer: { Text(tx("From the plan's written dimensions, {0}% waste. Check the values below before ordering.", store.number(waste, places: 0))) }
+            }
+            Section {
+                Button { importing = true } label: { Label(blueprint == nil ? tx("Choose a PDF or image") : tx("Choose another plan"), systemImage: "doc") }
+                PhotosPicker(selection: $photo, matching: .images) { Label(tx("Choose a photo or screenshot"), systemImage: "photo") }
+                if busy { HStack { ProgressView(); Text(tx("Reading the plans…")).foregroundStyle(.secondary) } }
+                if failed { Text(tx("That file couldn't be opened.")).foregroundStyle(.red) }
+            } footer: {
+                if reading == nil { Text(tx("Reads the written dimensions on your phone: no scale to set, nothing to trace, nothing sent anywhere.")) }
+            }
+            if let r {
+                Section {
+                    found(tx("Length"), key: "pb.l", L, r.length.source, r.length.others)
+                    found(tx("Width"), key: "pb.w", W, r.width.source, r.width.others)
+                    found(tx("Pitch"), key: "pb.p", P, r.pitch.source, r.pitch.others, pitch: true)
+                    found(tx("Overhang"), key: "pb.oh", O, r.overhang.source, r.overhang.others)
+                } header: { Text(tx("Found on the plans")) } footer: {
+                    Text(tx("Tap a value to see where it came from. Lengths are taken as the wall lines; the overhang is added all around.")
+                         + (r.notToScale ? " " + tx("The plans say not to scale: only written dimensions are used.") : ""))
+                }
+                Section {
+                    Button(tx("Open in Material order"), systemImage: "shippingbox") { sendToOrder(L.0, W.0, P.0, O.0) }
+                        .disabled(area == nil)
+                    Picker(tx("Roof shape"), selection: $shape) {
+                        Text(RoofTemplate.gable.title).tag(RoofTemplate.gable)
+                        Text(RoofTemplate.hip.title).tag(RoofTemplate.hip)
+                    }
+                    Button(tx("Make a roof to frame"), systemImage: "ruler") { makeRoof(L.0, W.0, P.0, O.0) }
+                        .disabled(area == nil)
+                    if let b = blueprint {
+                        Button(tx("Trace it instead (advanced)"), systemImage: "hand.draw") { trace(b) }
+                    }
+                } footer: { Text(tx("Framing needs more than the plans' overall sizes: check the roof it makes.")) }
+            }
+        }
+        .navigationTitle(tx("Read blueprint"))
+        .charcoalBackground()
+        .toolKeypad([ToolField(key: "pb.l", title: tx("Length")), ToolField(key: "pb.w", title: tx("Width")),
+                     ToolField(key: "pb.p", title: tx("Pitch (per 12)"), kind: .number), ToolField(key: "pb.oh", title: tx("Overhang"))])
+        .onDisappear { store.toolEdit = nil }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .image]) { result in
+            guard case .success(let url) = result else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            if let data = try? Data(contentsOf: url) {
+                load(data, name: url.deletingPathExtension().lastPathComponent, ext: url.pathExtension.isEmpty ? "pdf" : url.pathExtension)
+            } else { failed = true }
+        }
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data), let jpg = img.jpegData(compressionQuality: 0.92) {
+                    load(jpg, name: tx("Photo"), ext: "jpg")
+                } else { failed = true }
+                photo = nil
+            }
+        }
+        .sheet(item: Binding(get: { shown.map(SourceRef.init) }, set: { shown = $0?.text })) { ref in
+            if let b = blueprint { SourceView(blueprint: b, text: ref.text) }
+        }
+        .navigationDestination(item: $openedRoof) { RoofProjectView(id: $0) }
+        .navigationDestination(item: $tracing) { RoofTraceView(projectID: $0) }
+        .navigationDestination(isPresented: $toOrder) { QuickMaterialOrderView() }
+    }
+
+    private func found(_ title: String, key: String, _ v: (Double?, PlanValueStatus), _ source: PlanText?, _ others: [PlanText], pitch: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                Spacer()
+                Button {
+                    store.beginEdit(key, title: title, kind: pitch ? .number : .length)
+                } label: {
+                    Text(v.0.map { pitch ? store.number($0, places: 2) + " / 12" : store.length($0) } ?? tx("Enter it"))
+                        .foregroundStyle(v.0 == nil ? Color.orange : Color.brand).monospacedDigit()
+                }
+                .buttonStyle(.plain)
+            }
+            HStack(spacing: 6) {
+                statusChip(v.1)
+                if let s = source, v.1 != .corrected {
+                    Button { shown = s } label: {
+                        Text("“" + s.text + "” · " + tx("page {0}", "\(s.page)")).font(.caption.monospaced()).lineLimit(1)
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                }
+            }
+            if v.1 == .conflicting {
+                ForEach(Array(others.enumerated()), id: \.offset) { _, o in
+                    Button { shown = o } label: {
+                        Text(tx("Also: {0}", "“" + o.text + "” · " + tx("page {0}", "\(o.page)"))).font(.caption)
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.red)
+                }
+            }
+        }
+    }
+
+    private func statusChip(_ s: PlanValueStatus) -> some View {
+        let (text, colour): (String, Color) = {
+            switch s {
+            case .extracted: return (tx("Read from the plan"), .green)
+            case .needsReview: return (tx("Check"), .orange)
+            case .missing: return (tx("Not on the plans"), .orange)
+            case .conflicting: return (tx("Plans disagree"), .red)
+            case .corrected: return (tx("Changed by you"), Color.brand)
+            }
+        }()
+        return Text(text).font(.caption2.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Capsule().fill(colour.opacity(0.2))).foregroundStyle(colour)
+    }
+
+    private func load(_ data: Data, name: String, ext: String) {
+        guard let b = BlueprintFiles.save(data, name: name, ext: ext) else { failed = true; return }
+        failed = false
+        blueprint = b
+        reading = nil
+        for k in ["pb.l", "pb.w", "pb.p", "pb.oh"] { store.toolValues[k] = nil }
+        busy = true
+        Task {
+            let texts = await SmartBlueprintReader.texts(b)
+            reading = RoofPlanReader.read(texts)
+            busy = false
+        }
+    }
+
+    private func sendToOrder(_ l: Double?, _ w: Double?, _ p: Double?, _ oh: Double?) {
+        guard let l, let w, let p else { return }
+        store.endEdit()
+        store.toolValues["mo.l"] = Quantity(value: max(l, w), dimension: 1)
+        store.toolValues["mo.w"] = Quantity(value: min(l, w), dimension: 1)
+        store.toolValues["mo.p"] = Quantity(value: p, dimension: 0)
+        store.toolValues["mo.oh"] = oh.map { Quantity(value: $0, dimension: 1) }
+        UserDefaults.standard.set(0, forKey: "mo.entry")
+        UserDefaults.standard.set(false, forKey: "mo.split")
+        toOrder = true
+    }
+
+    private func makeRoof(_ l: Double?, _ w: Double?, _ p: Double?, _ oh: Double?) {
+        guard let l, let w, let p else { return }
+        store.endEdit()
+        let id = store.newRoof(shape)
+        store.updateRoof(id) { r in
+            r.name = blueprint?.name ?? r.name
+            r.inputs.length = max(l, w)
+            r.inputs.width = min(l, w)
+            r.inputs.pitch = p
+            r.inputs.eave1 = oh ?? 0; r.inputs.eave2 = oh ?? 0
+            r.inputs.gable1 = oh ?? 0; r.inputs.gable2 = oh ?? 0
+            if let b = blueprint { r.blueprints = [b] }
+        }
+        store.loadRoof(id)
+        openedRoof = id
+    }
+
+    private func trace(_ b: RoofBlueprint) {
+        let id = store.newRoof(.custom)
+        store.updateRoof(id) { p in
+            p.name = b.name
+            p.blueprints = [b]
+            var t = TracedRoof()
+            t.blueprint = b.id
+            t.scale = 0
+            p.inputs.traced = t
+        }
+        tracing = id
+    }
+}
+
+private struct SourceRef: Identifiable {
+    let text: PlanText
+    var id: String { "\(text.page)-\(text.x)-\(text.y)-\(text.text)" }
+}
+
+/// The plan page with the text a value came from boxed.
+struct SourceView: View {
+    @Environment(\.dismiss) private var dismiss
+    let blueprint: RoofBlueprint
+    let text: PlanText
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let img = BlueprintFiles.image(blueprint, page: text.page - 1) {
+                    ZoomableDrawing {
+                        GeometryReader { geo in
+                            let k = min(geo.size.width / img.size.width, geo.size.height / img.size.height)
+                            let ox = (geo.size.width - img.size.width * k) / 2, oy = (geo.size.height - img.size.height * k) / 2
+                            ZStack(alignment: .topLeading) {
+                                Image(uiImage: img).resizable().frame(width: img.size.width * k, height: img.size.height * k)
+                                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                                Rectangle().stroke(Color.brand, lineWidth: 3)
+                                    .background(Color.brand.opacity(0.2))
+                                    .frame(width: max(12, text.w * k + 8), height: max(12, text.h * k + 8))
+                                    .position(x: ox + (text.x + text.w / 2) * k, y: oy + (text.y + text.h / 2) * k)
+                            }
+                        }
+                    }
+                } else {
+                    Text(tx("That page couldn't be shown.")).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("“" + text.text + "” · " + tx("page {0}", "\(text.page)"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tx("Done")) { dismiss() } } }
+            .background(Color.charcoal)
+        }
+    }
+}

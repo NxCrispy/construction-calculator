@@ -614,7 +614,10 @@ final class CalculatorStore {
     func inputLength(_ key: String) -> String? {
         guard let q = toolValues[key] else { return nil }
         if isMetric || toolTypedFeet[key] == true { return length(q.value) }
-        if toolTypedFeet[key] == false || Self.inchKeys.contains(key) { return text(q, as: .inches).text }
+        // Framing sizes read in inches (61 1/4, not 5 ft 1 1/4) unless typed with feet.
+        if toolTypedFeet[key] == false || Self.inchKeys.contains(key) || key.hasPrefix("wo.") || key.hasPrefix("wall.qref") {
+            return text(q, as: .inches).text
+        }
         return length(q.value)
     }
 

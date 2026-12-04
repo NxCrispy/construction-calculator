@@ -17,6 +17,9 @@ enum RoofRoute: Hashable {
     case blueprintImport
     case trusses(UUID)
     case trussPick
+    case materialOrder
+    case readBlueprint
+    case framingHub
 }
 
 extension RoofTemplate {
@@ -65,47 +68,23 @@ struct RoofBuilderView: View {
 
     var body: some View {
         List {
+            // Four tools, no project needed. Projects are there when you want to keep a roof.
             Section {
-                hero.listRowInsets(EdgeInsets())
-                Button { choosing = true } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "plus").font(.title2.weight(.semibold))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(tx("New roof project")).font(.title3.weight(.semibold))
-                            Text(tx("Dimensions · drawing · blueprint")).font(.caption).foregroundStyle(.secondary)
-                        }
+                entry(tx("Pitch & slope"), tx("Rise, run and angles"), "angle") { showPitch = true }
+                entry(tx("Framing & cuts"), tx("Rafters, truss layout and cut lists"), "ruler") { routed = .framingHub }
+                entry(tx("Material order"), tx("Plywood, shingles and more"), "shippingbox") { routed = .materialOrder }
+                entry(tx("Read blueprint"), tx("Extract written dimensions"), "doc.text.viewfinder") { routed = .readBlueprint }
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            .listRowBackground(Color.clear)
+            Section {
+                NavigationLink(value: RoofRoute.projects) {
+                    HStack {
+                        Text(tx("Saved projects"))
                         Spacer()
+                        if !store.roofProjects.isEmpty { Text("\(store.roofProjects.count)").foregroundStyle(.secondary) }
                     }
-                    .foregroundStyle(Color.brand)
-                    .padding(.vertical, 6)
                 }
-            }
-            Section {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    Button { showPitch = true } label: { tile(tx("Pitch & slope"), tx("Quick geometry"), "angle", ready: true) }
-                    Button { routed = .rafters } label: { tile(tx("Rafters & cuts"), tx("Member details"), "ruler", ready: true) }
-                    Button { if store.roofProjects.isEmpty { choosing = true } else { showFramingPick = true } } label: {
-                        tile(tx("Roof framing"), tx("Plan & layout"), "square.split.diagonal.2x2", ready: true)
-                    }
-                    Button { if store.roofProjects.isEmpty { choosing = true } else { routed = .trussPick } } label: {
-                        tile(tx("Trusses"), tx("Placement schedule"), "triangle", ready: true)
-                    }
-                    Button { showMaterials = true } label: { tile(tx("Materials"), tx("Area & quick estimate"), "square.stack.3d.up", ready: true) }
-                    Button { routed = .blueprintImport } label: { tile(tx("Import blueprint"), tx("PDF or image"), "doc.viewfinder", ready: true) }
-                }
-                .buttonStyle(.plain)
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                .listRowBackground(Color.clear)
-            }
-            if !store.roofProjects.isEmpty {
-                Section {
-                    ForEach(store.roofProjects.prefix(3)) { p in
-                        NavigationLink(value: RoofRoute.project(p.id)) { RoofProjectRow(project: p) }
-                    }
-                    if store.roofProjects.count > 3 {
-                        NavigationLink(value: RoofRoute.projects) { Text(tx("All roof projects ({0})", "\(store.roofProjects.count)")) }
-                    }
-                } header: { Text(tx("Saved roof projects")) }
             }
         }
         .navigationTitle(tx("Roof Builder"))
@@ -125,6 +104,9 @@ struct RoofBuilderView: View {
             case .blueprintImport: BlueprintImportView()
             case .trusses(let id): RoofTrussView(projectID: id)
             case .trussPick: RoofProjectsView(trusses: true)
+            case .materialOrder: QuickMaterialOrderView()
+            case .readBlueprint: SmartBlueprintView()
+            case .framingHub: FramingHubView()
             }
         }
         .navigationDestination(item: $opened) { RoofProjectView(id: $0) }
@@ -165,6 +147,9 @@ struct RoofBuilderView: View {
             case .blueprintImport: BlueprintImportView()
             case .trusses(let id): RoofTrussView(projectID: id)
             case .trussPick: RoofProjectsView(trusses: true)
+            case .materialOrder: QuickMaterialOrderView()
+            case .readBlueprint: SmartBlueprintView()
+            case .framingHub: FramingHubView()
             }
         }
     }
@@ -186,6 +171,25 @@ struct RoofBuilderView: View {
     }
 
     /// The latest project drawn in 3-D, or a sample hip roof before there is one.
+    /// One of the four big entries.
+    private func entry(_ title: String, _ subtitle: String, _ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: icon).font(.title2).foregroundStyle(Color.brand).frame(width: 34)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.title3.weight(.semibold)).foregroundStyle(Color.brand)
+                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+            }
+            .padding(.vertical, 14).padding(.horizontal, 16)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.06)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private var hero: some View {
         let latest = store.roofProjects.lazy.compactMap { RoofModel.make($0.inputs).0 }.first
         var sample = RoofInputs(); sample.template = .hip; sample.length = 480; sample.width = 288; sample.pitch = 6

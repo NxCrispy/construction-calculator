@@ -290,6 +290,8 @@ struct ToolField: Equatable {
     let key: String
     let title: String
     var kind: ValueInput.Kind = .length
+    /// Has a sensible default: Next doesn't stop here (you can still tap it).
+    var optional = false
 }
 
 /// The keypad at the bottom of a tool screen: units, fractions, numbers, Next / Done.
@@ -302,7 +304,10 @@ struct ToolKeypad: View {
     var body: some View {
         if let edit = store.toolEdit {
             let index = order.firstIndex { $0.key == edit.key }
-            let next: ToolField? = index.flatMap { $0 + 1 < order.count ? order[$0 + 1] : nil }
+            // Next goes to the next box still empty (skipping ones with a default); none left → Done.
+            let next: ToolField? = index.flatMap { i in
+                order[(i + 1)...].first { !$0.optional && store.toolValues[$0.key] == nil }
+            }
             let previous: ToolField? = index.flatMap { $0 > 0 ? order[$0 - 1] : nil }
             let h: CGFloat = 46
             VStack(spacing: 7) {
@@ -433,7 +438,7 @@ struct ToolKeypadHost: ViewModifier {
 
     /// This tool's own boxes ("cc." for concrete…), from the keys it uses.
     private var prefixes: Set<String> {
-        Set(order.compactMap { $0.key.split(separator: ".").first.map { String($0) + "." } }).subtracting(["trim.", "rp.", "rm.", "rq.", "tr.", "rt.", "wo."])
+        Set(order.compactMap { $0.key.split(separator: ".").first.map { String($0) + "." } }).subtracting(["trim.", "rp.", "rm.", "rq.", "tr.", "rt.", "wo.", "mo.", "pb."])
     }
 
     func body(content: Content) -> some View {

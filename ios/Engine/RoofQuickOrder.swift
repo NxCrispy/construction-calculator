@@ -1,0 +1,192 @@
+import Foundation
+
+// Quick roof material order: plywood/OSB sheets and shingle bundles from the roof's size, a known area, or a count
+// of sheets or bundles. No framing needed. Areas in square inches inside; ft² / m² / squares are display only.
+//
+// Sloped area of planar faces at one pitch = projected (plan) area × √(1 + (P/12)²). That holds for a gable or a hip
+// on the same footprint: the shape doesn't change the area, only the pitch does.
+
+enum QuickAreaKind: String, Codable, CaseIterable { case sloped, projected }
+enum QuickCountKind: String, Codable, CaseIterable { case sheets, bundles }
+
+struct QuickOrderSettings: Equatable {
+    /// Sheet size (4 × 8 ft by default) and its coverage, which can be less than its size (tongue and groove).
+    var sheetWidth: Double = 48
+    var sheetLength: Double = 96
+    var sheetCoverage: Double?
+    /// Installed coverage of one shingle bundle: 32 ft² generic. Bundles per square is 14 400 / this.
+    var bundleCoverage: Double = 32 * 144
+    var reserveSheets = 0
+    var reserveBundles = 0
+
+    var sheetArea: Double { sheetCoverage ?? sheetWidth * sheetLength }
+    var bundlesPerSquare: Double { 14_400 / bundleCoverage }
+}
+
+struct QuickOrder: Equatable {
+    /// Plan area covered (when known) and the sloped surface.
+    var projected: Double?
+    var sloped: Double
+    var waste: Double
+    /// Least sheets / bundles that cover the surface, and what to order with waste and reserve.
+    var minimumSheets: Int
+    var sheets: Int
+    var minimumBundles: Int
+    var bundles: Int
+
+    static func up(_ x: Double) -> Int { Int((x - 1e-9).rounded(.up)) }
+
+    static func make(sloped: Double, projected: Double? = nil, waste: Double, _ s: QuickOrderSettings) -> QuickOrder? {
+        guard sloped > 0, waste >= 0, s.sheetArea > 0, s.bundleCoverage > 0 else { return nil }
+        let withWaste = sloped * (1 + waste / 100)
+        return QuickOrder(projected: projected, sloped: sloped, waste: waste,
+                          minimumSheets: up(sloped / s.sheetArea), sheets: up(withWaste / s.sheetArea) + max(0, s.reserveSheets),
+                          minimumBundles: up(sloped / s.bundleCoverage), bundles: up(withWaste / s.bundleCoverage) + max(0, s.reserveBundles))
+    }
+
+    static func multiplier(_ pitch: Double) -> Double { (1 + pitch * pitch / 144).squareRoot() }
+
+    /// A rectangle footprint with level overhangs: eaves on both long sides, gables (or hip ends) on both short ones.
+    static func footprint(width: Double, length: Double, pitch: Double, eave: Double, gable: Double) -> (projected: Double, sloped: Double)? {
+        guard width > 0, length > 0, pitch >= 0, eave >= 0, gable >= 0 else { return nil }
+        let projected = (width + 2 * eave) * (length + 2 * gable)
+        return (projected, projected * multiplier(pitch))
+    }
+
+    /// A known area: sloped as is (never multiplied again), or a plan area times the pitch.
+    static func area(_ a: Double, kind: QuickAreaKind, pitch: Double?) -> (projected: Double?, sloped: Double)? {
+        guard a > 0 else { return nil }
+        switch kind {
+        case .sloped: return (nil, a)
+        case .projected:
+            guard let p = pitch, p >= 0 else { return nil }
+            return (a, a * multiplier(p))
+        }
+    }
+
+    /// Straight conversion: a count of sheets or bundles is that much area; no waste added unless asked.
+    static func area(count n: Int, of kind: QuickCountKind, _ s: QuickOrderSettings) -> Double? {
+        guard n > 0 else { return nil }
+        return Double(n) * (kind == .sheets ? s.sheetArea : s.bundleCoverage)
+    }
+}
+
+// MARK: - Roof size from a plan's written dimensions
+
+/// One piece of text on a page, where it is and how it sits (vertical text is a vertical dimension).
+struct PlanText: Equatable {
+    var text: String
+    var page: Int
+    var x: Double, y: Double, w: Double, h: Double
+    var vertical = false
+}
+
+enum PlanValueStatus: String, Equatable { case extracted, needsReview, missing, conflicting, corrected }
+
+struct PlanValue: Equatable {
+    var value: Double?
+    var status: PlanValueStatus
+    /// Where it came from: the literal text and its place on the page.
+    var source: PlanText?
+    /// Other values that disagree with this one.
+    var others: [PlanText] = []
+}
+
+enum PlanPageKind: String, Equatable { case roofPlan, floorPlan, elevation, section, detail, other }
+
+struct RoofPlanReading: Equatable {
+    var length: PlanValue
+    var width: PlanValue
+    var pitch: PlanValue
+    var overhang: PlanValue
+    /// Pages and what they are.
+    var pages: [Int: PlanPageKind]
+    var notToScale: Bool
+    /// Everything needed for a material order is there and agrees.
+    var readyForMaterials: Bool {
+        [length, width, pitch].allSatisfy { $0.value != nil && $0.status != .conflicting && $0.status != .missing }
+    }
+}
+
+enum RoofPlanReader {
+    static func pageKind(_ texts: [PlanText]) -> PlanPageKind {
+        let all = texts.map { $0.text.uppercased() }.joined(separator: " ")
+        if all.range(of: "ROOF\\s+(FRAMING\\s+)?PLAN|PLAN\\s+DE\\s+(LA\\s+)?TOITURE|PLAN\\s+DE\\s+CHARPENTE\\s+DE\\s+TOIT", options: .regularExpression) != nil { return .roofPlan }
+        if all.range(of: "FLOOR\\s+PLAN|MAIN\\s+FLOOR|GROUND\\s+FLOOR|PLAN\\s+DU\\s+(REZ|SOUS|RDC|1ER|2E)|PLAN\\s+D['’]?[ÉE]TAGE|REZ-DE-CHAUSS", options: .regularExpression) != nil { return .floorPlan }
+        if all.range(of: "ELEVATION|[ÉE]L[ÉE]VATION|FA[ÇC]ADE", options: .regularExpression) != nil { return .elevation }
+        if all.range(of: "\\bSECTION\\b|\\bCOUPE\\b", options: .regularExpression) != nil { return .section }
+        if all.range(of: "\\bDETAIL\\b|\\bD[ÉE]TAIL\\b", options: .regularExpression) != nil { return .detail }
+        return .other
+    }
+
+    /// Lengths written on a line, in inches (feet-inches, inches, metric with a unit).
+    static func lengths(_ t: String) -> [Double] {
+        BlueprintText.parse(t).compactMap { if case .length(let v) = $0 { return v } else { return nil } }
+    }
+
+    static func pitches(_ t: String) -> [Double] {
+        BlueprintText.parse(t).compactMap { if case .pitch(let v) = $0 { return v } else { return nil } }
+    }
+
+    /// Reads the roof size the way a framer would: the overall dimensions on the roof plan (the floor plan if there's
+    /// none), the pitch written on it, and an overhang note. Only written numbers; nothing is scaled off the page.
+    static func read(_ texts: [PlanText]) -> RoofPlanReading {
+        let byPage = Dictionary(grouping: texts, by: \.page)
+        var kinds: [Int: PlanPageKind] = [:]
+        for (p, t) in byPage { kinds[p] = pageKind(t) }
+        let roofPages = kinds.filter { $0.value == .roofPlan }.map(\.key).sorted()
+        let floorPages = kinds.filter { $0.value == .floorPlan }.map(\.key).sorted()
+        let sizePages = roofPages.isEmpty ? floorPages : roofPages
+        let nts = texts.contains { $0.text.uppercased().range(of: "NOT TO SCALE|N\\.T\\.S|\\bNTS\\b|NE PAS MESURER|PAS [ÀA] L['’]?[ÉE]CHELLE", options: .regularExpression) != nil }
+
+        // Overall dimensions: the longest written length each way on the plan page(s). Labels with lumber sizes
+        // (2×6) or spacing (16" O.C.) aren't lengths of the building.
+        func isBuildingDimension(_ t: PlanText) -> Bool {
+            let u = t.text.uppercased()
+            return u.range(of: "O\\.?\\s?C\\.?|C/C|C\\.C\\.|\\b\\d\\s?[X×]\\s?\\d{1,2}\\b|O\\.?H\\.?|OVERHANG|D[ÉE]BORD|PORTE-?[ÀA]-?FAUX|TYP", options: .regularExpression) == nil
+        }
+        var horizontal: [(Double, PlanText)] = [], vertical: [(Double, PlanText)] = []
+        for t in texts where sizePages.contains(t.page) && isBuildingDimension(t) {
+            for v in lengths(t.text) where v >= 48 {
+                if t.vertical { vertical.append((v, t)) } else { horizontal.append((v, t)) }
+            }
+        }
+        func longest(_ list: [(Double, PlanText)]) -> PlanValue {
+            guard let top = list.max(by: { $0.0 < $1.0 }) else { return PlanValue(value: nil, status: .missing) }
+            // The same overall written on several plan pages must agree; a different longest one is a conflict.
+            let tops = Dictionary(grouping: list, by: \.1.page).compactMap { $0.value.max(by: { $0.0 < $1.0 }) }
+            let others = tops.filter { abs($0.0 - top.0) > 1e-6 }.map(\.1)
+            return PlanValue(value: top.0, status: others.isEmpty ? .extracted : .conflicting, source: top.1, others: others)
+        }
+        var length = longest(horizontal), width = longest(vertical)
+        // Plans without rotated text: the two longest different overall lengths.
+        if vertical.isEmpty, horizontal.count >= 2 {
+            let sorted = horizontal.sorted { $0.0 > $1.0 }
+            if let second = sorted.first(where: { $0.0 < sorted[0].0 - 1e-6 }) {
+                length = PlanValue(value: sorted[0].0, status: .needsReview, source: sorted[0].1)
+                width = PlanValue(value: second.0, status: .needsReview, source: second.1)
+            }
+        }
+        if let l = length.value, let w = width.value, w > l { swap(&length, &width) }
+
+        // Pitch: written on the roof plan first, then elevations and sections.
+        func pitchValue(_ pages: [Int]) -> PlanValue? {
+            let found = texts.filter { pages.contains($0.page) }.flatMap { t in pitches(t.text).map { ($0, t) } }
+            guard let first = found.first else { return nil }
+            let different = found.filter { abs($0.0 - first.0) > 1e-6 }.map(\.1)
+            return PlanValue(value: first.0, status: different.isEmpty ? .extracted : .conflicting, source: first.1, others: different)
+        }
+        let otherPages = kinds.filter { $0.value == .elevation || $0.value == .section }.map(\.key).sorted()
+        let pitch = pitchValue(roofPages) ?? pitchValue(otherPages) ?? pitchValue(Array(byPage.keys)) ?? PlanValue(value: nil, status: .missing)
+
+        // Overhang: a length on a line that says overhang (O.H., débord, porte-à-faux).
+        var overhang = PlanValue(value: nil, status: .missing)
+        let ohTexts = texts.filter { $0.text.uppercased().range(of: "O\\.?H\\.?|OVERHANG|D[ÉE]BORD|PORTE-?[ÀA]-?FAUX", options: .regularExpression) != nil }
+        let ohValues = ohTexts.flatMap { t in lengths(t.text).filter { $0 > 0 && $0 < 48 }.map { ($0, t) } }
+        if let first = ohValues.first {
+            let different = ohValues.filter { abs($0.0 - first.0) > 1e-6 }.map(\.1)
+            overhang = PlanValue(value: first.0, status: different.isEmpty ? .extracted : .conflicting, source: first.1, others: different)
+        }
+        return RoofPlanReading(length: length, width: width, pitch: pitch, overhang: overhang, pages: kinds, notToScale: nts)
+    }
+}
