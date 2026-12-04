@@ -43,6 +43,18 @@ struct WallFramingTool: View {
     @State private var allStuds = false
     @State private var showMaterials = false
     @State private var showAdvanced = false
+    /// The wall's openings (sizes typed for each live in the tool values, see WallOpening.key).
+    @AppStorage("wall.openings") private var openingsJSON = "[]"
+    /// 0 a whole wall, 1 one opening on its own.
+    @AppStorage("wall.entry") private var entry = 0
+    @AppStorage("wall.quick") private var quickJSON = ""
+    /// Layout, Openings, Cut list, Materials.
+    @AppStorage("wall.tab") private var tab = 0
+    @AppStorage("wall.exterior") private var exteriorWall = true
+    @AppStorage("wall.bearing") private var bearing = 0
+    @AppStorage("wall.supports") private var collisionSupports = false
+    @State private var selectedMember: String?
+    @State private var editing: UUID?
 
     private var kind: WallKind { WallKind(rawValue: kindRaw) ?? .rake }
     private var lumber: LumberSize { LumberSize(rawValue: lumberRaw) ?? .x4 }
@@ -65,7 +77,87 @@ struct WallFramingTool: View {
         s.firstOffset = v("wall.offset") ?? 0
         s.markReference = centreMarks ? .centre : .edge
         s.doubleEndStuds = doubleEnds
+        s.exteriorWall = exteriorWall
+        s.collisionSupports = collisionSupports
         return s
+    }
+
+    private var openings: [WallOpening] {
+        (try? JSONDecoder().decode([WallOpening].self, from: Data(openingsJSON.utf8))) ?? []
+    }
+
+    private func setOpenings(_ list: [WallOpening]) {
+        openingsJSON = (try? JSONEncoder().encode(list)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+    }
+
+    private var resolvedOpenings: [WallOpening] { openings.map { $0.resolved { store.toolValues[$0]?.value } } }
+
+    private func framed(_ points: [WallPoint]) -> FramedWall {
+        WallFraming.frame(points, settings: settings, openings: resolvedOpenings)
+    }
+
+    private func binding(_ id: UUID) -> Binding<WallOpening> {
+        Binding(get: { openings.first { $0.id == id } ?? WallOpening() },
+                set: { new in var l = openings; if let i = l.firstIndex(where: { $0.id == id }) { l[i] = new; setOpenings(l) } })
+    }
+
+    private func newOpening(_ kind: OpeningKind, tag: String) -> WallOpening {
+        var o = WallOpening(tag: tag, kind: kind)
+        o.headerName = lumber == .x4 ? "2×6" : "2×8"
+        if let h = OpeningEditor.headers.first(where: { $0.name == o.headerName }) {
+            store.toolValues[o.key + "hd"] = Quantity(value: h.depth, dimension: 1)
+        }
+        let cw = UserDefaults.standard.object(forKey: "wall.clearW") as? Double ?? -1
+        let ch = UserDefaults.standard.object(forKey: "wall.clearH") as? Double ?? -1
+        if cw >= 0 { store.toolValues[o.key + "cw"] = Quantity(value: cw, dimension: 1) }
+        if ch >= 0 { store.toolValues[o.key + "ch"] = Quantity(value: ch, dimension: 1) }
+        return o
+    }
+
+    private func addOpening(_ kind: OpeningKind) {
+        store.endEdit()
+        let o = newOpening(kind, tag: WallOpening.nextTag(kind, in: openings))
+        setOpenings(openings + [o])
+        editing = o.id
+    }
+
+    private func deleteOpening(_ id: UUID) {
+        store.endEdit()
+        guard let o = openings.first(where: { $0.id == id }) else { return }
+        store.toolValues = store.toolValues.filter { !$0.key.hasPrefix(o.key) }
+        setOpenings(openings.filter { $0.id != id })
+    }
+
+    /// A copy beside it: same size and framing, the next tag, 2 ft further along.
+    private func duplicate(_ id: UUID) {
+        guard let o = openings.first(where: { $0.id == id }) else { return }
+        var c = o
+        c.id = UUID()
+        c.tag = WallOpening.nextTag(o.kind, in: openings)
+        for (key, q) in store.toolValues where key.hasPrefix(o.key) {
+            store.toolValues[c.key + String(key.dropFirst(o.key.count))] = q
+        }
+        let width = o.resolved { store.toolValues[$0]?.value }.roWidth
+        let pos = store.toolValues[o.key + "pos"]?.value ?? 0
+        store.toolValues[c.key + "pos"] = Quantity(value: pos + (o.fromRight ? -1 : 1) * (width + 24), dimension: 1)
+        setOpenings(openings + [c])
+    }
+
+    // MARK: Quick opening
+
+    private var quickOpening: WallOpening? {
+        (try? JSONDecoder().decode(WallOpening.self, from: Data(quickJSON.utf8)))
+    }
+
+    private var quickBinding: Binding<WallOpening> {
+        Binding(get: { quickOpening ?? WallOpening() },
+                set: { quickJSON = (try? JSONEncoder().encode($0)).flatMap { String(data: $0, encoding: .utf8) } ?? "" })
+    }
+
+    private var quickWall: FramedWall? {
+        guard let o = quickOpening, let h = v("wall.qh") else { return nil }
+        return WallFraming.quickOpening(o.resolved { store.toolValues[$0]?.value }, wallHeight: h, settings: settings,
+                                        layoutReference: v("wall.qref"))
     }
 
     /// The upper profile from what's typed, or a reason it can't be worked out yet.
@@ -122,48 +214,43 @@ struct WallFramingTool: View {
 
     var body: some View {
         let p = profile
-        let wall = p.points.map { WallFraming.frame($0, settings: settings) }
+        let wall: FramedWall? = entry == 1 ? quickWall : p.points.map { framed($0) }
         Form {
             Section {
-                SystemPicker()
-                WallKindPicker(kind: Binding(get: { kind }, set: { store.endEdit(); kindRaw = $0.rawValue }))
-                    .listRowInsets(EdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14))
-            }
-            inputs
-            Section {
-                if let wall, wall.isValid {
-                    WallDiagram(wall: wall, selected: detail, store: store, kind: kind) { detail = $0 }
-                        .frame(height: 230)
-                        .overlay(alignment: .topTrailing) {
-                            Button { enlarged = true } label: {
-                                Image(systemName: "arrow.up.left.and.arrow.down.right").padding(8)
-                            }
-                            .accessibilityLabel(tx("Enlarge"))
-                        }
-                        .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
-                } else {
-                    Text(tx("Enter the wall measurements to see the framing."))
-                        .font(.footnote).foregroundStyle(.secondary)
+                Picker(tx("Frame"), selection: Binding(get: { entry }, set: { store.endEdit(); selectedMember = nil; entry = $0 })) {
+                    Text(tx("Whole wall")).tag(0)
+                    Text(tx("Quick opening")).tag(1)
                 }
-                ForEach(issues(p.issue, wall), id: \.self) { issue in
-                    Label(tx(issue.rawValue), systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote).foregroundStyle(Color.brand)
+                .pickerStyle(.segmented)
+            }
+            drawingSection(wall, issue: entry == 1 ? nil : p.issue)
+            if entry == 1 {
+                quickInputs
+            } else {
+                Section {
+                    SystemPicker()
+                    WallKindPicker(kind: Binding(get: { kind }, set: { store.endEdit(); kindRaw = $0.rawValue }))
+                        .listRowInsets(EdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14))
                 }
+                inputs
+                framingSection
+                openingsSection(wall)
             }
-            framingSection
-            if let wall, wall.isValid {
-                resultsSection(wall)
-                cutListSection(wall)
-                materialsSection(wall)
-            }
-            advancedSection
-            if let wall, wall.isValid {
+            framingOptions
+            if let wall, wall.isValid || entry == 1, !wall.members.isEmpty || !wall.studs.isEmpty {
+                resultViews(wall)
                 Section {
                     ShareLink(item: shareText(wall)) { Label(tx("Share cut list"), systemImage: "square.and.arrow.up") }
                 } footer: {
-                    Text(tx("Framing geometry and quantities only: not a structural or code check."))
+                    Text(tx("Framing geometry and quantities only: not a structural or code check. Headers are as you entered them, not sized or verified."))
                 }
             }
+        }
+        .navigationDestination(item: $editing) { id in
+            OpeningEditor(opening: entry == 1 ? quickBinding : binding(id),
+                          wall: { entry == 1 ? quickWall : profile.points.map { framed($0) } },
+                          quick: entry == 1,
+                          onDelete: { if entry == 1 { quickJSON = "" } else { deleteOpening(id) } })
         }
         .navigationTitle(tx("Wall framing"))
         .charcoalBackground()
@@ -179,7 +266,8 @@ struct WallFramingTool: View {
         .sheet(isPresented: $enlarged) {
             if let wall, wall.isValid {
                 NavigationStack {
-                    WallDiagram(wall: wall, selected: nil, store: store, kind: kind) { n in enlarged = false; detail = n }
+                    WallDiagram(wall: wall, selected: nil, store: store, kind: kind, selectedMember: selectedMember,
+                                onMember: { selectedMember = $0 }) { n in enlarged = false; detail = n }
                         .padding(8)
                         .navigationTitle(tx("Wall framing"))
                         .navigationBarTitleDisplayMode(.inline)
@@ -434,9 +522,19 @@ struct WallFramingTool: View {
         }
     }
 
-    private var advancedSection: some View {
+    private var framingOptions: some View {
         Section {
-            DisclosureGroup(tx("Advanced settings"), isExpanded: $showAdvanced) {
+            DisclosureGroup(tx("Framing options"), isExpanded: $showAdvanced) {
+                Picker(tx("Wall"), selection: $exteriorWall) {
+                    Text(tx("Exterior")).tag(true)
+                    Text(tx("Interior")).tag(false)
+                }
+                .pickerStyle(.segmented)
+                Picker(tx("Load"), selection: $bearing) {
+                    Text(tx("Not sure")).tag(0)
+                    Text(tx("Load-bearing")).tag(1)
+                    Text(tx("Not load-bearing")).tag(2)
+                }
                 MeasureField(title: tx("Top plate thickness"), key: "wall.tthick", placeholder: store.length(settings.studWidth))
                 MeasureField(title: tx("Bottom plate thickness"), key: "wall.bthick", placeholder: store.length(settings.studWidth))
                 Picker(tx("Heights are"), selection: $clearHeights) {
@@ -447,7 +545,7 @@ struct WallFramingTool: View {
                     Text(tx("Left end")).tag(false)
                     Text(tx("Right end")).tag(true)
                 }
-                MeasureField(title: tx("First layout offset"), key: "wall.offset", placeholder: "0")
+                MeasureField(title: tx("Layout carried over (first offset)"), key: "wall.offset", placeholder: "0")
                 Picker(tx("Marks to the stud"), selection: $centreMarks) {
                     Text(tx("Edge")).tag(false)
                     Text(tx("Centre")).tag(true)
@@ -456,10 +554,13 @@ struct WallFramingTool: View {
                     Text(tx("Single")).tag(false)
                     Text(tx("Double")).tag(true)
                 }
+                Toggle(tx("Add a stud where the layout lands against a king"), isOn: $collisionSupports)
+                WallStockSettings()
             }
         } footer: {
             if showAdvanced {
-                Text(tx("Overall height runs from under the bottom plate to the top of the top plates. Sloped plates take off their thickness ÷ cos(slope), measured square to the slope."))
+                Text(tx("Overall height runs from under the bottom plate to the top of the top plates. The layout runs on one grid across the whole wall: openings interrupt studs, not the layout.")
+                     + (bearing == 1 ? " " + tx("Load-bearing: headers, jacks and their bearing must come from your plans or an engineer.") : ""))
             }
         }
     }
@@ -468,6 +569,12 @@ struct WallFramingTool: View {
 
     private var order: [ToolField] {
         var keys: [(String, String, ValueInput.Kind)] = []
+        if entry == 1 {
+            keys = [("wall.qh", tx("Wall height"), .length), ("wall.qref", tx("Layout start to the opening"), .length),
+                    ("wall.spacing", tx("On centre"), .length)]
+            if lumber == .custom { keys += [("wall.width", tx("Stud thickness"), .length), ("wall.depth", tx("Stud depth"), .length)] }
+            return keys.map { ToolField(key: $0.0, title: $0.1, kind: $0.2) }
+        }
         switch kind {
         case .rake:
             keys.append(("wall.length", tx("Wall length"), .length))
@@ -535,7 +642,21 @@ struct WallFramingTool: View {
         let plates = tx("Top plates") + " \(s.topPlates), " + tx("Bottom plates") + " \(s.bottomPlates)"
         let header = tx("Wall framing") + " — " + name + "\n" + tx("On centre") + " " + markText(s.spacing) + " · "
             + lumber.title + " · " + plates
-        return WallFraming.cutList(w, title: header, language: .device, format: { store.length($0) }, angle: { angleText($0) })
+        var text = entry == 1 || w.studs.isEmpty ? header
+            : WallFraming.cutList(w, title: header, language: .device, format: { store.length($0) }, angle: { angleText($0) })
+        let blocked = Set(w.openings.filter { $0.issues.contains { $0.blocking } }.map(\.tag))
+        for lo in w.openings where !lo.issues.contains(.sizeMissing) {
+            text += "\n\n" + lo.tag + " · " + lo.opening.kind.title + ": " + tx("RO {0}", store.length(lo.roWidth) + " × " + store.length(lo.roHeight))
+                + ", " + tx("head {0}", store.length(lo.roHead))
+            if blocked.contains(lo.tag) { text += "\n" + tx("Not listed until fixed: {0}", lo.tag); continue }
+            for g in WallFraming.groups(w.members) where g.opening == lo.tag {
+                var line = "\(g.count)× " + g.role.title + ": " + store.length(g.length)
+                if abs(g.length - g.short) > 1e-6 { line += " / " + store.length(g.short) }
+                if g.bevelNote == .interiorLong { line += " (" + tx("Interior LONG / exterior SHORT, {0}° from square", store.number(g.bevel, places: 2)) + ")" }
+                text += "\n" + line
+            }
+        }
+        return text
     }
 
     private func mirror() {
@@ -572,6 +693,278 @@ struct WallFramingTool: View {
         for (old, new) in pairs where store.toolValues[new] == nil {
             if let q = store.toolValues[old] { store.toolValues[new] = q }
         }
+    }
+}
+
+extension WallFramingTool {
+    // MARK: Drawing
+
+    @ViewBuilder
+    fileprivate func drawingSection(_ wall: FramedWall?, issue: WallIssue?) -> some View {
+        Section {
+            if let wall, !(wall.members.isEmpty && wall.studs.isEmpty) {
+                WallDiagram(wall: wall, selected: detail, store: store, kind: kind,
+                            selectedMember: selectedMember, onMember: { selectedMember = $0 == selectedMember ? nil : $0 }) { detail = $0 }
+                    .frame(height: 250)
+                    .overlay(alignment: .topTrailing) {
+                        Button { enlarged = true } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").padding(8) }
+                            .accessibilityLabel(tx("Enlarge"))
+                    }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                if let id = selectedMember, let m = wall.members.first(where: { $0.id == id }) {
+                    memberCard(m, wall)
+                }
+            } else {
+                Text(entry == 1 ? tx("Enter the wall height and set up the opening.") : tx("Enter the wall measurements to see the framing."))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            ForEach(issues(issue, wall), id: \.self) { i in
+                Label(tx(i.rawValue), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(Color.brand)
+            }
+        }
+    }
+
+    /// The piece tapped in the drawing or the list.
+    private func memberCard(_ m: WallMember, _ wall: FramedWall) -> some View {
+        let near = wall.settings.layoutFromRight ? wall.length - (m.x + (m.role.isVertical ? m.width : m.width)) : m.x
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(m.role.title + (m.opening.map { " · " + $0 } ?? "")).fontWeight(.semibold)
+                Spacer()
+                Text(store.length(m.length) + (abs(m.length - m.short) > 1e-6 ? " / " + store.length(m.short) : ""))
+                    .foregroundStyle(Color.brand).monospacedDigit()
+            }
+            Group {
+                switch m.bevelNote {
+                case .interiorLong:
+                    Text(tx("Interior LONG / exterior SHORT, {0}° from square", store.number(m.bevel, places: 2)))
+                case .rakeLongLeft, .rakeLongRight:
+                    Text(tx(m.bevelNote == .rakeLongLeft ? "Long point left, {0}° from square" : "Long point right, {0}° from square",
+                            store.number(m.bevel, places: 2)))
+                default:
+                    EmptyView()
+                }
+            }
+            .font(.footnote).foregroundStyle(.secondary)
+            Text(m.role.isVertical ? tx("Mark {0} from the layout end", markText(near)) : tx("Starts {0} from the left end", markText(m.x)))
+                .font(.footnote).foregroundStyle(.secondary)
+            if m.role == .stud || m.role == .endStud, let n = Int(m.id.dropFirst()), wall.studs.indices.contains(n - 1) {
+                Button(tx("Stud cut details")) { detail = n }.font(.footnote)
+            }
+        }
+    }
+
+    // MARK: Openings
+
+    @ViewBuilder
+    fileprivate func openingsSection(_ wall: FramedWall?) -> some View {
+        Section {
+            ForEach(openings) { o in
+                let lo = wall?.openings.first { $0.opening.id == o.id }
+                Button { store.endEdit(); editing = o.id } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: o.kind.icon).foregroundStyle(Color.brand).frame(width: 26)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(o.tag + " · " + o.kind.title).foregroundStyle(.primary)
+                            if let lo, !lo.issues.contains(.sizeMissing) {
+                                Text(tx("RO {0}", store.length(lo.roWidth) + " × " + store.length(lo.roHeight)) + " · "
+                                     + tx("head {0}", store.length(lo.roHead)))
+                                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            } else {
+                                Text(tx("Enter the size")).font(.caption).foregroundStyle(.orange)
+                            }
+                        }
+                        Spacer()
+                        if let lo, lo.issues.contains(where: { $0.blocking && $0 != .sizeMissing }) {
+                            Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red)
+                        } else if let lo, !lo.issues.filter({ $0 != .sizeMissing }).isEmpty {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.brand)
+                        }
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                    }
+                }
+                .swipeActions {
+                    Button(tx("Delete"), role: .destructive) { deleteOpening(o.id) }
+                    Button(tx("Duplicate")) { duplicate(o.id) }.tint(.gray)
+                }
+            }
+            Menu {
+                ForEach(OpeningKind.allCases) { k in
+                    Button(k.title, systemImage: k.icon) { addOpening(k) }
+                }
+            } label: {
+                Label(tx("Add opening"), systemImage: "plus")
+            }
+            if openings.count > 1 {
+                Menu {
+                    Button(tx("Space them evenly along the wall"), systemImage: "arrow.left.and.right") { spaceEvenly() }
+                    Button(tx("Line up the window heads with {0}", openings.first { !$0.kind.isDoor }?.tag ?? ""), systemImage: "arrow.up.to.line") {
+                        alignHeads(wall)
+                    }
+                } label: {
+                    Label(tx("Arrange"), systemImage: "rectangle.3.group")
+                }
+            }
+        } header: {
+            Text(tx("Openings"))
+        } footer: {
+            if !openings.isEmpty { Text(tx("Swipe an opening to copy or delete it.")) }
+        }
+    }
+
+    /// Centres the openings at equal spaces along the wall (in their current order).
+    private func spaceEvenly() {
+        guard let l = profile.points.map({ framed($0).length }), l > 0 else { return }
+        store.endEdit()
+        var list = openings
+        let sorted = list.indices.sorted { (store.toolValues[list[$0].key + "pos"]?.value ?? 0) < (store.toolValues[list[$1].key + "pos"]?.value ?? 0) }
+        for (n, i) in sorted.enumerated() {
+            list[i].positionReference = .center
+            list[i].fromRight = false
+            store.toolValues[list[i].key + "pos"] = Quantity(value: l * Double(n + 1) / Double(sorted.count + 1), dimension: 1)
+        }
+        setOpenings(list)
+    }
+
+    /// Every window's head at the same height as the first window's.
+    private func alignHeads(_ wall: FramedWall?) {
+        guard let first = openings.first(where: { !$0.kind.isDoor }),
+              let head = wall?.openings.first(where: { $0.opening.id == first.id })?.roHead else { return }
+        store.endEdit()
+        var list = openings
+        for i in list.indices where !list[i].kind.isDoor && list[i].id != first.id {
+            list[i].heightMode = .head
+            list[i].elevationReference = .subfloor
+            store.toolValues[list[i].key + "el"] = Quantity(value: head, dimension: 1)
+        }
+        setOpenings(list)
+    }
+
+    // MARK: Quick opening
+
+    @ViewBuilder
+    fileprivate var quickInputs: some View {
+        Section {
+            MeasureField(title: tx("Wall height"), key: "wall.qh")
+            MeasureField(title: tx("Layout start to the opening"), key: "wall.qref", placeholder: tx("Optional"))
+        } footer: {
+            Text(tx("From where the stud layout starts to the rough opening's left edge. Without it, cripple lengths are known but not how many or where."))
+        }
+        framingSection
+        Section {
+            if let o = quickOpening {
+                Button { store.endEdit(); editing = o.id } label: {
+                    HStack {
+                        Image(systemName: o.kind.icon).foregroundStyle(Color.brand)
+                        Text(o.tag + " · " + o.kind.title).foregroundStyle(.primary)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                    }
+                }
+            } else {
+                Menu {
+                    ForEach(OpeningKind.allCases) { k in
+                        Button(k.title, systemImage: k.icon) {
+                            let o = newOpening(k, tag: k.prefix + "01")
+                            quickJSON = (try? JSONEncoder().encode(o)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                            editing = o.id
+                        }
+                    }
+                } label: { Label(tx("Set up the opening"), systemImage: "plus") }
+            }
+        }
+    }
+
+    // MARK: Results
+
+    @ViewBuilder
+    fileprivate func resultViews(_ wall: FramedWall) -> some View {
+        Section {
+            Picker(tx("Results"), selection: $tab) {
+                Text(tx("Layout")).tag(0)
+                Text(tx("Openings")).tag(1)
+                Text(tx("Cut list")).tag(2)
+                Text(tx("Materials")).tag(3)
+            }
+            .pickerStyle(.segmented)
+            switch tab {
+            case 1:
+                openingResults(wall)
+            case 2:
+                MemberCutList(wall: wall, selected: $selectedMember)
+                WorkListButton(list: memberWorkList(wall), label: tx("Full-screen cut list"))
+            case 3:
+                WallMaterialsView(members: wall.members.isEmpty ? [] : wall.members, walls: entry == 1 ? [] : [wall])
+            default:
+                if entry == 0, !wall.sections.isEmpty { layoutSummary(wall) }
+                PlateMarksView(wall: wall, selected: $selectedMember)
+            }
+        }
+    }
+
+    private func layoutSummary(_ w: FramedWall) -> some View {
+        let angles = Array(NSOrderedSet(array: w.sections.map { angleText(abs($0.angle)) })) as? [String] ?? []
+        let full = w.members.filter { $0.role == .stud || $0.role == .endStud }.count
+        return LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 8) {
+            result(tx("Full studs"), "\(full)")
+            result(tx("Layout"), markText(w.settings.spacing) + " " + tx("on centre"))
+            if w.sections.contains(where: { abs($0.angle) > 0.01 }) {
+                result(tx("Cut angle"), angles.joined(separator: " / "))
+            }
+            result(tx("Openings"), "\(w.openings.count)")
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private func openingResults(_ wall: FramedWall) -> some View {
+        if wall.openings.isEmpty {
+            Text(tx("No openings yet.")).foregroundStyle(.secondary)
+        }
+        ForEach(wall.openings, id: \.opening.id) { lo in
+            Button { store.endEdit(); editing = lo.opening.id } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(lo.tag + " · " + lo.opening.kind.title).fontWeight(.semibold).foregroundStyle(.primary)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                    }
+                    if !lo.issues.contains(.sizeMissing) {
+                        let mine = wall.members.filter { $0.opening == lo.tag }
+                        let count: (MemberRole) -> Int = { r in mine.filter { $0.role == r }.count }
+                        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 2) {
+                            GridRow { Text(tx("Rough opening")).foregroundStyle(.secondary); Text(store.length(lo.roWidth) + " × " + store.length(lo.roHeight)) }
+                            GridRow { Text(tx("Head / sill")).foregroundStyle(.secondary); Text(store.length(lo.roHead) + " / " + store.length(lo.roBottom)) }
+                            GridRow { Text(tx("Header")).foregroundStyle(.secondary); Text(lo.opening.headerName.isEmpty ? store.length(lo.opening.headerDepth) : lo.opening.headerName) + Text(" × \(lo.opening.headerPlies) · " + store.length(lo.headerLength)) }
+                            GridRow { Text(tx("Kings / jacks")).foregroundStyle(.secondary); Text("\(count(.king)) / \(count(.jack))") }
+                            GridRow { Text(tx("Cripples")).foregroundStyle(.secondary); Text("\(count(.lowerCripple)) + \(count(.upperCripple) + count(.infill))") }
+                        }
+                        .font(.callout).monospacedDigit().foregroundStyle(.primary)
+                    }
+                    ForEach(lo.issues, id: \.self) { i in
+                        Label(i.text(store), systemImage: i.blocking ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                            .font(.caption).foregroundStyle(i.blocking ? Color.red : Color.brand)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Every piece, full screen, with check-offs. Pieces of an opening that has a problem are left out.
+    private func memberWorkList(_ w: FramedWall) -> WorkList {
+        let blocked = Set(w.openings.filter { $0.issues.contains { $0.blocking } }.map(\.tag))
+        let groups = WallFraming.groups(w.members).filter { $0.opening.map { !blocked.contains($0) } ?? true }
+        let items = groups.map { g in
+            var details: [WorkItem.Detail] = [WorkItem.Detail(name: tx("Quantity"), value: "\(g.count)")]
+            if abs(g.length - g.short) > 1e-6 { details.append(WorkItem.Detail(name: tx("Short point"), value: store.length(g.short))) }
+            if g.bevel > 0.01 { details.append(WorkItem.Detail(name: tx("Angle"), value: angleText(g.bevel))) }
+            if g.bevelNote == .interiorLong { details.append(WorkItem.Detail(name: tx("Long point"), value: tx("interior"))) }
+            return WorkItem(id: g.key, number: "\(g.count)×", value: store.length(g.length),
+                            caption: g.role.title + (g.opening.map { " · " + $0 } ?? ""), details: details, tag: g.opening)
+        }
+        let reference = blocked.isEmpty ? tx("Cut lengths, long point first.") : tx("Not listed until fixed: {0}", blocked.sorted().joined(separator: ", "))
+        return WorkList(title: tx("Wall cut list"), reference: reference, items: items, text: shareText(w),
+                        storageKey: WorkList.key("wall2", groups.map { $0.key }))
     }
 }
 
@@ -697,7 +1090,12 @@ struct WallDiagram: View {
     let selected: Int?
     let store: CalculatorStore
     let kind: WallKind
+    var selectedMember: String? = nil
+    var onMember: ((String) -> Void)? = nil
     var onTap: (Int) -> Void
+
+    /// A single opening on its own: only its pieces are drawn.
+    private var quickOnly: Bool { wall.studs.isEmpty && !wall.members.isEmpty }
 
     private struct Frame {
         var ox: CGFloat, oy: CGFloat, sc: CGFloat
@@ -705,6 +1103,14 @@ struct WallDiagram: View {
     }
 
     private func frame(_ size: CGSize) -> Frame {
+        if quickOnly {
+            let xs = wall.members.flatMap { [$0.x, $0.x + $0.width] }, tops = wall.members.map(\.top)
+            let x0 = xs.min() ?? 0, x1 = xs.max() ?? 1, top = (tops.max() ?? 1)
+            let pad: CGFloat = 30
+            let sc = min((size.width - 2 * pad) / CGFloat(max(x1 - x0, 1)), (size.height - 2 * pad) / CGFloat(max(top, 1)))
+            let ox = (size.width - CGFloat(x1 - x0) * sc) / 2 - CGFloat(x0) * sc
+            return Frame(ox: ox, oy: size.height - pad, sc: sc)
+        }
         let l = max(wall.length, 1)
         let top = wall.points.map(\.h).max() ?? 1
         let padX: CGFloat = 46, padTop: CGFloat = 30, padBottom: CGFloat = 30
@@ -721,6 +1127,16 @@ struct WallDiagram: View {
                 .contentShape(Rectangle())
                 .onTapGesture { loc in
                     let x = Double((loc.x - f.ox) / f.sc)
+                    let z = Double((f.oy - loc.y) / f.sc)
+                    if let onMember, !wall.members.isEmpty {
+                        let slack = Double(5 / f.sc)
+                        let hits = wall.members.filter { m in
+                            m.role != .bottomPlate && m.role != .topPlate
+                                && x >= m.x - slack && x <= m.x + m.width + slack && z >= m.bottom - slack && z <= m.top + slack
+                        }
+                        if let m = hits.min(by: { $0.width * ($0.top - $0.bottom) < $1.width * ($1.top - $1.bottom) }) { onMember(m.id) }
+                        return
+                    }
                     let w = wall.settings.studWidth
                     let slack = Double(6 / f.sc)
                     if let st = wall.studs.min(by: { abs($0.centre - x) < abs($1.centre - x) }),
@@ -731,6 +1147,71 @@ struct WallDiagram: View {
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
+    private func colour(_ r: MemberRole) -> (fill: Double, base: Color) {
+        let amber = Color.brand
+        switch r {
+        case .header: return (0.85, Color(red: 0.69, green: 0.48, blue: 0.25))
+        case .headFlat, .topFlat, .sill: return (0.8, .orange)
+        case .king: return (0.32, amber)
+        case .jack: return (0.5, amber)
+        case .lowerCripple, .upperCripple, .infill: return (0.24, amber)
+        case .support: return (0.4, Color(red: 0.4, green: 0.75, blue: 1))
+        case .shim: return (0.6, .gray)
+        default: return (0.14, amber)
+        }
+    }
+
+    /// Every piece from the wall's member list, openings and their sizes on top.
+    private func drawMembers(_ ctx: GraphicsContext, _ f: Frame) {
+        let blue = Color(red: 0.35, green: 0.78, blue: 1)
+        let selectedIDs: Set<String> = {
+            guard let id = selectedMember, let m = wall.members.first(where: { $0.id == id }) else { return [] }
+            // The whole cut-list line lights up.
+            let g = WallFraming.groups(wall.members).first { $0.ids.contains(m.id) }
+            return Set(g?.ids ?? [id])
+        }()
+        for m in wall.members where m.role != .bottomPlate && m.role != .topPlate {
+            var p = Path()
+            p.move(to: f.p(m.x, m.bottom))
+            p.addLine(to: f.p(m.x, m.topLeft))
+            p.addLine(to: f.p(m.x + m.width, m.topRight))
+            p.addLine(to: f.p(m.x + m.width, m.bottom))
+            p.closeSubpath()
+            let on = selectedIDs.contains(m.id)
+            let c = colour(m.role)
+            ctx.fill(p, with: .color(on ? blue.opacity(0.55) : c.base.opacity(c.fill)))
+            ctx.stroke(p, with: .color(on ? blue : c.base), lineWidth: max(0.6, min(1, f.sc * 0.4)))
+        }
+        if quickOnly {
+            // Plates under and over the opening's framing.
+            let xs = wall.members.flatMap { [$0.x, $0.x + $0.width] }
+            if let a = xs.min(), let b = xs.max() {
+                let s = wall.settings
+                let B = WallFraming.bottomPlateTop(s), T = Double(s.topPlates) * s.topPlateThickness
+                let top = wall.members.filter { $0.role == .king }.map(\.top).max() ?? 0
+                for (y0, y1) in [(0.0, B), (top, top + T)] where y1 > y0 {
+                    let r = CGRect(origin: f.p(a, y1), size: CGSize(width: CGFloat(b - a) * f.sc, height: CGFloat(y1 - y0) * f.sc))
+                    ctx.fill(Path(r), with: .color(Color.brand.opacity(0.12)))
+                    ctx.stroke(Path(r), with: .color(Color.brand), lineWidth: 0.8)
+                }
+            }
+        }
+        // Rough openings: dashed, with the tag and size when there's room to read them.
+        for lo in wall.openings where !lo.issues.contains(.sizeMissing) {
+            let r = CGRect(origin: f.p(lo.roLeft, lo.roHead),
+                           size: CGSize(width: CGFloat(lo.roWidth) * f.sc, height: CGFloat(lo.roHeight) * f.sc))
+            let bad = lo.issues.contains { $0.blocking }
+            ctx.stroke(Path(r), with: .color(bad ? .red : .orange), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
+            let size = store.length(lo.roWidth) + " × " + store.length(lo.roHeight)
+            if r.width > 70 && r.height > 34 {
+                ctx.draw(Text(lo.tag).font(.system(size: 12, weight: .bold)).foregroundColor(bad ? .red : .white), at: CGPoint(x: r.midX, y: r.midY - 8))
+                ctx.draw(Text(size).font(.system(size: 11, weight: .medium)).foregroundColor(Color(white: 0.8)), at: CGPoint(x: r.midX, y: r.midY + 8))
+            } else if r.width > 26 {
+                ctx.draw(Text(lo.tag).font(.system(size: 11, weight: .bold)).foregroundColor(bad ? .red : .white), at: CGPoint(x: r.midX, y: r.midY))
+            }
+        }
+    }
+
     private func draw(_ ctx: GraphicsContext, _ size: CGSize, _ f: Frame) {
         let amber = Color.brand
         let dim = Color(white: 0.6)
@@ -739,6 +1220,7 @@ struct WallDiagram: View {
         stride(from: 0, through: size.width, by: 18).forEach { x in grid.move(to: CGPoint(x: x, y: 0)); grid.addLine(to: CGPoint(x: x, y: size.height)) }
         stride(from: 0, through: size.height, by: 18).forEach { y in grid.move(to: CGPoint(x: 0, y: y)); grid.addLine(to: CGPoint(x: size.width, y: y)) }
         ctx.stroke(grid, with: .color(.white.opacity(0.05)), lineWidth: 0.5)
+        if quickOnly { drawMembers(ctx, f); return }
 
         let s = wall.settings
         let overall = s.heightReference == .overall
@@ -764,8 +1246,9 @@ struct WallDiagram: View {
                 ctx.stroke(Path(r), with: .color(amber), lineWidth: 0.8)
             }
         }
+        if !wall.members.isEmpty { drawMembers(ctx, f) }
         // Studs
-        for st in wall.studs {
+        for st in wall.studs where wall.members.isEmpty {
             var p = Path()
             p.move(to: f.p(st.x, B))
             p.addLine(to: f.p(st.x, B + st.leftLength))
@@ -799,7 +1282,7 @@ struct WallDiagram: View {
         }
 
         // Dimensions
-        let font = Font.system(size: 10, weight: .medium)
+        let font = Font.system(size: 11, weight: .medium)
         func label(_ text: String, at p: CGPoint, color: Color = .white, anchor: UnitPoint = .center) {
             ctx.draw(Text(text).font(font).foregroundColor(color), at: p, anchor: anchor)
         }

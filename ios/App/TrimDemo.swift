@@ -108,8 +108,25 @@ struct WallDemoRoot: View {
                 set("wall.s.0.run", 72); set("wall.s.0.end", 144)
                 set("wall.s.1.run", 96); set("wall.s.1.end", 144)
                 set("wall.s.2.run", 120); set("wall.s.2.end", 108)
+            case "wall-openings", "wall-cutlist":
+                // The spec's example: 9 ft 2×6 wall, a 61 1/4 × 49 1/4 window at 37 in with a 3/8 outward sill, and a door.
+                d.set(WallKind.rake.rawValue, forKey: "wall.kind")
+                d.set(LumberSize.x6.rawValue, forKey: "wall.lumber")
+                d.set(0, forKey: "wall.entry")
+                d.set(screen == "wall-cutlist" ? 2 : 1, forKey: "wall.tab")
+                set("wall.length", 168); set("wall.low", 108); set("wall.high", 108)
+                var w = WallOpening(tag: "W01")
+                w.exactRO = true
+                w.headerName = "2×8"
+                var door = WallOpening(tag: "D01", kind: .door)
+                door.exactRO = true
+                door.headerName = "2×8"
+                set(w.key + "rw", 61.25); set(w.key + "rh", 49.25); set(w.key + "pos", 37); set(w.key + "drop", 0.375); set(w.key + "hd", 7.25)
+                set(door.key + "rw", 38); set(door.key + "rh", 82.5); set(door.key + "pos", 120); set(door.key + "hd", 7.25)
+                d.set((try? JSONEncoder().encode([w, door])).flatMap { String(data: $0, encoding: .utf8) }, forKey: "wall.openings")
             default:
                 d.set(WallKind.rake.rawValue, forKey: "wall.kind")
+                d.set("[]", forKey: "wall.openings")
                 set("wall.length", 168); set("wall.low", 120); set("wall.high", 144)
             }
             ready = true

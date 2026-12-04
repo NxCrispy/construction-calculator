@@ -433,7 +433,7 @@ struct ToolKeypadHost: ViewModifier {
 
     /// This tool's own boxes ("cc." for concrete…), from the keys it uses.
     private var prefixes: Set<String> {
-        Set(order.compactMap { $0.key.split(separator: ".").first.map { String($0) + "." } }).subtracting(["trim.", "rp.", "rm.", "rq.", "tr.", "rt."])
+        Set(order.compactMap { $0.key.split(separator: ".").first.map { String($0) + "." } }).subtracting(["trim.", "rp.", "rm.", "rq.", "tr.", "rt.", "wo."])
     }
 
     func body(content: Content) -> some View {
