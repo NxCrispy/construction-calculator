@@ -192,6 +192,21 @@ struct OpeningEditor: View {
 
     // MARK: Summary
 
+    private func memberLine(_ lo: OpeningLayout, _ w: FramedWall) -> String {
+        let mine = w.members.filter { $0.opening == opening.tag }
+        let jack = mine.first { $0.role == .jack }, king = mine.first { $0.role == .king }
+        let lower = mine.filter { $0.role == .lowerCripple }
+        var parts: [String] = []
+        if let jack { parts.append(tx("Jacks {0}", store.inches(jack.length))) }
+        if let king { parts.append(tx("Kings {0}", store.inches(king.length))) }
+        if let c = lo.lowerCripple, opening.kind.hasSill {
+            let len = abs(c.long - c.short) > 1e-9 ? store.inches(c.long) + "/" + store.inches(c.short) : store.inches(c.long)
+            parts.append(tx("Cripples {0}", (lo.issues.contains(.gridUnknown) || lo.issues.contains(.positionMissing) ? "? × " : "\(lower.count) × ") + len))
+        }
+        if opening.sloped { parts.append(tx("{0} at the exterior edge", store.inches(lo.exteriorHeight))) }
+        return parts.joined(separator: " · ")
+    }
+
     @ViewBuilder
     private func summary(_ lo: OpeningLayout?, _ w: FramedWall?) -> some View {
         Section {
@@ -202,18 +217,7 @@ struct OpeningEditor: View {
                     AnswerItem(label: opening.kind.hasSill ? tx("Sill") : tx("Bottom"), value: store.inches(lo.roBottom)),
                 ])
                 if let w {
-                    let mine = w.members.filter { $0.opening == opening.tag }
-                    let jack = mine.first { $0.role == .jack }, king = mine.first { $0.role == .king }
-                    let lower = mine.filter { $0.role == .lowerCripple }
-                    var parts: [String] = []
-                    if let jack { parts.append(tx("Jacks {0}", store.inches(jack.length))) }
-                    if let king { parts.append(tx("Kings {0}", store.inches(king.length))) }
-                    if let c = lo.lowerCripple, opening.kind.hasSill {
-                        let len = abs(c.long - c.short) > 1e-9 ? store.inches(c.long) + "/" + store.inches(c.short) : store.inches(c.long)
-                        parts.append(tx("Cripples {0}", (lo.issues.contains(.gridUnknown) || lo.issues.contains(.positionMissing) ? "? × " : "\(lower.count) × ") + len))
-                    }
-                    if opening.sloped { parts.append(tx("{0} at the exterior edge", store.inches(lo.exteriorHeight))) }
-                    Text(parts.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    Text(memberLine(lo, w)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                 }
             } else {
                 Text(tx("Enter the size to see the framing.")).foregroundStyle(.secondary)
