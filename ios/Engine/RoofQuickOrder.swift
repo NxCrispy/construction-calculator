@@ -167,7 +167,7 @@ enum RoofPlanReader {
                 width = PlanValue(value: second.0, status: .needsReview, source: second.1)
             }
         }
-        if let l = length.value, let w = width.value, w > l { swap(&length, &width) }
+        if let l = length.value, let w = width.value, w > l { let t = length; length = width; width = t }
 
         // Pitch: written on the roof plan first, then elevations and sections.
         func pitchValue(_ pages: [Int]) -> PlanValue? {
