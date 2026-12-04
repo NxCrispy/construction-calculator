@@ -850,7 +850,7 @@ extension WallFramingTool {
     fileprivate func resultViews(_ wall: FramedWall) -> some View {
         Section {
             Picker(tx("Results"), selection: $tab) {
-                Text(tx("Layout")).tag(0)
+                Text(TrimLanguage.device == .fr ? "Disposition" : "Layout").tag(0)
                 Text(tx("Openings")).tag(1)
                 Text(tx("Cut list")).tag(2)
                 Text(tx("Materials")).tag(3)
