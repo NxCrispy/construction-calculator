@@ -10,17 +10,23 @@ struct PitchTool: View {
     @AppStorage("roof.span") private var spanMode = false
     @AppStorage("roof.overhang") private var useOverhang = false
     @AppStorage("roof.ridge") private var useRidge = false
+    /// Convert: from 0 pitch, 1 angle, 2 percent.
+    @AppStorage("roof.convertFrom") private var convertFrom = 0
     @State private var showRafter = false
     @State private var showCuts = false
     @State private var showMore = false
 
     private var mode: RoofMode { RoofMode(rawValue: modeRaw) ?? .riseRun }
     private func v(_ key: String) -> Double? { store.toolValues[key]?.value }
-    private var usesRun: Bool { mode != .pitchRise }
+    private var usesRun: Bool { mode != .pitchRise && mode != .convert }
     private var runKey: String { spanMode ? "pitch.span" : "pitch.run" }
 
     private var result: (RoofPitch?, RoofIssue?) {
-        RoofPitch.make(mode, rise: v("pitch.rise"), run: usesRun ? v(runKey) : nil, pitch: v("pitch.p"), angle: v("pitch.angle"),
+        if mode == .convert {
+            return RoofPitch.make(.convert, pitch: convertFrom == 0 ? v("pitch.p") : nil, angle: convertFrom == 1 ? v("pitch.angle") : nil,
+                                  percent: convertFrom == 2 ? v("pitch.pct") : nil)
+        }
+        return RoofPitch.make(mode, rise: v("pitch.rise"), run: usesRun ? v(runKey) : nil, pitch: v("pitch.p"), angle: v("pitch.angle"),
                        runIsSpan: spanMode && usesRun, overhang: useOverhang ? (v("pitch.over") ?? 0) : 0,
                        ridge: useRidge ? (v("pitch.ridge") ?? 0) : 0)
     }
@@ -33,6 +39,10 @@ struct PitchTool: View {
         case .pitchRun: f = [ToolField(key: "pitch.p", title: tx("Pitch (per 12)"), kind: .number), runField]
         case .angleRun: f = [ToolField(key: "pitch.angle", title: tx("Angle"), kind: .number), runField]
         case .pitchRise: f = [ToolField(key: "pitch.p", title: tx("Pitch (per 12)"), kind: .number), ToolField(key: "pitch.rise", title: tx("Rise"))]
+        case .convert:
+            return [convertFrom == 1 ? ToolField(key: "pitch.angle", title: tx("Angle"), kind: .number)
+                    : (convertFrom == 2 ? ToolField(key: "pitch.pct", title: tx("Slope %"), kind: .number)
+                       : ToolField(key: "pitch.p", title: tx("Pitch (per 12)"), kind: .number))]
         }
         if useOverhang { f.append(ToolField(key: "pitch.over", title: tx("Overhang (level)"))) }
         if useRidge { f.append(ToolField(key: "pitch.ridge", title: tx("Ridge board thickness"))) }
@@ -50,14 +60,25 @@ struct PitchTool: View {
                     Text(tx("Pitch + run")).tag(RoofMode.pitchRun.rawValue)
                     Text(tx("Angle + run")).tag(RoofMode.angleRun.rawValue)
                     Text(tx("Pitch + rise")).tag(RoofMode.pitchRise.rawValue)
+                    Text(tx("Convert only")).tag(RoofMode.convert.rawValue)
                 }
                 .pickerStyle(.menu)
-                RoofDiagram(roof: roof, mode: mode, span: spanMode && usesRun, runKey: runKey)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                if mode == .convert {
+                    Picker(tx("From"), selection: Binding(get: { convertFrom }, set: { store.endEdit(); convertFrom = $0 })) {
+                        Text(tx("Pitch")).tag(0)
+                        Text(tx("Angle")).tag(1)
+                        Text(tx("Slope %")).tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                } else {
+                    RoofDiagram(roof: roof, mode: mode, span: spanMode && usesRun, runKey: runKey)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                }
             }
             Section {
                 ForEach(fields.prefix(2), id: \.key) { f in
-                    MeasureField(title: f.title, key: f.key, kind: f.kind, suffix: f.key == "pitch.angle" ? "°" : (f.key == "pitch.p" ? " / 12" : ""))
+                    MeasureField(title: f.title, key: f.key, kind: f.kind,
+                                 suffix: f.key == "pitch.angle" ? "°" : (f.key == "pitch.p" ? " / 12" : (f.key == "pitch.pct" ? " %" : "")))
                 }
                 if usesRun {
                     Picker(tx("Measured"), selection: Binding(get: { spanMode }, set: { setSpan($0) })) {
@@ -66,7 +87,7 @@ struct PitchTool: View {
                     }
                     .pickerStyle(.segmented)
                 }
-                if mode == .pitchRun || mode == .pitchRise {
+                if mode == .pitchRun || mode == .pitchRise || (mode == .convert && convertFrom == 0) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
                             ForEach([2.0, 3, 4, 5, 6, 7, 8, 9, 10, 12], id: \.self) { p in
@@ -115,7 +136,10 @@ struct PitchTool: View {
 
     private func results(_ r: RoofPitch) -> some View {
         Section {
-            CopyRow(title: tx("Pitch"), value: pitchText(r.pitch), big: true)
+            AnswerCard(items: [AnswerItem(label: tx("Pitch"), value: pitchText(r.pitch), big: true)]
+                       + (r.rafter.map { [AnswerItem(label: tx("Common rafter"), value: store.length($0), big: true)] }
+                          ?? [AnswerItem(label: tx("Angle"), value: angleText(r.angle), big: true),
+                              AnswerItem(label: tx("Slope"), value: store.number(r.percent, places: 1) + "%")]))
             if let rafter = r.rafter { CopyRow(title: tx("Common rafter"), value: store.length(rafter), big: true) }
             CopyRow(title: tx("Angle"), value: angleText(r.angle))
             if let rise = r.rise { CopyRow(title: tx("Rise"), value: store.length(rise)) }

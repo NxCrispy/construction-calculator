@@ -5,6 +5,8 @@ import Foundation
 
 enum RoofMode: String, CaseIterable, Identifiable {
     case riseRun, pitchRun, angleRun, pitchRise
+    /// Slope only: pitch, angle or percent from one of them.
+    case convert
     var id: String { rawValue }
 }
 
@@ -47,7 +49,7 @@ struct RoofPitch: Equatable {
 
     /// The two measurements for the chosen mode. `runIsSpan`: the run value is a full gable span (halved once here).
     static func make(_ mode: RoofMode, rise: Double? = nil, run: Double? = nil, pitch: Double? = nil, angle: Double? = nil,
-                     runIsSpan: Bool = false, overhang: Double = 0, ridge: Double = 0) -> (RoofPitch?, RoofIssue?) {
+                     percent: Double? = nil, runIsSpan: Bool = false, overhang: Double = 0, ridge: Double = 0) -> (RoofPitch?, RoofIssue?) {
         let r = run.map { runIsSpan ? $0 / 2 : $0 }
         guard overhang >= 0, ridge >= 0 else { return (nil, .negative) }
         var out: RoofPitch
@@ -70,6 +72,14 @@ struct RoofPitch: Equatable {
             guard let r else { return (RoofPitch(pitch: p, run: nil, rise: nil), nil) }
             guard r >= 0 else { return (nil, .negative) }
             out = RoofPitch(pitch: p, run: r, rise: r * tan(a * .pi / 180))
+        case .convert:
+            if let p = pitch { return p >= 0 ? (RoofPitch(pitch: p, run: nil, rise: nil), nil) : (nil, .negative) }
+            if let a = angle {
+                guard a >= 0, a < 90 else { return (nil, .angle) }
+                return (RoofPitch(pitch: 12 * tan(a * .pi / 180), run: nil, rise: nil), nil)
+            }
+            if let pc = percent { return pc >= 0 ? (RoofPitch(pitch: 12 * pc / 100, run: nil, rise: nil), nil) : (nil, .negative) }
+            return (nil, .missing)
         case .pitchRise:
             guard let p = pitch else { return (nil, .missing) }
             guard p >= 0 else { return (nil, .negative) }

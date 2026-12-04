@@ -1126,9 +1126,14 @@ struct RoofProjectsView: View {
     var trusses = false
     @State private var renaming: RoofProject?
     @State private var newName = ""
+    @State private var choosing = false
+    @State private var opened: UUID?
 
     var body: some View {
         List {
+            if store.roofProjects.isEmpty {
+                Text(tx("No saved roofs yet. Tap + to start one.")).foregroundStyle(.secondary)
+            }
             ForEach(store.roofProjects) { p in
                 NavigationLink(value: framing ? RoofRoute.framing(p.id) : (trusses ? RoofRoute.trusses(p.id) : RoofRoute.project(p.id))) { RoofProjectRow(project: p) }
                     .contextMenu {
@@ -1141,6 +1146,19 @@ struct RoofProjectsView: View {
         }
         .navigationTitle(framing ? tx("Roof to frame") : (trusses ? tx("Roof for trusses") : tx("Saved roof projects")))
         .charcoalBackground()
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button(tx("New roof"), systemImage: "plus") { choosing = true }
+            }
+        }
+        .navigationDestination(item: $opened) { RoofProjectView(id: $0) }
+        .sheet(isPresented: $choosing) {
+            RoofTemplatePicker(pick: { t in
+                choosing = false
+                let id = store.newRoof(t)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { opened = id }
+            })
+        }
         .alert(tx("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(tx("Name"), text: $newName)
             Button(tx("Save")) { if let p = renaming, !newName.isEmpty { store.updateRoof(p.id) { $0.name = newName } }; renaming = nil }

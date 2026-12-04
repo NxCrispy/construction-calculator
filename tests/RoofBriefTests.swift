@@ -5,6 +5,9 @@ func runRoofBriefTests() {
     func n(_ a: Double?, _ b: Double, _ tol: Double = 1e-6) -> Bool { a.map { abs($0 - b) < tol } ?? false }
     // 12 ft run, 6/12: rise 6 ft, 26.565051°, common 13.416408 ft.
     let p = RoofPitch.make(.pitchRun, run: 144, pitch: 6).0
+    // Convert only: 6/12 ↔ 26.565051° ↔ 50 %.
+    check(n(RoofPitch.make(.convert, angle: 26.565051).0?.pitch, 6, 1e-5) && n(RoofPitch.make(.convert, percent: 50).0?.pitch, 6)
+          && n(RoofPitch.make(.convert, pitch: 6).0?.percent, 50), "brief: pitch, angle and percent convert")
     check(n(p?.rise, 72) && n(p?.angle, 26.565051) && n(p.flatMap { $0.rafter }.map { $0 / 12 }, 13.416408), "brief: 12 ft run at 6/12")
     // 18 in level tail: 20.124612 in along the slope, 15.093459 ft in all.
     let t = RoofPitch.make(.pitchRun, run: 144, pitch: 6, overhang: 18).0
