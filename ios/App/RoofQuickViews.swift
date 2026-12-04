@@ -669,3 +669,27 @@ struct SourceView: View {
         }
     }
 }
+
+// MARK: - Notes
+
+/// Problems that make a number wrong stay in red; everything else folds into one "notes" line.
+struct IssueList: View {
+    let blocking: [String]
+    let notes: [String]
+    @State private var open = false
+
+    var body: some View {
+        ForEach(blocking, id: \.self) { t in
+            Label(t, systemImage: "exclamationmark.octagon.fill").font(.footnote).foregroundStyle(.red)
+        }
+        if notes.count == 1 {
+            Label(notes[0], systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
+        } else if notes.count > 1 {
+            DisclosureGroup(isExpanded: $open) {
+                ForEach(notes, id: \.self) { t in Text(t).font(.footnote).foregroundStyle(.secondary) }
+            } label: {
+                Label(tx("{0} notes", "\(notes.count)"), systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+}

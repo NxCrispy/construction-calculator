@@ -65,6 +65,14 @@ struct EvenSpacingTool: View {
         let (l, issue) = calc
         let anyTyped = fields.contains { v($0.key) != nil }
         Form {
+            if let l {
+                Section {
+                    AnswerCard(items: [AnswerItem(label: tx("Pieces"), value: "\(l.count)", big: true),
+                                       AnswerItem(label: tx("Clear gap"), value: store.length(l.gap), big: true),
+                                       AnswerItem(label: tx("On centre"), value: store.length(l.centres))],
+                               share: tx("{0} pieces, {1} gap, {2} on centre", "\(l.count)", store.length(l.gap), store.length(l.centres)))
+                }
+            }
             Section {
                 SystemPicker()
                 Picker(tx("Where"), selection: $stairs) {

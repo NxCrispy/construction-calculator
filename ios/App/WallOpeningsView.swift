@@ -148,6 +148,7 @@ struct OpeningEditor: View {
     @AppStorage("wall.perSide") private var perSide = false
     @State private var showPacks = false
     @State private var showSillDetail = false
+    @State private var showFraming = false
 
     private var k: String { opening.key }
     private func v(_ f: String) -> Double? { store.toolValues[k + f]?.value }
@@ -167,8 +168,11 @@ struct OpeningEditor: View {
             sizeSection(lo)
             if !quick { positionSection }
             heightSection
-            headerSection
-            if opening.kind.hasSill { sillSection(lo, w) }
+            framingRow
+            if showFraming {
+                headerSection
+                if opening.kind.hasSill { sillSection(lo, w) }
+            }
             Section {
                 Button(tx("Delete {0}", opening.tag), systemImage: "trash", role: .destructive) { onDelete(); dismiss() }
             }
@@ -192,32 +196,50 @@ struct OpeningEditor: View {
     private func summary(_ lo: OpeningLayout?, _ w: FramedWall?) -> some View {
         Section {
             if let lo, !lo.issues.contains(.sizeMissing) {
-                row(tx("Rough opening"), store.inches(lo.roWidth) + " × " + store.inches(lo.roHeight), strong: true)
-                if opening.sloped { row(tx("At the exterior edge"), store.inches(lo.exteriorHeight)) }
-                row(tx("Head"), store.inches(lo.roHead))
-                row(opening.kind.hasSill ? tx("Sill (top, interior)") : tx("Bottom"), store.inches(lo.roBottom))
-                row(tx("Header"), store.inches(lo.headerBottom) + " – " + store.inches(lo.headerTop))
+                AnswerCard(items: [
+                    AnswerItem(label: tx("Rough opening"), value: store.inches(lo.roWidth) + " × " + store.inches(lo.roHeight)),
+                    AnswerItem(label: tx("Head"), value: store.inches(lo.roHead)),
+                    AnswerItem(label: opening.kind.hasSill ? tx("Sill") : tx("Bottom"), value: store.inches(lo.roBottom)),
+                ])
                 if let w {
                     let mine = w.members.filter { $0.opening == opening.tag }
                     let jack = mine.first { $0.role == .jack }, king = mine.first { $0.role == .king }
-                    if let jack { row(tx("Jack studs"), store.inches(jack.length)) }
-                    if let king { row(tx("King studs"), store.inches(king.length)) }
+                    let lower = mine.filter { $0.role == .lowerCripple }
+                    var parts: [String] = []
+                    if let jack { parts.append(tx("Jacks {0}", store.inches(jack.length))) }
+                    if let king { parts.append(tx("Kings {0}", store.inches(king.length))) }
                     if let c = lo.lowerCripple, opening.kind.hasSill {
-                        let count = mine.filter { $0.role == .lowerCripple }.count
-                        let lengths = abs(c.long - c.short) > 1e-9 ? store.inches(c.long) + " / " + store.inches(c.short) : store.inches(c.long)
-                        row(tx("Lower cripples"), (lo.issues.contains(.gridUnknown) ? "? × " : "\(count) × ") + lengths)
+                        let len = abs(c.long - c.short) > 1e-9 ? store.inches(c.long) + "/" + store.inches(c.short) : store.inches(c.long)
+                        parts.append(tx("Cripples {0}", (lo.issues.contains(.gridUnknown) || lo.issues.contains(.positionMissing) ? "? × " : "\(lower.count) × ") + len))
                     }
-                    let upper = mine.filter { $0.role == .upperCripple }
-                    if !upper.isEmpty { row(tx("Upper cripples"), "\(upper.count) × " + store.inches(upper.map(\.length).max() ?? 0)) }
-                    let infill = mine.filter { $0.role == .infill }
-                    if !infill.isEmpty { row(tx("Infill cripples"), "\(infill.count) × " + store.inches(infill[0].length)) }
+                    if opening.sloped { parts.append(tx("{0} at the exterior edge", store.inches(lo.exteriorHeight))) }
+                    Text(parts.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                 }
             } else {
                 Text(tx("Enter the size to see the framing.")).foregroundStyle(.secondary)
             }
-            ForEach(lo?.issues.filter { $0 != .sizeMissing } ?? [], id: \.self) { i in
-                Label(i.text(store), systemImage: i.blocking ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
-                    .font(.footnote).foregroundStyle(i.blocking ? Color.red : Color.brand)
+            IssueList(blocking: lo?.issues.filter { $0.blocking && $0 != .sizeMissing }.map { $0.text(store) } ?? [],
+                      notes: lo?.issues.filter { !$0.blocking }.map { $0.text(store) } ?? [])
+        }
+    }
+
+    /// Header, flats, jacks, kings and sill in one line; tap to change them.
+    private var framingRow: some View {
+        let o = opening.resolved { store.toolValues[$0]?.value }
+        var parts = [(o.headerName.isEmpty ? store.inches(o.headerDepth) : o.headerName) + " " + tx("header")]
+        if o.headFlat { parts.append(tx("flat between jacks")) }
+        parts.append("\(o.jacksLeft)+\(o.kingsLeft)")
+        if o.kind.hasSill { parts.append(o.sloped ? tx("sloped sill") : tx("flat sill")) }
+        return Section {
+            Button { withAnimation { showFraming.toggle() } } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tx("Framing")).foregroundStyle(.primary)
+                        Text(parts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: showFraming ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(.tertiary)
+                }
             }
         }
     }

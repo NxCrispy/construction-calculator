@@ -51,6 +51,12 @@ struct DiagonalTool: View {
 
     var body: some View {
         Form {
+            if mode == 0, let value = solved.0 {
+                Section {
+                    AnswerCard(items: [AnswerItem(label: solve == .diagonal ? tx("Diagonal") : (solve == .run ? tx("Run") : tx("Rise")),
+                                                  value: store.length(value), big: true)])
+                }
+            }
             Section {
                 SystemPicker()
                 Picker(tx("Mode"), selection: $mode) {

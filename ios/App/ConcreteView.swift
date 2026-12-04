@@ -709,6 +709,15 @@ struct ConcreteTool: View {
         let unit: DisplayUnit = answerMetric ? .cuMeters : .cuYards
         let volume = res.isValid ? store.text(Quantity(value: res.net, dimension: 3), as: unit).text : nil
         Form {
+            if let volume {
+                let waste = v("cc.waste") ?? 10
+                let req = ConcreteCalc.totals(nets: [res.net], wastePercent: waste)?.required ?? res.net
+                Section {
+                    AnswerCard(items: [AnswerItem(label: tx("Concrete"), value: volume, big: true),
+                                       AnswerItem(label: tx("With {0}% waste", store.number(waste, places: 0)),
+                                                  value: store.text(Quantity(value: req, dimension: 3), as: unit).text, big: true)])
+                }
+            }
             Section {
                 SystemPicker()
                 typeButton

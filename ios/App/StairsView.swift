@@ -99,6 +99,15 @@ struct StairsTool: View {
         let (r, issue) = StairCalc.solve(input)
         let anyTyped = fields.contains { v($0.key) != nil }
         Form {
+            if let r {
+                Section {
+                    AnswerCard(items: [AnswerItem(label: tx("Risers"), value: "\(r.risers)", big: true),
+                                       AnswerItem(label: tx("Riser height"), value: store.length(r.riser), big: true),
+                                       AnswerItem(label: tx("Unit run"), value: store.length(r.unitRun))],
+                               share: tx("Stairs: {0} risers at {1}, {2} treads at {3} run", "\(r.risers)", store.length(r.riser),
+                                         "\(r.treads)", store.length(r.unitRun)))
+                }
+            }
             Section {
                 Picker(tx("Type"), selection: Binding(get: { kindRaw }, set: { kindRaw = $0; selectedFlight = nil })) {
                     Text(tx("Straight")).tag(StairKind.straight.rawValue)

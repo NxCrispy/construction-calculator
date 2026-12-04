@@ -34,6 +34,12 @@ struct LayoutTool: View {
     var body: some View {
         let (plan, issue) = calc
         Form {
+            if let plan {
+                Section {
+                    AnswerCard(items: [AnswerItem(label: tx("Pieces"), value: "\(plan.count)", big: true),
+                                       AnswerItem(label: tx("On centre"), value: store.length(plan.spacing), big: true)])
+                }
+            }
             Section {
                 SystemPicker()
                 diagram(plan)

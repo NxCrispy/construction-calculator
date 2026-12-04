@@ -161,6 +161,7 @@ struct WallFramingTool: View {
                 }
                 .pickerStyle(.segmented)
             }
+            if let wall, !(wall.members.isEmpty && wall.studs.isEmpty) { answerSection(wall) }
             drawingSection(wall, issue: entry == 1 ? nil : p.issue)
             if Self.demoResultsFirst, let wall { resultViews(wall) }
             if entry == 1 {
@@ -322,28 +323,37 @@ struct WallFramingTool: View {
         }
     }
 
+    @State private var showLumber = false
+
     private var framingSection: some View {
-        Section {
-            MeasureField(title: tx("On centre"), key: "wall.spacing",
-                         placeholder: store.isMetric ? store.length(400 / 25.4) : "16 in")
-            SpacingPresets(key: "wall.spacing")
-            Picker(tx("Lumber size"), selection: $lumberRaw) {
-                ForEach(LumberSize.allCases) { Text($0.title).tag($0.rawValue) }
-            }
-            if lumber == .custom {
-                // Typed right here: a custom size is no use without its numbers.
-                MeasureField(title: tx("Stud thickness"), key: "wall.width", placeholder: "1 1/2 in")
-                MeasureField(title: tx("Stud depth"), key: "wall.depth", placeholder: "3 1/2 in")
-            }
-            Picker(tx("Top plates"), selection: $topPlates) {
-                Text(tx("None")).tag(0)
-                Text(tx("Single")).tag(1)
-                Text(tx("Double")).tag(2)
-            }
-            Picker(tx("Bottom plates"), selection: $bottomPlates) {
-                Text(tx("None")).tag(0)
-                Text(tx("Single")).tag(1)
-                Text(tx("Double")).tag(2)
+        let st = settings
+        let summary = (lumber == .custom ? store.inches(st.studWidth) + " × " + store.inches(st.studDepth) : lumber.rawValue) + " · "
+            + store.inches(st.spacing) + " " + tx("on centre") + " · "
+            + (topPlates == 2 ? tx("double top plate") : (topPlates == 1 ? tx("single top plate") : tx("no top plate")))
+        return Section {
+            DisclosureGroup(isExpanded: $showLumber) {
+                MeasureField(title: tx("On centre"), key: "wall.spacing",
+                             placeholder: store.isMetric ? store.length(400 / 25.4) : "16 in")
+                SpacingPresets(key: "wall.spacing")
+                Picker(tx("Lumber size"), selection: $lumberRaw) {
+                    ForEach(LumberSize.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                if lumber == .custom {
+                    MeasureField(title: tx("Stud thickness"), key: "wall.width", placeholder: "1 1/2 in")
+                    MeasureField(title: tx("Stud depth"), key: "wall.depth", placeholder: "3 1/2 in")
+                }
+                Picker(tx("Top plates"), selection: $topPlates) {
+                    Text(tx("None")).tag(0)
+                    Text(tx("Single")).tag(1)
+                    Text(tx("Double")).tag(2)
+                }
+                Picker(tx("Bottom plates"), selection: $bottomPlates) {
+                    Text(tx("None")).tag(0)
+                    Text(tx("Single")).tag(1)
+                    Text(tx("Double")).tag(2)
+                }
+            } label: {
+                Text(summary).font(.callout)
             }
         }
     }
@@ -638,6 +648,24 @@ struct WallFramingTool: View {
 }
 
 extension WallFramingTool {
+    // MARK: Answer
+
+    /// What you came for: how many pieces and their main length. Tap to copy.
+    fileprivate func answerSection(_ wall: FramedWall) -> some View {
+        let studs = wall.members.filter { $0.role == .stud || $0.role == .endStud }
+        let lengths = studs.map(\.length)
+        let pieces = wall.members.filter { $0.role != .bottomPlate && $0.role != .topPlate }.reduce(0) { $0 + $1.pieces }
+        var items = [AnswerItem(label: entry == 1 ? tx("Pieces") : tx("Pieces to cut"), value: "\(pieces)", big: true)]
+        if let lo = lengths.min(), let hi = lengths.max() {
+            items.append(AnswerItem(label: tx("Full studs"), value: "\(studs.count)", big: true))
+            items.append(AnswerItem(label: abs(hi - lo) < 1e-6 ? tx("Stud length") : tx("Studs, long point"),
+                                    value: abs(hi - lo) < 1e-6 ? store.inches(hi) : store.inches(lo) + " – " + store.inches(hi)))
+        } else if let lo = wall.openings.first, !lo.issues.contains(.sizeMissing) {
+            items.append(AnswerItem(label: tx("Rough opening"), value: store.inches(lo.roWidth) + " × " + store.inches(lo.roHeight)))
+        }
+        return Section { AnswerCard(items: items, share: shareText(wall)) }
+    }
+
     // MARK: Drawing
 
     @ViewBuilder
@@ -659,9 +687,11 @@ extension WallFramingTool {
                 Text(entry == 1 ? tx("Enter the wall height and set up the opening.") : tx("Enter the wall measurements to see the framing."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            ForEach(issues(issue, wall), id: \.self) { i in
-                Label(tx(i.rawValue), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(Color.brand)
-            }
+            let all = issues(issue, wall)
+            let soft: [WallIssue] = [.specialCuts, .checkPlateJoint, .tooSteep]
+            IssueList(blocking: all.filter { !soft.contains($0) }.map { tx($0.rawValue) },
+                      notes: all.filter { soft.contains($0) }.map { tx($0.rawValue) }
+                        + (wall?.openings.flatMap { lo in lo.issues.filter { !$0.blocking }.map { lo.tag + ": " + $0.text(store) } } ?? []))
         }
     }
 
@@ -923,10 +953,8 @@ extension WallFramingTool {
                         }
                         .font(.callout).monospacedDigit().foregroundStyle(.primary)
                     }
-                    ForEach(lo.issues, id: \.self) { i in
-                        Label(i.text(store), systemImage: i.blocking ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
-                            .font(.caption).foregroundStyle(i.blocking ? Color.red : Color.brand)
-                    }
+                    IssueList(blocking: lo.issues.filter { $0.blocking && $0 != .sizeMissing }.map { $0.text(store) },
+                              notes: lo.issues.filter { !$0.blocking }.map { $0.text(store) })
                 }
             }
         }
