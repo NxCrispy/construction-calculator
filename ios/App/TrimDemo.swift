@@ -447,6 +447,19 @@ struct NavDemoRoot: View {
                 if screen == "nav-roof-dormer" { store.openRoofRequest = cape } else { store.loadRoof(cape); store.roofRouteRequest = .framing(cape) }
             }
         }
+        if screen == "nav-roof-order" {
+            // The brief's example: 30 × 40 ft at 6/12 with a 12 in overhang, 10% waste.
+            UserDefaults.standard.set(0, forKey: "mo.entry"); UserDefaults.standard.set(false, forKey: "mo.split")
+            UserDefaults.standard.set(10.0, forKey: "mo.waste")
+            store.toolValues["mo.w"] = Quantity(value: 360, dimension: 1)
+            store.toolValues["mo.l"] = Quantity(value: 480, dimension: 1)
+            store.toolValues["mo.p"] = Quantity(value: 6, dimension: 0)
+            store.toolValues["mo.oh"] = Quantity(value: 12, dimension: 1)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.roofRouteRequest = .materialOrder }
+        }
+        if screen == "nav-roof-blueprint" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.roofRouteRequest = .readBlueprint }
+        }
         if screen == "nav-roof-truss" {
             store.updateRoof(gable) { $0.trusses.spacing = 24; $0.trusses.kind = .fink }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.roofRouteRequest = .trusses(gable) }
