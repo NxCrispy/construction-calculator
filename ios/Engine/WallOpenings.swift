@@ -260,6 +260,12 @@ struct MemberGroup: Identifiable, Equatable {
     var count: Int { ids.count * pieces }
 }
 
+struct PlateMark: Equatable {
+    var symbol: String
+    var near: Double
+    var member: WallMember
+}
+
 struct WallMaterialLine: Equatable, Identifiable {
     var id: String { stock }
     var stock: String
@@ -694,20 +700,23 @@ extension WallFraming {
         return out.sorted { $0.stock < $1.stock }
     }
 
-    /// Plate marks: every vertical member from the layout end, near edge, centre and far edge.
-    static func marks(_ wall: FramedWall) -> [(symbol: String, near: Double, member: WallMember)] {
+    /// Plate marks: every vertical member, measured from the layout end to its near edge (centre and far edge
+    /// are this plus half or all of the stud thickness).
+    static func marks(_ wall: FramedWall) -> [PlateMark] {
         let L = wall.length, W = wall.settings.studWidth
-        return wall.members.filter { $0.role.isVertical }
-            .map { m -> (String, Double, WallMember) in
-                let near = wall.settings.layoutFromRight ? L - (m.x + W) : m.x
-                return (m.role.markSymbol, near, m)
-            }
-            .sorted { $0.1 != $1.1 ? $0.1 < $1.1 : $0.2.bottom < $1.2.bottom }
-            .reduce(into: [(symbol: String, near: Double, member: WallMember)]()) { acc, e in
-                // One mark per position: a cripple under and over the same opening share it.
-                if let last = acc.last, abs(last.near - e.1) < 1e-6, last.symbol == e.0 { return }
-                acc.append((e.0, e.1, e.2))
-            }
+        var list: [PlateMark] = []
+        for m in wall.members where m.role.isVertical {
+            let near: Double = wall.settings.layoutFromRight ? L - (m.x + W) : m.x
+            list.append(PlateMark(symbol: m.role.markSymbol, near: near, member: m))
+        }
+        list.sort { a, b in a.near != b.near ? a.near < b.near : a.member.bottom < b.member.bottom }
+        var out: [PlateMark] = []
+        for e in list {
+            // One mark per position: a cripple under and over the same opening share it.
+            if let last = out.last, abs(last.near - e.near) < 1e-6, last.symbol == e.symbol { continue }
+            out.append(e)
+        }
+        return out
     }
 
     /// Sheathing standing up in columns from the layout end; openings aren't taken out (a cut-out rarely saves a sheet).
