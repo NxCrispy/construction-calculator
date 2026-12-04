@@ -55,6 +55,8 @@ struct WallOpening: Codable, Equatable, Identifiable {
 
     // Where it is along the wall, to the rough opening (not the framing).
     var position: Double = 0
+    /// Not placed yet (an imported schedule row): sized, but not framed into the wall.
+    var positionUnknown = false
     var positionReference = HorizontalReference.leftEdge
     var fromRight = false
 
@@ -194,6 +196,8 @@ struct WallMember: Equatable, Identifiable {
 
 enum OpeningIssue: Hashable {
     case sizeMissing
+    /// Sized but not placed along the wall yet.
+    case positionMissing
     case outsideWall
     case againstEndStud
     case overlaps(String)
@@ -405,6 +409,7 @@ extension WallFraming {
         case .custom: headerBottom = elevation(o.headerElevation, o.elevationReference, o, s)
         }
         let headerTop = headerBottom + D
+        if o.positionUnknown { issues.append(.positionMissing) }
         if headerTop + topF > under + 1e-6 { issues.append(.headerAboveTop) }
         if head + flat > headerBottom + 1e-6 { issues.append(.tooTallForHeader) }
         let infill = headerBottom - (head + flat)
@@ -430,7 +435,9 @@ extension WallFraming {
         } else if bottom < -1e-6 {
             issues.append(.sillBelowPlate)
         }
-        if zoneLeft < -1e-6 || zoneRight > L + 1e-6 { issues.append(.outsideWall) }
+        if o.positionUnknown {
+            // Not placed: nothing to say about the wall ends yet.
+        } else if zoneLeft < -1e-6 || zoneRight > L + 1e-6 { issues.append(.outsideWall) }
         else {
             let ends = Double(s.doubleEndStuds ? 2 : 1) * W
             if zoneLeft < ends - 1e-6 || zoneRight > L - ends + 1e-6 { issues.append(.againstEndStud) }
@@ -451,9 +458,10 @@ extension WallFraming {
         let L = wall.length, W = s.studWidth, B = bottomPlateTop(s)
         let tol = 1e-6
         var layouts = openings.map { layout($0, in: wall) }
+        let placed: (OpeningLayout) -> Bool = { !$0.issues.contains(.sizeMissing) && !$0.issues.contains(.positionMissing) }
         // Openings whose framing overlaps.
-        for i in layouts.indices {
-            for j in layouts.indices where j != i {
+        for i in layouts.indices where placed(layouts[i]) {
+            for j in layouts.indices where j != i && placed(layouts[j]) {
                 if layouts[i].zoneLeft < layouts[j].zoneRight - tol && layouts[j].zoneLeft < layouts[i].zoneRight - tol {
                     layouts[i].issues.append(.overlaps(layouts[j].tag))
                 }
@@ -486,7 +494,7 @@ extension WallFraming {
         for k in layouts.indices {
             let lo = layouts[k]
             let o = lo.opening
-            guard !lo.issues.contains(.sizeMissing) else { continue }
+            guard placed(lo) else { continue }
             let tag = o.tag
             // Kings: full height, outside the jacks.
             for i in 0..<max(0, o.kingsLeft) {
@@ -578,7 +586,7 @@ extension WallFraming {
         }
 
         // Full-height studs: the ones no opening touches.
-        let zones = layouts.filter { !$0.issues.contains(.sizeMissing) }.map { ($0.zoneLeft, $0.zoneRight) }
+        let zones = layouts.filter(placed).map { ($0.zoneLeft, $0.zoneRight) }
         let kept = wall.studs.filter { st in
             st.kind == .end || !zones.contains { st.x < $0.1 - tol && st.x + W > $0.0 + tol }
         }
@@ -622,6 +630,7 @@ extension WallFraming {
         let packs = Double(o.jacksLeft + o.kingsLeft) * W
         let start = layoutReference ?? (s.spacing + packs + W)
         q.position = start
+        q.positionUnknown = false
         q.positionReference = .leftEdge
         q.fromRight = false
         let L = start + q.roWidth + Double(o.jacksRight + o.kingsRight) * W + s.spacing + 2 * W

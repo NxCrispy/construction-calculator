@@ -187,3 +187,33 @@ func runWallOpeningTests() {
     // The walls without openings frame exactly as before.
     check(WallFraming.frame(flat108, settings: s, openings: []).studs.count == WallFraming.frame(flat108, settings: s).studs.count, "openings: no openings, same wall")
 }
+
+// Window schedules: written sizes only, rough opening vs unit vs nominal kept apart, tags counted once.
+func runWindowScheduleTests() {
+    func n(_ a: Double?, _ b: Double, _ tol: Double = 1e-6) -> Bool { a.map { abs($0 - b) < tol } ?? false }
+    let lines: [(text: String, page: Int)] = [
+        ("WINDOW SCHEDULE", 1),
+        ("W01   60\" x 48\"   ACTUAL UNIT", 1),
+        ("W02   36 1/2 x 48 1/2   R.O.", 1),
+        ("W-3   3050   CASEMENT", 1),
+        ("W4    36 x 48  QTY 2", 1),
+        ("D1    3'-0\" x 6'-8\"", 1),
+        ("W01   60 x 48", 2),
+        ("W02   36 x 48 1/2   R.O.", 3),
+        ("W05   1524 x 1219", 3),
+    ]
+    let rows = WindowSchedule.parse(lines)
+    let by = Dictionary(uniqueKeysWithValues: rows.map { ($0.tag, $0) })
+    check(rows.count == 6, "schedule: six openings, W01 seen twice counted once")
+    check(by["W01"]?.kind == .unit && n(by["W01"]?.width, 60) && n(by["W01"]?.height, 48), "schedule: W01 actual unit 60 × 48")
+    check(by["W02"]?.kind == .roughOpening && n(by["W02"]?.width, 36.5) && n(by["W02"]?.height, 48.5), "schedule: W02 rough opening 36 1/2 × 48 1/2")
+    check(by["W02"]?.conflict != nil && by["W01"]?.conflict == nil, "schedule: a different size for the same tag is a conflict")
+    check(by["W03"]?.kind == .nominal && n(by["W03"]?.width, 36) && n(by["W03"]?.height, 60), "schedule: 3050 is nominal, never a rough opening")
+    check(by["W04"]?.quantity == 2 && by["W04"]?.kind == .unknown, "schedule: quantity 2, size type not stated")
+    check(by["D01"].map { n($0.width, 36) && n($0.height, 80) } == true, "schedule: door 3'-0\" × 6'-8\" in inches")
+    check(by["W05"]?.assumedMetric == true && n(by["W05"]?.width, 60), "schedule: bare 1524 × 1219 read as mm, flagged")
+    check(by["W01"]?.source.contains("ACTUAL UNIT") == true && by["W01"]?.page == 1, "schedule: keeps the literal text and page")
+    let roOnly = WindowSchedule.parse([("ROUGH OPENING SCHEDULE", 1), ("W07 36 x 48", 1)])
+    check(roOnly.first?.kind == .roughOpening, "schedule: a rough opening schedule heading applies to its rows")
+    check(WindowSchedule.parse([("NOTES: SEE DETAIL 3", 1)]).isEmpty, "schedule: no invented openings")
+}

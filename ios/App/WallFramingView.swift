@@ -55,6 +55,7 @@ struct WallFramingTool: View {
     @AppStorage("wall.supports") private var collisionSupports = false
     @State private var selectedMember: String?
     @State private var editing: UUID?
+    @State private var importingSchedule = false
 
     private var kind: WallKind { WallKind(rawValue: kindRaw) ?? .rake }
     /// Screenshots only: the results right under the drawing.
@@ -64,25 +65,7 @@ struct WallFramingTool: View {
 
     // MARK: Inputs → geometry
 
-    private var settings: FramingSettings {
-        var s = FramingSettings()
-        s.spacing = v("wall.spacing") ?? (store.isMetric ? 400 / 25.4 : 16)
-        let size = lumber.actual ?? (v("wall.width") ?? 1.5, v("wall.depth") ?? 3.5)
-        s.studWidth = size.0
-        s.studDepth = size.1
-        s.topPlates = topPlates
-        s.bottomPlates = bottomPlates
-        s.topPlateThickness = v("wall.tthick") ?? size.0
-        s.bottomPlateThickness = v("wall.bthick") ?? size.0
-        s.heightReference = clearHeights ? .clearStud : .overall
-        s.layoutFromRight = fromRight
-        s.firstOffset = v("wall.offset") ?? 0
-        s.markReference = centreMarks ? .centre : .edge
-        s.doubleEndStuds = doubleEnds
-        s.exteriorWall = exteriorWall
-        s.collisionSupports = collisionSupports
-        return s
-    }
+    private var settings: FramingSettings { WallInputs.live(store).settings }
 
     private var openings: [WallOpening] {
         (try? JSONDecoder().decode([WallOpening].self, from: Data(openingsJSON.utf8))) ?? []
@@ -163,54 +146,7 @@ struct WallFramingTool: View {
     }
 
     /// The upper profile from what's typed, or a reason it can't be worked out yet.
-    private var profile: (points: [WallPoint]?, issue: WallIssue?) {
-        switch kind {
-        case .rake:
-            guard let l = v("wall.length") else { return (nil, nil) }
-            if rakeMode == 0 {
-                guard let low = v("wall.low"), let high = v("wall.high") else { return (nil, nil) }
-                return (WallFraming.rake(length: l, low: low, high: high, highOnLeft: highOnLeft), nil)
-            }
-            guard let known = v("wall.known") else { return (nil, nil) }
-            let pitch: Double
-            if rakeMode == 1 {
-                guard let p = v("wall.pitch") else { return (nil, nil) }
-                pitch = p
-            } else {
-                guard let a = v("wall.angle") else { return (nil, nil) }
-                guard a >= 0, a < 89 else { return (nil, .badPitch) }
-                pitch = WallFraming.pitch(fromAngle: a)
-            }
-            guard pitch >= 0, pitch.isFinite else { return (nil, .badPitch) }
-            let h = WallFraming.rakeHeights(length: l, known: known, knownIsLow: knownLow, pitch: pitch)
-            guard h.low > 0 else { return (nil, .badHeight) }
-            return (WallFraming.rake(length: l, low: h.low, high: h.high, highOnLeft: highOnLeft), nil)
-        case .gable:
-            guard let l = v("wall.length"), let end = v("wall.end") else { return (nil, nil) }
-            if gableMode == 0 {
-                guard let peak = v("wall.peak") else { return (nil, nil) }
-                guard peak >= end else { return (nil, .peakTooLow) }
-                return (WallFraming.gable(length: l, endHeight: end, peakHeight: peak), nil)
-            }
-            guard let p = v("wall.pitch") else { return (nil, nil) }
-            guard p >= 0 else { return (nil, .badPitch) }
-            return (WallFraming.gable(length: l, endHeight: end, pitch: p), nil)
-        case .asymmetric:
-            guard let l = v("wall.length"), let left = v("wall.left"), let right = v("wall.right"),
-                  let peak = v("wall.peak"), let at = v("wall.peakAt") else { return (nil, nil) }
-            guard at > 0, at < l else { return (nil, .peakOutside) }
-            guard peak >= left, peak >= right else { return (nil, .peakTooLow) }
-            return (WallFraming.asymmetric(length: l, left: left, right: right, peakHeight: peak, peakAt: at), nil)
-        case .custom:
-            guard let start = v("wall.start") else { return (nil, nil) }
-            var secs: [(run: Double, end: Double)] = []
-            for i in 0..<sectionCount {
-                guard let run = v("wall.s.\(i).run"), let end = v("wall.s.\(i).end") else { return (nil, nil) }
-                secs.append((run, end))
-            }
-            return (WallFraming.custom(start: start, sections: secs), nil)
-        }
-    }
+    private var profile: (points: [WallPoint]?, issue: WallIssue?) { WallInputs.live(store).profile }
 
     // MARK: Screen
 
@@ -230,6 +166,7 @@ struct WallFramingTool: View {
             if entry == 1 {
                 quickInputs
             } else {
+                Section { WallLibraryBar() }
                 Section {
                     SystemPicker()
                     WallKindPicker(kind: Binding(get: { kind }, set: { store.endEdit(); kindRaw = $0.rawValue }))
@@ -796,9 +733,12 @@ extension WallFramingTool {
                 ForEach(OpeningKind.allCases) { k in
                     Button(k.title, systemImage: k.icon) { addOpening(k) }
                 }
+                Divider()
+                Button(tx("Import a window schedule"), systemImage: "doc.text.viewfinder") { importingSchedule = true }
             } label: {
                 Label(tx("Add opening"), systemImage: "plus")
             }
+            .sheet(isPresented: $importingSchedule) { ScheduleImportView { addFromSchedule($0) } }
             if openings.count > 1 {
                 Menu {
                     Button(tx("Space them evenly along the wall"), systemImage: "arrow.left.and.right") { spaceEvenly() }
@@ -814,6 +754,31 @@ extension WallFramingTool {
         } footer: {
             if !openings.isEmpty { Text(tx("Swipe an opening to copy or delete it.")) }
         }
+    }
+
+    /// Schedule rows become openings, one per instance, sized as the schedule says, not placed yet.
+    private func addFromSchedule(_ rows: [ScheduleRow]) {
+        store.endEdit()
+        var list = openings
+        for r in rows {
+            guard let w = r.width, let h = r.height else { continue }
+            let kind: OpeningKind = r.tag.hasPrefix("D") ? .door : (r.tag.hasPrefix("P") ? .passThrough : .window)
+            for q in 1...max(1, r.quantity) {
+                var tag = r.quantity > 1 ? r.tag + "-\(q)" : r.tag
+                if list.contains(where: { $0.tag == tag }) { tag = WallOpening.nextTag(kind, in: list) }
+                var o = newOpening(kind, tag: tag)
+                if r.kind == .roughOpening {
+                    o.exactRO = true
+                    store.toolValues[o.key + "rw"] = Quantity(value: w, dimension: 1)
+                    store.toolValues[o.key + "rh"] = Quantity(value: h, dimension: 1)
+                } else {
+                    store.toolValues[o.key + "uw"] = Quantity(value: w, dimension: 1)
+                    store.toolValues[o.key + "uh"] = Quantity(value: h, dimension: 1)
+                }
+                list.append(o)
+            }
+        }
+        setOpenings(list)
     }
 
     /// Centres the openings at equal spaces along the wall (in their current order).
@@ -933,7 +898,20 @@ extension WallFramingTool {
                         Spacer()
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                     }
-                    if !lo.issues.contains(.sizeMissing) {
+                    if lo.issues.contains(.positionMissing) && !lo.issues.contains(.sizeMissing) {
+                        // Not placed yet: its pieces on their own (cripple count needs the position).
+                        let h = min(WallFraming.wallTop(wall, 0), WallFraming.wallTop(wall, wall.length))
+                        let q = WallFraming.quickOpening(lo.opening, wallHeight: h, settings: wall.settings, layoutReference: nil)
+                        let ql = q.openings.first
+                        let jack = q.members.first { $0.role == .jack }, king = q.members.first { $0.role == .king }
+                        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 2) {
+                            GridRow { Text(tx("Rough opening")).foregroundStyle(.secondary); Text(store.inches(lo.roWidth) + " × " + store.inches(lo.roHeight)) }
+                            if let ql { GridRow { Text(tx("Head / sill")).foregroundStyle(.secondary); Text(store.inches(ql.roHead) + " / " + store.inches(ql.roBottom)) } }
+                            if let jack, let king { GridRow { Text(tx("Kings / jacks")).foregroundStyle(.secondary); Text(store.inches(king.length) + " / " + store.inches(jack.length)) } }
+                            if let c = ql?.lowerCripple, lo.opening.kind.hasSill { GridRow { Text(tx("Lower cripples")).foregroundStyle(.secondary); Text(store.inches(c.long)) } }
+                        }
+                        .font(.callout).monospacedDigit().foregroundStyle(.primary)
+                    } else if !lo.issues.contains(.sizeMissing) {
                         let mine = wall.members.filter { $0.opening == lo.tag }
                         let count: (MemberRole) -> Int = { r in mine.filter { $0.role == r }.count }
                         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 2) {

@@ -19,6 +19,7 @@ extension WallOpening {
         o.roWidthEntered = v(k + "rw") ?? 0
         o.roHeightEntered = v(k + "rh") ?? 0
         o.position = v(k + "pos") ?? 0
+        o.positionUnknown = v(k + "pos") == nil
         o.elevation = v(k + "el") ?? 0
         o.floorBuildUp = v(k + "fb") ?? 0
         o.headerElevation = v(k + "he") ?? 0
@@ -38,7 +39,7 @@ extension OpeningIssue {
     /// Problems that make this opening's cut lengths unusable until fixed.
     var blocking: Bool {
         switch self {
-        case .sizeMissing, .outsideWall, .overlaps, .tooTallForHeader, .headerAboveTop, .sillBelowPlate: return true
+        case .sizeMissing, .positionMissing, .outsideWall, .overlaps, .tooTallForHeader, .headerAboveTop, .sillBelowPlate: return true
         default: return false
         }
     }
@@ -46,6 +47,7 @@ extension OpeningIssue {
     func text(_ store: CalculatorStore) -> String {
         switch self {
         case .sizeMissing: return tx("Enter the size (and pick a clearance).")
+        case .positionMissing: return tx("Enter where it is along the wall.")
         case .outsideWall: return tx("Its framing runs past the end of the wall.")
         case .againstEndStud: return tx("Its king lands on the end stud: check the corner.")
         case .overlaps(let t): return tx("Its framing overlaps {0}.", t)
