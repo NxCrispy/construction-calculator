@@ -70,7 +70,7 @@ struct EvenSpacingTool: View {
                     AnswerCard(items: [AnswerItem(label: tx("Pieces"), value: "\(l.count)", big: true),
                                        AnswerItem(label: tx("Clear gap"), value: store.length(l.gap), big: true),
                                        AnswerItem(label: tx("On centre"), value: store.length(l.centres))],
-                               share: tx("{0} pieces, {1} gap, {2} on centre", "\(l.count)", store.length(l.gap), store.length(l.centres)))
+                               share: tx("{0} pieces, {1} gap, {2} on centre", "\(l.count)", store.length(l.gap), store.length(l.centres)), shareTitle: tx("Copy all"))
                 }
             }
             Section {

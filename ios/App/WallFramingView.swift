@@ -663,7 +663,7 @@ extension WallFramingTool {
         } else if let lo = wall.openings.first, !lo.issues.contains(.sizeMissing) {
             items.append(AnswerItem(label: tx("Rough opening"), value: store.inches(lo.roWidth) + " × " + store.inches(lo.roHeight)))
         }
-        return Section { AnswerCard(items: items, share: shareText(wall)) }
+        return Section { AnswerCard(items: items, share: shareText(wall), shareTitle: tx("Copy all")) }
     }
 
     // MARK: Drawing

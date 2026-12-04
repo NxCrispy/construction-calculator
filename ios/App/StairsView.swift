@@ -105,7 +105,7 @@ struct StairsTool: View {
                                        AnswerItem(label: tx("Riser height"), value: store.length(r.riser), big: true),
                                        AnswerItem(label: tx("Unit run"), value: store.length(r.unitRun))],
                                share: tx("Stairs: {0} risers at {1}, {2} treads at {3} run", "\(r.risers)", store.length(r.riser),
-                                         "\(r.treads)", store.length(r.unitRun)))
+                                         "\(r.treads)", store.length(r.unitRun)), shareTitle: tx("Copy all"))
                 }
             }
             Section {

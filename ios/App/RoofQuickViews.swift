@@ -255,10 +255,16 @@ struct QuickMaterialOrderView: View {
     private var wasteRow: some View {
         HStack(spacing: 6) {
             Text(tx("Waste")).font(.callout)
+            Spacer(minLength: 4)
             ForEach([0.0, 5, 10, 15, 20], id: \.self) { w in
-                Button("\(Int(w))%") { store.endEdit(); waste = w; store.toolValues["mo.wc"] = nil }
-                    .font(.callout.monospacedDigit()).buttonStyle(.bordered)
-                    .tint(abs(waste - w) < 1e-9 ? Color.brand : Color.gray)
+                let on = abs(waste - w) < 1e-9
+                Button { store.endEdit(); waste = w; store.toolValues["mo.wc"] = nil } label: {
+                    Text("\(Int(w))%").font(.footnote.weight(.semibold).monospacedDigit()).lineLimit(1).fixedSize()
+                        .padding(.horizontal, 8).padding(.vertical, 6)
+                        .background(Capsule().fill(on ? Color.brand.opacity(0.3) : Color.white.opacity(0.08)))
+                        .foregroundStyle(on ? Color.brand : .primary)
+                }
+                .buttonStyle(.plain)
             }
             Button { store.beginEdit("mo.wc", title: tx("Waste %"), kind: .number) } label: { Image(systemName: "ellipsis") }
                 .buttonStyle(.bordered).tint(![0.0, 5, 10, 15, 20].contains(waste) ? Color.brand : Color.gray)
@@ -325,31 +331,16 @@ struct AnswerItem: Identifiable {
 struct AnswerCard: View {
     let items: [AnswerItem]
     var share: String?
+    /// The copy-all button's title; "Copy order" when nil.
+    var shareTitle: String?
     @State private var copied: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // Long values (an area, a size pair) get a full row; the rest sit side by side.
+            ForEach(items.filter { $0.value.count > 10 }) { cell($0) }
             HStack(alignment: .top, spacing: 10) {
-                ForEach(items) { item in
-                    Button {
-                        UIPasteboard.general.string = item.value
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        copied = item.label
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if copied == item.label { copied = nil } }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(copied == item.label ? tx("Copied") : item.label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            Text(item.value)
-                                .font(item.big ? .system(size: 34, weight: .bold, design: .rounded) : .title3.weight(.semibold))
-                                .foregroundStyle(Color.brand).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(tx("Copies it"))
-                }
+                ForEach(items.filter { $0.value.count <= 10 }) { cell($0) }
             }
             if let share {
                 HStack(spacing: 10) {
@@ -359,7 +350,7 @@ struct AnswerCard: View {
                         copied = "all"
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if copied == "all" { copied = nil } }
                     } label: {
-                        Text(copied == "all" ? tx("Copied") : tx("Copy order")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                        Text(copied == "all" ? tx("Copied") : (shareTitle ?? tx("Copy order"))).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
                     }
                     .buttonStyle(.borderedProminent).tint(Color.brand).foregroundStyle(.black)
                     ShareLink(item: share) { Image(systemName: "square.and.arrow.up").padding(.vertical, 6) }
@@ -368,6 +359,28 @@ struct AnswerCard: View {
             }
         }
         .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
+    }
+
+    private func cell(_ item: AnswerItem) -> some View {
+        Button {
+            UIPasteboard.general.string = item.value
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            copied = item.label
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if copied == item.label { copied = nil } }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(copied == item.label ? tx("Copied") : item.label).font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Text(item.value)
+                    .font(item.big ? .system(size: 34, weight: .bold, design: .rounded) : .title2.weight(.semibold))
+                    .foregroundStyle(Color.brand).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(tx("Copies it"))
     }
 }
 

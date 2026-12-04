@@ -137,6 +137,7 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Copy all": "Tout copier",
         "One rafter": "Un chevron",
         "Common, hip, valley, jack: lengths and cuts": "Commun, arêtier, noue, empannon : longueurs et coupes",
         "Whole roof": "Toit complet",
