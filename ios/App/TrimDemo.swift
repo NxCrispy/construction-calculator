@@ -447,10 +447,20 @@ struct NavDemoRoot: View {
                 if screen == "nav-roof-dormer" { store.openRoofRequest = cape } else { store.loadRoof(cape); store.roofRouteRequest = .framing(cape) }
             }
         }
+        if screen == "nav-roof-order-l" {
+            // 40 × 24 main, a 16 ft wing 12 ft out, 6/12, 12 in overhang.
+            UserDefaults.standard.set(0, forKey: "mo.entry"); UserDefaults.standard.set(false, forKey: "mo.split")
+            UserDefaults.standard.set(true, forKey: "mo.wing"); UserDefaults.standard.set(10.0, forKey: "mo.waste")
+            for (k, v, d) in [("mo.w", 288.0, 1), ("mo.l", 480, 1), ("mo.p", 6, 0), ("mo.oh", 12, 1), ("mo.ww", 192, 1), ("mo.wp", 144, 1)] {
+                store.toolValues[k] = Quantity(value: v, dimension: d)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.roofRouteRequest = .materialOrder }
+        }
         if screen == "nav-roof-order" {
             // The brief's example: 30 × 40 ft at 6/12 with a 12 in overhang, 10% waste.
             UserDefaults.standard.set(0, forKey: "mo.entry"); UserDefaults.standard.set(false, forKey: "mo.split")
             UserDefaults.standard.set(10.0, forKey: "mo.waste")
+            UserDefaults.standard.set(false, forKey: "mo.wing")
             store.toolValues["mo.w"] = Quantity(value: 360, dimension: 1)
             store.toolValues["mo.l"] = Quantity(value: 480, dimension: 1)
             store.toolValues["mo.p"] = Quantity(value: 6, dimension: 0)

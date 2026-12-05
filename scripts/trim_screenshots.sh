@@ -90,6 +90,7 @@ shot nav-roof-home -trimDemo nav-roof-home
 shot nav-roof-order -trimDemo nav-roof-order
 shot nav-roof-order-fr -trimDemo nav-roof-order -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot nav-roof-blueprint -trimDemo nav-roof-blueprint
+shot nav-roof-order-l -trimDemo nav-roof-order-l
 shot wall-openings -trimDemo wall-openings
 shot wall-cutlist -trimDemo wall-cutlist
 shot wall-materials -trimDemo wall-materials
