@@ -47,10 +47,16 @@ struct QuickOrder: Equatable {
     static func multiplier(_ pitch: Double) -> Double { (1 + pitch * pitch / 144).squareRoot() }
 
     /// A rectangle footprint with level overhangs: eaves on both long sides, gables (or hip ends) on both short ones.
-    static func footprint(width: Double, length: Double, pitch: Double, eave: Double, gable: Double) -> (projected: Double, sloped: Double)? {
-        guard width > 0, length > 0, pitch >= 0, eave >= 0, gable >= 0 else { return nil }
-        let projected = (width + 2 * eave) * (length + 2 * gable)
-        return (projected, projected * multiplier(pitch))
+    /// A rectangle, plus an optional wing (L or T: same area either way). The wing's width runs along the main
+    /// length; its projection is how far it sticks out past the main wall. Its two long sides are eaves.
+    static func footprint(width: Double, length: Double, pitch: Double, eave: Double, gable: Double,
+                          wingWidth: Double = 0, wingProjection: Double = 0, wingPitch: Double? = nil) -> (projected: Double, sloped: Double)? {
+        guard width > 0, length > 0, pitch >= 0, eave >= 0, gable >= 0, wingWidth >= 0, wingProjection >= 0 else { return nil }
+        let main = (width + 2 * eave) * (length + 2 * gable)
+        guard wingWidth > 0, wingProjection > 0 else { return (main, main * multiplier(pitch)) }
+        guard wingWidth <= length, (wingPitch ?? pitch) >= 0 else { return nil }
+        let wing = (wingWidth + 2 * eave) * wingProjection
+        return (main + wing, main * multiplier(pitch) + wing * multiplier(wingPitch ?? pitch))
     }
 
     /// A known area: sloped as is (never multiplied again), or a plan area times the pitch.
@@ -99,6 +105,8 @@ struct RoofPlanReading: Equatable {
     var width: PlanValue
     var pitch: PlanValue
     var overhang: PlanValue
+    /// Other building lengths on the plan pages (biggest first): the parts of an L or T.
+    var otherLengths: [PlanValue] = []
     /// Pages and what they are.
     var pages: [Int: PlanPageKind]
     var notToScale: Bool
@@ -187,6 +195,14 @@ enum RoofPlanReader {
             let different = ohValues.filter { abs($0.0 - first.0) > 1e-6 }.map(\.1)
             overhang = PlanValue(value: first.0, status: different.isEmpty ? .extracted : .conflicting, source: first.1, others: different)
         }
-        return RoofPlanReading(length: length, width: width, pitch: pitch, overhang: overhang, pages: kinds, notToScale: nts)
+        // Shorter building lengths, once each: candidates for a wing's width and projection.
+        var extra: [PlanValue] = []
+        let taken = [length.value, width.value].compactMap { $0 }
+        for (v, t) in (horizontal + vertical).sorted(by: { $0.0 > $1.0 })
+        where !taken.contains(where: { abs($0 - v) < 0.06 }) && !extra.contains(where: { abs(($0.value ?? 0) - v) < 0.06 }) {
+            extra.append(PlanValue(value: v, status: .needsReview, source: t))
+            if extra.count == 6 { break }
+        }
+        return RoofPlanReading(length: length, width: width, pitch: pitch, overhang: overhang, otherLengths: extra, pages: kinds, notToScale: nts)
     }
 }

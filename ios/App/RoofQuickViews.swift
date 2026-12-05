@@ -99,6 +99,7 @@ struct QuickMaterialOrderView: View {
     @AppStorage("mo.areaKind") private var areaKindRaw = QuickAreaKind.sloped.rawValue
     @AppStorage("mo.countKind") private var countKindRaw = QuickCountKind.sheets.rawValue
     @AppStorage("mo.split") private var split = false
+    @AppStorage("mo.wing") private var wing = false
     @AppStorage("mo.waste") private var waste = 10.0
     @AppStorage("mo.sheet") private var sheetRaw = "4x8"
     @AppStorage("mo.roof") private var roofID = ""
@@ -127,6 +128,12 @@ struct QuickMaterialOrderView: View {
         default:
             guard let w = v("mo.w"), let l = v("mo.l"), let p = v("mo.p") else { return nil }
             let oh = v("mo.oh") ?? 0
+            if wing {
+                // The main part's width and length stay as typed: the wing runs along the length.
+                guard let ww = v("mo.ww"), let wp = v("mo.wp") else { return nil }
+                return QuickOrder.footprint(width: w, length: l, pitch: p, eave: split ? (v("mo.eave") ?? 0) : oh,
+                                            gable: split ? (v("mo.gable") ?? 0) : oh, wingWidth: ww, wingProjection: wp, wingPitch: v("mo.wpitch"))
+            }
             return QuickOrder.footprint(width: min(w, l), length: max(w, l), pitch: p,
                                         eave: split ? (v("mo.eave") ?? 0) : oh, gable: split ? (v("mo.gable") ?? 0) : oh)
         }
@@ -148,8 +155,12 @@ struct QuickMaterialOrderView: View {
         case 2: f.append(ToolField(key: "mo.count", title: countKind == .sheets ? tx("Sheets") : tx("Bundles"), kind: .number))
         case 3: break
         default:
-            f += [ToolField(key: "mo.w", title: tx("Width")), ToolField(key: "mo.l", title: tx("Length")),
+            f += [ToolField(key: "mo.w", title: wing ? tx("Main width") : tx("Width")), ToolField(key: "mo.l", title: tx("Length")),
                   ToolField(key: "mo.p", title: tx("Pitch (per 12)"), kind: .number)]
+            if wing {
+                f += [ToolField(key: "mo.ww", title: tx("Wing width")), ToolField(key: "mo.wp", title: tx("Wing sticks out")),
+                      ToolField(key: "mo.wpitch", title: tx("Wing pitch"), kind: .number, optional: true)]
+            }
             f += split ? [ToolField(key: "mo.eave", title: tx("Eave overhang"), optional: true), ToolField(key: "mo.gable", title: tx("Gable overhang"), optional: true)]
                        : [ToolField(key: "mo.oh", title: tx("Overhang"), optional: true)]
         }
@@ -224,9 +235,19 @@ struct QuickMaterialOrderView: View {
                 Button(tx("Detailed materials for {0}", p.name)) { detailed = p.id }
             }
         default:
-            MeasureField(title: tx("Width"), key: "mo.w")
+            MeasureField(title: wing ? tx("Main width") : tx("Width"), key: "mo.w")
             MeasureField(title: tx("Length"), key: "mo.l")
             pitchField
+            Toggle(tx("L or T shape (a wing)"), isOn: Binding(get: { wing }, set: { store.endEdit(); wing = $0 })).font(.callout)
+            if wing {
+                MeasureField(title: tx("Wing width"), key: "mo.ww")
+                MeasureField(title: tx("Wing sticks out"), key: "mo.wp")
+                MeasureField(title: tx("Wing pitch"), key: "mo.wpitch", kind: .number, suffix: " / 12", placeholder: tx("Same"))
+                if let l = v("mo.l"), let ww = v("mo.ww"), ww > l {
+                    Text(tx("The wing can't be wider than the main length ({0}).", store.length(l))).font(.footnote).foregroundStyle(.red)
+                }
+                Text(tx("Main width is the main part only. The wing sticks out past its wall.")).font(.footnote).foregroundStyle(.secondary)
+            }
             if split {
                 MeasureField(title: tx("Eave overhang"), key: "mo.eave", placeholder: "0")
                 MeasureField(title: tx("Gable overhang"), key: "mo.gable", placeholder: "0")
@@ -450,6 +471,8 @@ struct SmartBlueprintView: View {
     @State private var openedRoof: UUID?
     @State private var tracing: UUID?
     @State private var toOrder = false
+    /// 0 rectangle, 1 L, 2 T.
+    @AppStorage("pb.shape") private var outline = 0
 
     private func v(_ k: String) -> Double? { store.toolValues[k]?.value }
 
@@ -462,8 +485,15 @@ struct SmartBlueprintView: View {
     var body: some View {
         let r = reading
         let L = value("pb.l", r?.length), W = value("pb.w", r?.width), P = value("pb.p", r?.pitch), O = value("pb.oh", r?.overhang)
+        let ww = outline > 0 ? v("pb.ww") : nil, wp = outline > 0 ? v("pb.wp") : nil
         let area: (projected: Double, sloped: Double)? = {
             guard let l = L.0, let w = W.0, let p = P.0, L.1 != .conflicting, W.1 != .conflicting, P.1 != .conflicting else { return nil }
+            if outline > 0 {
+                // Overall width on the plan includes the wing: the main part is what's left.
+                guard let ww, let wp, min(w, l) - wp > 0 else { return nil }
+                return QuickOrder.footprint(width: min(w, l) - wp, length: max(w, l), pitch: p, eave: O.0 ?? 0, gable: O.0 ?? 0,
+                                            wingWidth: ww, wingProjection: wp)
+            }
             return QuickOrder.footprint(width: min(w, l), length: max(w, l), pitch: p, eave: O.0 ?? 0, gable: O.0 ?? 0)
         }()
         let order = area.flatMap { QuickOrder.make(sloped: $0.sloped, projected: $0.projected, waste: waste, QuickOrderPrefs.settings(store)) }
@@ -493,12 +523,15 @@ struct SmartBlueprintView: View {
                     Text(tx("Tap a value to see where it came from. Lengths are taken as the wall lines; the overhang is added all around.")
                          + (r.notToScale ? " " + tx("The plans say not to scale: only written dimensions are used.") : ""))
                 }
+                wingSection(r, overallWidth: W.0.flatMap { w in L.0.map { min(w, $0) } })
                 Section {
                     Button(tx("Open in Material order"), systemImage: "shippingbox") { sendToOrder(L.0, W.0, P.0, O.0) }
                         .disabled(area == nil)
-                    Picker(tx("Roof shape"), selection: $shape) {
-                        Text(RoofTemplate.gable.title).tag(RoofTemplate.gable)
-                        Text(RoofTemplate.hip.title).tag(RoofTemplate.hip)
+                    if outline == 0 {
+                        Picker(tx("Roof shape"), selection: $shape) {
+                            Text(RoofTemplate.gable.title).tag(RoofTemplate.gable)
+                            Text(RoofTemplate.hip.title).tag(RoofTemplate.hip)
+                        }
                     }
                     Button(tx("Make a roof to frame"), systemImage: "ruler") { makeRoof(L.0, W.0, P.0, O.0) }
                         .disabled(area == nil)
@@ -511,7 +544,8 @@ struct SmartBlueprintView: View {
         .navigationTitle(tx("Read blueprint"))
         .charcoalBackground()
         .toolKeypad([ToolField(key: "pb.l", title: tx("Length")), ToolField(key: "pb.w", title: tx("Width")),
-                     ToolField(key: "pb.p", title: tx("Pitch (per 12)"), kind: .number), ToolField(key: "pb.oh", title: tx("Overhang"))])
+                     ToolField(key: "pb.p", title: tx("Pitch (per 12)"), kind: .number), ToolField(key: "pb.oh", title: tx("Overhang"))]
+                    + (outline > 0 ? [ToolField(key: "pb.ww", title: tx("Wing width")), ToolField(key: "pb.wp", title: tx("Wing sticks out"))] : []))
         .onDisappear { store.toolEdit = nil }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .image]) { result in
             guard case .success(let url) = result else { return }
@@ -571,6 +605,60 @@ struct SmartBlueprintView: View {
         }
     }
 
+    /// Rectangle, L or T. For an L or T, the wing's width and how far it sticks out, picked from the plan's other lengths.
+    @ViewBuilder
+    private func wingSection(_ r: RoofPlanReading, overallWidth: Double?) -> some View {
+        Section {
+            Picker(tx("Shape"), selection: Binding(get: { outline }, set: { store.endEdit(); outline = $0 })) {
+                Text(tx("Rectangle")).tag(0)
+                Text("L").tag(1)
+                Text("T").tag(2)
+            }
+            .pickerStyle(.segmented)
+            if outline > 0 {
+                wingRow(tx("Wing width"), key: "pb.ww", r.otherLengths)
+                wingRow(tx("Wing sticks out"), key: "pb.wp", r.otherLengths)
+                if let ow = overallWidth, let wp = v("pb.wp") {
+                    if ow - wp > 0 {
+                        Text(tx("Main part: {0} wide ({1} overall − {2})", store.length(ow - wp), store.length(ow), store.length(wp)))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        Text(tx("The wing sticks out more than the overall width.")).font(.footnote).foregroundStyle(.red)
+                    }
+                }
+            }
+        } footer: {
+            if outline > 0 { Text(tx("The width on the plans is taken as the overall, wing included. Tap a length found on the plans or type it.")) }
+        }
+    }
+
+    private func wingRow(_ title: String, key: String, _ found: [PlanValue]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title)
+                Spacer()
+                Button { store.beginEdit(key, title: title, kind: .length) } label: {
+                    Text(v(key).map { store.length($0) } ?? tx("Enter it"))
+                        .foregroundStyle(v(key) == nil ? Color.orange : Color.brand).monospacedDigit()
+                }
+                .buttonStyle(.plain)
+            }
+            if !found.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(Array(found.enumerated()), id: \.offset) { _, f in
+                            if let x = f.value {
+                                let on = v(key).map { abs($0 - x) < 0.06 } ?? false
+                                Button(store.length(x)) { store.endEdit(); store.toolValues[key] = Quantity(value: x, dimension: 1) }
+                                    .font(.footnote.monospacedDigit()).buttonStyle(.bordered).tint(on ? Color.brand : Color.gray)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private func statusChip(_ s: PlanValueStatus) -> some View {
         let (text, colour): (String, Color) = {
             switch s {
@@ -590,7 +678,7 @@ struct SmartBlueprintView: View {
         failed = false
         blueprint = b
         reading = nil
-        for k in ["pb.l", "pb.w", "pb.p", "pb.oh"] { store.toolValues[k] = nil }
+        for k in ["pb.l", "pb.w", "pb.p", "pb.oh", "pb.ww", "pb.wp"] { store.toolValues[k] = nil }
         busy = true
         Task {
             let texts = await SmartBlueprintReader.texts(b)
@@ -602,8 +690,13 @@ struct SmartBlueprintView: View {
     private func sendToOrder(_ l: Double?, _ w: Double?, _ p: Double?, _ oh: Double?) {
         guard let l, let w, let p else { return }
         store.endEdit()
+        let wp = outline > 0 ? v("pb.wp") : nil
         store.toolValues["mo.l"] = Quantity(value: max(l, w), dimension: 1)
-        store.toolValues["mo.w"] = Quantity(value: min(l, w), dimension: 1)
+        store.toolValues["mo.w"] = Quantity(value: min(l, w) - (wp ?? 0), dimension: 1)
+        UserDefaults.standard.set(outline > 0, forKey: "mo.wing")
+        store.toolValues["mo.ww"] = outline > 0 ? store.toolValues["pb.ww"] : nil
+        store.toolValues["mo.wp"] = outline > 0 ? store.toolValues["pb.wp"] : nil
+        store.toolValues["mo.wpitch"] = nil
         store.toolValues["mo.p"] = Quantity(value: p, dimension: 0)
         store.toolValues["mo.oh"] = oh.map { Quantity(value: $0, dimension: 1) }
         UserDefaults.standard.set(0, forKey: "mo.entry")
@@ -614,11 +707,18 @@ struct SmartBlueprintView: View {
     private func makeRoof(_ l: Double?, _ w: Double?, _ p: Double?, _ oh: Double?) {
         guard let l, let w, let p else { return }
         store.endEdit()
-        let id = store.newRoof(shape)
+        let wp = outline > 0 ? v("pb.wp") : nil, ww = outline > 0 ? v("pb.ww") : nil
+        let id = store.newRoof(outline > 0 ? .wing : shape)
         store.updateRoof(id) { r in
             r.name = blueprint?.name ?? r.name
             r.inputs.length = max(l, w)
-            r.inputs.width = min(l, w)
+            r.inputs.width = min(l, w) - (wp ?? 0)
+            if outline > 0 {
+                r.inputs.wingWidth = ww
+                r.inputs.wingLength = wp
+                // An L sits flush with an end; a T is centred.
+                r.inputs.wingOffset = outline == 1 ? 0 : nil
+            }
             r.inputs.pitch = p
             r.inputs.eave1 = oh ?? 0; r.inputs.eave2 = oh ?? 0
             r.inputs.gable1 = oh ?? 0; r.inputs.gable2 = oh ?? 0

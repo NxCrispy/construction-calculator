@@ -85,5 +85,20 @@ func runRoofBriefTests() {
     check(noPitch.pitch.status == .missing && !noPitch.readyForMaterials, "plan: missing pitch asked for, not guessed")
     let flat = RoofPlanReader.read(plan.map { var t = $0; t.vertical = false; return t })
     check(n(flat.length.value, 480) && n(flat.width.value, 360) && flat.width.status == .needsReview, "plan: no rotated text → review")
+    // An L or T: 40 × 24 main, a 16 ft wide wing 12 ft out, 6/12, 12 in overhang all around.
+    // Plan 165 888 in², perimeter 1824 in: 165 888 + 1824 × 12 + 4 × 144 = 188 352 in² (offset of a rectilinear outline).
+    if let a = QuickOrder.footprint(width: 288, length: 480, pitch: 6, eave: 12, gable: 12, wingWidth: 192, wingProjection: 144) {
+        check(n(a.projected, 188_352) && n(a.sloped, 188_352 * 1.25.squareRoot()), "brief: L or T footprint with overhang")
+    } else { check(false, "brief: L or T footprint") }
+    check(QuickOrder.footprint(width: 288, length: 480, pitch: 6, eave: 0, gable: 0, wingWidth: 500, wingProjection: 144) == nil,
+          "brief: a wing wider than the main length is refused")
+    if let a = QuickOrder.footprint(width: 288, length: 480, pitch: 6, eave: 0, gable: 0, wingWidth: 192, wingProjection: 144, wingPitch: 12) {
+        check(n(a.sloped, 138_240 * 1.25.squareRoot() + 27_648 * 2.squareRoot()), "brief: a steeper wing")
+    }
+    let ell = RoofPlanReader.read(plan + [PlanText(text: "16'-0\"", page: 4, x: 200, y: 700, w: 60, h: 14),
+                                           PlanText(text: "12'-0\"", page: 4, x: 600, y: 300, w: 14, h: 60, vertical: true),
+                                           PlanText(text: "16'-0\"", page: 4, x: 260, y: 720, w: 60, h: 14)])
+    check(ell.otherLengths.compactMap(\.value) == [192, 144] && n(ell.length.value, 480) && n(ell.width.value, 360),
+          "plan: wing lengths offered once each, overall kept")
     check(RoofPlanReader.read([PlanText(text: "ROOF PLAN  NOT TO SCALE", page: 1, x: 0, y: 0, w: 1, h: 1)]).notToScale, "plan: NTS noticed")
 }

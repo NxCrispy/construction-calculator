@@ -137,6 +137,15 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Main width": "Largeur principale",
+        "Wing pitch": "Pente de l'aile",
+        "L or T shape (a wing)": "Forme en L ou en T (une aile)",
+        "The wing can't be wider than the main length ({0}).": "L'aile ne peut pas être plus large que la longueur principale ({0}).",
+        "Main width is the main part only. The wing sticks out past its wall.": "La largeur principale est celle du corps seulement. L'aile dépasse de son mur.",
+        "Shape": "Forme",
+        "Main part: {0} wide ({1} overall − {2})": "Corps principal : {0} de large ({1} hors tout − {2})",
+        "The wing sticks out more than the overall width.": "L'aile dépasse plus que la largeur hors tout.",
+        "The width on the plans is taken as the overall, wing included. Tap a length found on the plans or type it.": "La largeur des plans est prise hors tout, aile comprise. Touchez une longueur trouvée sur les plans ou entrez-la.",
         "Copy all": "Tout copier",
         "One rafter": "Un chevron",
         "Common, hip, valley, jack: lengths and cuts": "Commun, arêtier, noue, empannon : longueurs et coupes",

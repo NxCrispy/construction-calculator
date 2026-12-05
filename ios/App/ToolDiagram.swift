@@ -292,6 +292,23 @@ struct ToolField: Equatable {
     var kind: ValueInput.Kind = .length
     /// Has a sensible default: Next doesn't stop here (you can still tap it).
     var optional = false
+
+    /// Next goes past it: marked optional, or the tool uses a default when it's empty (you can still tap it).
+    var skippable: Bool {
+        if optional || Self.defaulted.contains(key) { return true }
+        if key.hasPrefix("wo."), let last = key.split(separator: ".").last { return Self.openingDefaults.contains(String(last)) }
+        return false
+    }
+    private static let defaulted: Set<String> = [
+        "stairs.lf", "stairs.uf", "stairs.max", "stairs.minrun", "stairs.target", "stairs.tt", "stairs.nosing", "stairs.landing",
+        "stairs.gap", "stairs.headroom", "stairs.minthroat", "stairs.spacing", "stairs.width", "stairs.lwidth",
+        "layout.width", "layout.sheet", "layout.first", "layout.piece",
+        "wall.spacing", "wall.width", "wall.depth", "wall.offset", "wall.tthick", "wall.bthick",
+        "cc.waste", "cc.inc", "cc.min", "cc.grav", "cc.base", "cc.embed",
+        "wp.kerf", "wp.waste", "wp.edge", "wp.hgap", "wp.vgap", "wp.sgap", "wp.et", "wp.eb", "wp.el", "wp.er", "wp.mould",
+    ]
+    /// An opening's boxes with a default: allowances, sill details, flats.
+    private static let openingDefaults: Set<String> = ["fa", "fb", "drop", "st", "run", "hpt", "hft", "tft"]
 }
 
 /// The keypad at the bottom of a tool screen: units, fractions, numbers, Next / Done.
@@ -306,7 +323,7 @@ struct ToolKeypad: View {
             let index = order.firstIndex { $0.key == edit.key }
             // Next goes to the next box still empty (skipping ones with a default); none left → Done.
             let next: ToolField? = index.flatMap { i in
-                order[(i + 1)...].first { !$0.optional && store.toolValues[$0.key] == nil }
+                order[(i + 1)...].first { !$0.skippable && store.toolValues[$0.key] == nil }
             }
             let previous: ToolField? = index.flatMap { $0 > 0 ? order[$0 - 1] : nil }
             let h: CGFloat = 46
