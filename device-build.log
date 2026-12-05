@@ -1,0 +1,793 @@
+Command line invocation:
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild -project BuildCalc.xcodeproj -scheme BuildCalc -configuration Debug -destination generic/platform=iOS -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+    CODE_SIGNING_REQUIRED = NO
+
+2026-12-05 01:52:44.467 xcodebuild[26073:67632] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'BuildCalc' in project 'BuildCalc' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/construction-calculator/construction-calculator/ios/App/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 21461cb1e17aff47b059d72e5f70244b
+Build description path: /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/XCBuildData/21461cb1e17aff47b059d72e5f70244b.xcbuilddata
+ClangStatCache /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKStatCaches.noindex/iphoneos27.1-24A94232-e829b21a6f8c9b70876ba0858053c0442866d66f27be705873c55a4609c58824.sdkstatcache
+    cd /Users/runner/work/construction-calculator/construction-calculator/BuildCalc.xcodeproj
+    /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk -o /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKStatCaches.noindex/iphoneos27.1-24A94232-e829b21a6f8c9b70876ba0858053c0442866d66f27be705873c55a4609c58824.sdkstatcache
+
+CreateBuildDirectory /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos
+    cd /Users/runner/work/construction-calculator/construction-calculator/BuildCalc.xcodeproj
+    builtin-create-build-directory /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc-cbb14a73c19ba7225fa2928f22439f01-VFS-iphoneos/all-product-headers.yaml
+    cd /Users/runner/work/construction-calculator/construction-calculator/BuildCalc.xcodeproj
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc-cbb14a73c19ba7225fa2928f22439f01-VFS-iphoneos/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphoneos
+    cd /Users/runner/work/construction-calculator/construction-calculator/BuildCalc.xcodeproj
+    builtin-create-build-directory /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphoneos
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.SwiftFileList (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc_const_extract_protocols.json (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.SwiftConstValuesFileList (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.LinkFileList (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-OutputFileMap.json (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc.hmap (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc.hmap
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc.DependencyStaticMetadataFileList (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc.DependencyMetadataFileList (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-project-headers.hmap (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-own-target-headers.hmap (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-generated-files.hmap (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-all-target-headers.hmap (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-all-non-framework-target-headers.hmap (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-DebugDylibPath-normal-arm64.txt (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-DebugDylibPath-normal-arm64.txt
+
+WriteAuxiliaryFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-DebugDylibInstallName-normal-arm64.txt (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    write-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-DebugDylibInstallName-normal-arm64.txt
+
+MkDir /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    /bin/mkdir -p /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app
+
+Ld /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/__preview.dylib normal (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0 -dynamiclib -isysroot /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk -O0 -Xlinker -no_warn_duplicate_libraries -L/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -F/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -install_name @rpath/BuildCalc.debug.dylib -Xlinker -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc_dependency_info.dat -o /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/__preview.dylib
+
+MkDir /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_output/unthinned (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    /bin/mkdir -p /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_output/unthinned
+
+MkDir /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_output/thinned (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    /bin/mkdir -p /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_output/thinned
+
+GenerateAssetSymbols /Users/runner/work/construction-calculator/construction-calculator/ios/App/Assets.xcassets (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/actool /Users/runner/work/construction-calculator/construction-calculator/ios/App/Assets.xcassets --compile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_generated_info.plist --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --minimum-deployment-target 17.0 --platform iphoneos --bundle-identifier com.thinkkey.constructioncalculator --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CpResource /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/PrivacyInfo.xcprivacy /Users/runner/work/construction-calculator/construction-calculator/ios/App/PrivacyInfo.xcprivacy (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/construction-calculator/construction-calculator/ios/App/PrivacyInfo.xcprivacy /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app
+
+CompileAssetCatalogVariant thinned /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app /Users/runner/work/construction-calculator/construction-calculator/ios/App/Assets.xcassets (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/actool /Users/runner/work/construction-calculator/construction-calculator/ios/App/Assets.xcassets --compile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --minimum-deployment-target 17.0 --platform iphoneos
+/* com.apple.actool.compilation-results */
+/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_output/thinned/AppIcon60x60@2x.png
+/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_output/thinned/AppIcon76x76@2x~ipad.png
+/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_output/thinned/Assets.car
+
+
+LinkAssetCatalog /Users/runner/work/construction-calculator/construction-calculator/ios/App/Assets.xcassets (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-linkAssetCatalog --thinned /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app --plist-output /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/AppIcon76x76@2x~ipad.png (in target 'BuildCalc' from project 'BuildCalc')
+note: Emplaced /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/Assets.car (in target 'BuildCalc' from project 'BuildCalc')
+note: Emplaced /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/AppIcon60x60@2x.png (in target 'BuildCalc' from project 'BuildCalc')
+
+ProcessInfoPlistFile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/Info.plist /Users/runner/work/construction-calculator/construction-calculator/ios/App/Info.plist (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-infoPlistUtility /Users/runner/work/construction-calculator/construction-calculator/ios/App/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/PkgInfo -expandbuildsettings -format binary -platform iphoneos -additionalcontentfile /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/assetcatalog_generated_info.plist -requiredArchitecture arm64 -o /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/Info.plist
+
+SwiftDriver BuildCalc normal arm64 com.apple.xcode.tools.swift.compiler (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftDriver -- /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name BuildCalc -Onone @/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk -target arm64-apple-ios17.0 -g -module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -F /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKStatCaches.noindex/iphoneos27.1-24A94232-e829b21a6f8c9b70876ba0858053c0442866d66f27be705873c55a4609c58824.sdkstatcache -output-file-map /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-generated-files.hmap -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-own-target-headers.hmap -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-project-headers.hmap -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/include -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-Swift.h -working-directory /Users/runner/work/construction-calculator/construction-calculator -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdarg-EQ6W0U4RJ2P6TNC0YA1MZ7UIJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdbool-CLXDGAEX15VZ4F9NNAC8YC8YK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_Builtin_float-5FSDTCM5CI2M5OJB1SBSYNQQ6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stddef-8DVZN8PSLORQIEM8IDQX82I1C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/DeveloperToolsSupport-HD5YKEPWDX5VDXXBHSOG75WT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/ptrauth-BUVUFVDIB3C988GCFS56Z1DYZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_SwiftConcurrencyShims-F0FNA0PJRQTXQB185T2XVA4RD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_AvailabilityInternal-ARL3RZ76GF76P0SXREW7T4RD5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/SwiftShims-E2N9FCMW90QDQE74F72YHZE9K.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/ptrcheck-37OH1ZL0ACTGOY2II9NAHNYR8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation1-3L4GW1LUFTJQEJ23SC3HAH86W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_Builtin_limits-34UVHOEE5LFN0CA9G42G2SXSK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/ExtensionFoundation-18YDSQND9KZN4ZBOOS7418S4L.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation2-7GT10ABJJE1GG5Y0RQIGZ69TX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/sys_types-RYZT2A2T4EQXDMYGEK5L3T3Z.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_Builtin_tgmath-BMNF21UWJNRHQ60YK6RHT53EY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdint-2SVRWYDICQVXDAP3OGRH6M0OW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/string_h-3Z7105JZTNZBPP2PV6FC47ZX0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdatomic-308AXEE8GOZNMQQA4JRXZ8Z0G.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_Builtin_intrinsics-4WTS4PAE99907S201BN9Z06J1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation3-59XIS39RZ5JZTBEU3WWWBB1XW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_Builtin_inttypes-8JS8PG2K3N3GQD6MOW4X778A9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Darwin-4A46XD4DW6QWFG1SC0YVJDXCF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/simd-F08CMY0Z1VLIBTX418PSAIKU9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/ObjectiveC-3Y31QJGMLG5WCVUCBZZOD5DB5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/MachO-CE58R8B1UGYVR70PM4DZ6E5WG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Compression-6PGXVQAAW3GHYB40Y5ZUK8SP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Spatial-1ELQFMFBY7I7BEP0WR4RLY41A.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/os_object-CQ4T22K4OI5TRQTLCK9YDXEYB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/os_workgroup-2IOT3GUTAYAOE6PCHBUB8NPGB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Dispatch-7B2250RUBRA45CI2AG08ER7CW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreFoundation-AW5XDEG3YZV1G28I5K6BU70QS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/XPC-3GG4C1LK1BUKSV6W96M8OYH5N.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/dnssd-ZZ0C9UKP9YO3FPVOFX046BK4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/os-5W3OSUEOCXVX4NGLCA1WM1BDN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreAudioTypes-5EKZT61EAHXDCWBTB5FP2ODUU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CFNetwork-A18QD9BM7KBRO8WE9UFA45KN0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Security-DYKJX3F8K3MW4PPCKBM3ZBC16.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreGraphics-DDPI7ZYTTVP99JSRV035QJ8NK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreAudio-26UF5B5SF0ZTK41OCRMENCU29.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Foundation-3DBZ5C9KOAJ38F38843HJA8T7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreText-9097A7X9G1RTEE8GR20L2GUFE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/ImageIO-3GY7TQPOGK962GIGZWDICTIYC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Accessibility-73NNY63Y0JKZMJGPZEM9CC7ZI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/UIUtilities-14Y2BFOI7LC213OWY5Q89XM1C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/IOSurface-1R65MISSGQIGJB4C4ABGQEEXG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreData-46WR6QLJ6FO6BFA1O2DLA1C1I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/OSLog-EI6K63MBWW1FAS716WQ7P7XT9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/OpenGLES-3ADEZF7ENZ1HLWQLB6H1QA3OZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/FileProvider-BQFH7S6TK4EDGI3NLWK4TF0WF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/DataDetection-DTK3PDF7LW5UBDCJGE91RIJC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreMIDI-839V6J7D4XDQ6D1TIS1BSGU45.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Metal-A10GVAXZTOGO1PCAVBEOLLLO7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/UniformTypeIdentifiers-3CVTAXWVCHVAL8WP83K8GVE1D.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Symbols-EHPV4IQ4QD7ZMJ28P77EY3RS7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/_LocationEssentials-7BJU1PANNG0LKT4LDY5DN477O.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/UserNotifications-4V6HIF4QG78WF3GZMOUI7897W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreTransferable-7XRCX40OX1CCLV2HQFESUXK3T.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreLocation-7Z6FPDN0GS40HUMERGZN9Q71L.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/AudioToolbox-C62BBUY8VX8D3UWT6PNOUCP2P.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Network-6WE59LH5SJ25K1CWZXPOONUZ9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreVideo-DIUJP0QQY742WQLB3HFDVR7X2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CloudKit-71RBCJLA9JVX6RAI0R72CORC8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreMotion-F4FS3DP0U4GR9JPJOF5BQ5Z5N.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/AVRouting-5WNJOV2YX5VVC18DLMW7SIX1H.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreImage-82ZIGEH16P1KBRXCKZ6F8U7GU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Accelerate-CQHAU4A3HL4LSBTLDL4EPSQ6W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreML-7EWKI4W40PLUF30XIVDZTNFBM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/QuartzCore-290V4YOMP3287R0CN6EQYCDHZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/CoreMedia-9JCZVU2LTRRSFW4E1J0ZSNATG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/UIKit-5OIRYEGM4CJIJBGTSX9T7VEKZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/SwiftUICore-1FVVT4J3HTTH53G0FVGGBA69E.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/AVFAudio-ED3HZB6DKIMZ1EIM5JNODWJLJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/MediaToolbox-15H6FXD4695D3T1WF7KUG8HJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Vision-55NVUMY2RPJTYHF07GHGE4XC0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/VideoToolbox-7609X8X2XPEHY8NIL96NDCCLJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/AVFoundation-2Y7RESFYM7WBHDIZ6BSBR27PI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/PDFKit-6E72N0F1IC7F60PU5OHMIQML8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/SwiftUI-B13CRYKN7L26B2AI8SBUCNMFQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/Photos-CMH31K5Q7PZ1MJN511B0GDAH0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules/PhotosUI-2WLL8F09OVSC8ASOVJGADRLOC.pcm
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ BuildCalc (in target 'BuildCalc' from project 'BuildCalc')
+
+SwiftCompile normal arm64 (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    
+
+SwiftCompile normal arm64 Compiling\ RoofMaterialsView.swift,\ RoofModel.swift,\ RoofPitch.swift,\ RoofPitchView.swift,\ RoofQuickOrder.swift,\ RoofQuickViews.swift,\ RoofShapes.swift,\ RoofSheathing.swift,\ RoofTakeoff.swift,\ RoofTrace.swift,\ RoofTrussView.swift,\ RoofTrusses.swift,\ SettingsView.swift,\ SquareCalc.swift,\ SquareView.swift,\ StairCalc.swift,\ StairsView.swift,\ StringerView.swift,\ ToolComponents.swift,\ ToolDiagram.swift,\ Tools.swift,\ ToolsView.swift,\ TrimCalc.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofMaterialsView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofModel.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofPitch.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofPitchView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofQuickOrder.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofQuickViews.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofShapes.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofSheathing.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofTakeoff.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofTrace.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofTrussView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofTrusses.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/SettingsView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/SquareCalc.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/SquareView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/StairCalc.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/StairsView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/StringerView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/ToolComponents.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/ToolDiagram.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/Tools.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/ToolsView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/TrimCalc.swift (in target 'BuildCalc' from project 'BuildCalc')
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofMaterialsView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofMaterialsView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofModel.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofModel.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofPitch.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofPitch.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofPitchView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofPitchView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofQuickOrder.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofQuickOrder.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofQuickViews.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofQuickViews.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofShapes.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofShapes.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofSheathing.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofSheathing.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofTakeoff.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofTakeoff.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofTrace.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofTrace.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofTrussView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofTrussView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofTrusses.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofTrusses.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/SettingsView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile SettingsView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/SquareCalc.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile SquareCalc.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/SquareView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile SquareView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/StairCalc.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile StairCalc.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/StairsView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile StairsView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/StringerView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile StringerView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/ToolComponents.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile ToolComponents.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/ToolDiagram.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile ToolDiagram.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/Tools.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile Tools.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/ToolsView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile ToolsView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/TrimCalc.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimCalc.swift
+
+/Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofQuickViews.swift:453:70: warning: capture of 'request' with non-Sendable type 'VNRecognizeTextRequest' in a '@Sendable' closure [#SendableClosureCaptures]
+451 |             request.recognitionLanguages = ["en-US", "fr-FR"]
+452 |             DispatchQueue.global(qos: .userInitiated).async {
+453 |                 do { try VNImageRequestHandler(cgImage: cg).perform([request]) } catch { cont.resume(returning: []) }
+    |                                                                      `- warning: capture of 'request' with non-Sendable type 'VNRecognizeTextRequest' in a '@Sendable' closure [#SendableClosureCaptures]
+454 |             }
+455 |         }
+
+/Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk/System/Library/Frameworks/Vision.framework/Headers/VNRecognizeTextRequest.h:31:12: note: class 'VNRecognizeTextRequest' does not conform to the 'Sendable' protocol
+ 29 |  */
+ 30 | API_AVAILABLE(macos(10.15), ios(13.0), tvos(13.0))
+ 31 | @interface VNRecognizeTextRequest : VNImageBasedRequest <VNRequestProgressProviding>
+    |            `- note: class 'VNRecognizeTextRequest' does not conform to the 'Sendable' protocol
+ 32 | 
+ 33 | /*!
+
+/Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofQuickViews.swift:4:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'Vision' [#AddPreconcurrencyImport]
+  2 | import PDFKit
+  3 | import PhotosUI
+  4 | import Vision
+    | `- warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'Vision' [#AddPreconcurrencyImport]
+  5 | import UniformTypeIdentifiers
+  6 | 
+
+[#AddPreconcurrencyImport]: <https://docs.swift.org/compiler/documentation/diagnostics/add-preconcurrency-import>
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+SwiftCompile normal arm64 Compiling\ BlueprintText.swift,\ Brand.swift,\ BuildCalcApp.swift,\ Calculator.swift,\ CalculatorStore.swift,\ CalculatorView.swift,\ ConcreteCalc.swift,\ ConcreteDrawing.swift,\ ConcreteView.swift,\ Engine.swift,\ EvenSpacing.swift,\ EvenSpacingView.swift,\ HistoryView.swift,\ LayoutCalc.swift,\ LayoutMarksView.swift,\ Navigation.swift,\ PerspectiveFix.swift,\ RoofBlueprintViews.swift,\ RoofBuilderView.swift,\ RoofDormers.swift,\ RoofFraming.swift,\ RoofFramingShapes.swift,\ RoofFramingView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/BlueprintText.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/Brand.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/BuildCalcApp.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/Calculator.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/CalculatorStore.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/CalculatorView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/ConcreteCalc.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/ConcreteDrawing.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/ConcreteView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/Engine.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/EvenSpacing.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/EvenSpacingView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/HistoryView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/LayoutCalc.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/LayoutMarksView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/Navigation.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/PerspectiveFix.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofBlueprintViews.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofBuilderView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofDormers.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofFraming.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofFramingShapes.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofFramingView.swift (in target 'BuildCalc' from project 'BuildCalc')
+/Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofBlueprintViews.swift:162:70: warning: capture of 'request' with non-Sendable type 'VNRecognizeTextRequest' in a '@Sendable' closure [#SendableClosureCaptures]
+160 |             request.recognitionLanguages = ["en-US", "fr-FR"]
+161 |             DispatchQueue.global(qos: .userInitiated).async {
+162 |                 do { try VNImageRequestHandler(cgImage: cg).perform([request]) } catch { cont.resume(returning: []) }
+    |                                                                      `- warning: capture of 'request' with non-Sendable type 'VNRecognizeTextRequest' in a '@Sendable' closure [#SendableClosureCaptures]
+163 |             }
+164 |         }
+
+/Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk/System/Library/Frameworks/Vision.framework/Headers/VNRecognizeTextRequest.h:31:12: note: class 'VNRecognizeTextRequest' does not conform to the 'Sendable' protocol
+ 29 |  */
+ 30 | API_AVAILABLE(macos(10.15), ios(13.0), tvos(13.0))
+ 31 | @interface VNRecognizeTextRequest : VNImageBasedRequest <VNRequestProgressProviding>
+    |            `- note: class 'VNRecognizeTextRequest' does not conform to the 'Sendable' protocol
+ 32 | 
+ 33 | /*!
+
+/Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofBlueprintViews.swift:3:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'Vision' [#AddPreconcurrencyImport]
+  1 | import SwiftUI
+  2 | import PDFKit
+  3 | import Vision
+    | `- warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'Vision' [#AddPreconcurrencyImport]
+  4 | import PhotosUI
+  5 | import UniformTypeIdentifiers
+
+[#AddPreconcurrencyImport]: <https://docs.swift.org/compiler/documentation/diagnostics/add-preconcurrency-import>
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/BlueprintText.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile BlueprintText.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/Brand.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile Brand.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/BuildCalcApp.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile BuildCalcApp.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/Calculator.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile Calculator.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/CalculatorStore.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile CalculatorStore.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/CalculatorView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile CalculatorView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/ConcreteCalc.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile ConcreteCalc.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/ConcreteDrawing.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile ConcreteDrawing.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/ConcreteView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile ConcreteView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/Engine.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile Engine.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/EvenSpacing.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile EvenSpacing.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/EvenSpacingView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile EvenSpacingView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/HistoryView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile HistoryView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/LayoutCalc.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile LayoutCalc.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/LayoutMarksView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile LayoutMarksView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/Navigation.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile Navigation.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/PerspectiveFix.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile PerspectiveFix.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofBlueprintViews.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofBlueprintViews.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofBuilderView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofBuilderView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofDormers.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofDormers.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofFraming.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofFraming.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/RoofFramingShapes.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofFramingShapes.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/RoofFramingView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile RoofFramingView.swift
+
+SwiftCompile normal arm64 Compiling\ TrimDemo.swift,\ TrimDrawing.swift,\ TrimEditorView.swift,\ TrimForms.swift,\ TrimGeometry.swift,\ TrimHomeView.swift,\ TrimModel.swift,\ TrimOrderForm.swift,\ TrimPDF.swift,\ TrimStore.swift,\ TrimText.swift,\ TrimUI.swift,\ WallFraming.swift,\ WallFramingView.swift,\ WallOpenings.swift,\ WallOpeningsView.swift,\ WallPanelCalc.swift,\ WallPanelsView.swift,\ WallProjects.swift,\ WallScheduleImport.swift,\ WindowSchedule.swift,\ WorkListView.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimDemo.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Render/TrimDrawing.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimEditorView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimForms.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/TrimGeometry.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimHomeView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/TrimModel.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Render/TrimOrderForm.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Render/TrimPDF.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimStore.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/TrimText.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimUI.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/WallFraming.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/WallFramingView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/WallOpenings.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/WallOpeningsView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/WallPanelCalc.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/WallPanelsView.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/WallProjects.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/WallScheduleImport.swift /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/WindowSchedule.swift /Users/runner/work/construction-calculator/construction-calculator/ios/App/WorkListView.swift /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'BuildCalc' from project 'BuildCalc')
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimDemo.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimDemo.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Render/TrimDrawing.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimDrawing.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimEditorView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimEditorView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimForms.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimForms.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/TrimGeometry.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimGeometry.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimHomeView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimHomeView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/TrimModel.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimModel.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Render/TrimOrderForm.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimOrderForm.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Render/TrimPDF.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimPDF.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimStore.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimStore.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/TrimText.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimText.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimUI.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile TrimUI.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/WallFraming.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile WallFraming.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/WallFramingView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile WallFramingView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/WallOpenings.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile WallOpenings.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/WallOpeningsView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile WallOpeningsView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/WallPanelCalc.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile WallPanelCalc.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/WallPanelsView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile WallPanelsView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/WallProjects.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile WallProjects.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/WallScheduleImport.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile WallScheduleImport.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/Engine/WindowSchedule.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile WindowSchedule.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/ios/App/WorkListView.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile WorkListView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-SwiftPerFileCompile GeneratedAssetSymbols.swift
+
+/Users/runner/work/construction-calculator/construction-calculator/ios/App/TrimForms.swift:215:13: warning: initialization of immutable value 's' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+213 |         let item = b.item
+214 |         let q = item.quantity
+215 |         let s = TrimOrderMath.summarize(q)
+    |             `- warning: initialization of immutable value 's' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+216 |         let f = calc.trimFormat(trims.library.settings)
+217 |         let pieces = q.tenFootPieces
+
+/Users/runner/work/construction-calculator/construction-calculator/ios/App/WallScheduleImport.swift:54:70: warning: capture of 'request' with non-Sendable type 'VNRecognizeTextRequest' in a '@Sendable' closure [#SendableClosureCaptures]
+ 52 |             request.recognitionLanguages = ["en-US", "fr-FR"]
+ 53 |             DispatchQueue.global(qos: .userInitiated).async {
+ 54 |                 do { try VNImageRequestHandler(cgImage: cg).perform([request]) } catch { cont.resume(returning: []) }
+    |                                                                      `- warning: capture of 'request' with non-Sendable type 'VNRecognizeTextRequest' in a '@Sendable' closure [#SendableClosureCaptures]
+ 55 |             }
+ 56 |         }
+
+/Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk/System/Library/Frameworks/Vision.framework/Headers/VNRecognizeTextRequest.h:31:12: note: class 'VNRecognizeTextRequest' does not conform to the 'Sendable' protocol
+ 29 |  */
+ 30 | API_AVAILABLE(macos(10.15), ios(13.0), tvos(13.0))
+ 31 | @interface VNRecognizeTextRequest : VNImageBasedRequest <VNRequestProgressProviding>
+    |            `- note: class 'VNRecognizeTextRequest' does not conform to the 'Sendable' protocol
+ 32 | 
+ 33 | /*!
+
+/Users/runner/work/construction-calculator/construction-calculator/ios/App/WallScheduleImport.swift:4:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'Vision' [#AddPreconcurrencyImport]
+  2 | import PDFKit
+  3 | import PhotosUI
+  4 | import Vision
+    | `- warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'Vision' [#AddPreconcurrencyImport]
+  5 | import UniformTypeIdentifiers
+  6 | 
+
+[#AddPreconcurrencyImport]: <https://docs.swift.org/compiler/documentation/diagnostics/add-preconcurrency-import>
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+SwiftDriverJobDiscovery normal arm64 Emitting module for BuildCalc (in target 'BuildCalc' from project 'BuildCalc')
+
+SwiftDriver\ Compilation\ Requirements BuildCalc normal arm64 com.apple.xcode.tools.swift.compiler (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name BuildCalc -Onone @/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk -target arm64-apple-ios17.0 -g -module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -F /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKStatCaches.noindex/iphoneos27.1-24A94232-e829b21a6f8c9b70876ba0858053c0442866d66f27be705873c55a4609c58824.sdkstatcache -output-file-map /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-generated-files.hmap -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-own-target-headers.hmap -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-project-headers.hmap -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/include -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-Swift.h -working-directory /Users/runner/work/construction-calculator/construction-calculator -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling BlueprintText.swift, Brand.swift, BuildCalcApp.swift, Calculator.swift, CalculatorStore.swift, CalculatorView.swift, ConcreteCalc.swift, ConcreteDrawing.swift, ConcreteView.swift, Engine.swift, EvenSpacing.swift, EvenSpacingView.swift, HistoryView.swift, LayoutCalc.swift, LayoutMarksView.swift, Navigation.swift, PerspectiveFix.swift, RoofBlueprintViews.swift, RoofBuilderView.swift, RoofDormers.swift, RoofFraming.swift, RoofFramingShapes.swift, RoofFramingView.swift (in target 'BuildCalc' from project 'BuildCalc')
+
+SwiftDriverJobDiscovery normal arm64 Compiling RoofMaterialsView.swift, RoofModel.swift, RoofPitch.swift, RoofPitchView.swift, RoofQuickOrder.swift, RoofQuickViews.swift, RoofShapes.swift, RoofSheathing.swift, RoofTakeoff.swift, RoofTrace.swift, RoofTrussView.swift, RoofTrusses.swift, SettingsView.swift, SquareCalc.swift, SquareView.swift, StairCalc.swift, StairsView.swift, StringerView.swift, ToolComponents.swift, ToolDiagram.swift, Tools.swift, ToolsView.swift, TrimCalc.swift (in target 'BuildCalc' from project 'BuildCalc')
+
+SwiftMergeGeneratedHeaders /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/BuildCalc-Swift.h /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-Swift.h (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-Swift.h -o /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/BuildCalc-Swift.h
+
+Copy /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.swiftmodule/arm64-apple-ios.swiftmodule /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.swiftmodule (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.swiftmodule /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.swiftmodule/arm64-apple-ios.swiftmodule
+
+Copy /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.swiftmodule/arm64-apple-ios.swiftdoc /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.swiftdoc (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.swiftdoc /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.swiftmodule/arm64-apple-ios.swiftdoc
+
+Copy /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.swiftmodule/arm64-apple-ios.abi.json /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.abi.json (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.abi.json /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.swiftmodule/arm64-apple-ios.abi.json
+
+Copy /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.swiftsourceinfo (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.swiftsourceinfo /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling TrimDemo.swift, TrimDrawing.swift, TrimEditorView.swift, TrimForms.swift, TrimGeometry.swift, TrimHomeView.swift, TrimModel.swift, TrimOrderForm.swift, TrimPDF.swift, TrimStore.swift, TrimText.swift, TrimUI.swift, WallFraming.swift, WallFramingView.swift, WallOpenings.swift, WallOpeningsView.swift, WallPanelCalc.swift, WallPanelsView.swift, WallProjects.swift, WallScheduleImport.swift, WindowSchedule.swift, WorkListView.swift, GeneratedAssetSymbols.swift (in target 'BuildCalc' from project 'BuildCalc')
+
+SwiftDriver\ Compilation BuildCalc normal arm64 com.apple.xcode.tools.swift.compiler (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-Swift-Compilation -- /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name BuildCalc -Onone @/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk -target arm64-apple-ios17.0 -g -module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -F /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKStatCaches.noindex/iphoneos27.1-24A94232-e829b21a6f8c9b70876ba0858053c0442866d66f27be705873c55a4609c58824.sdkstatcache -output-file-map /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-generated-files.hmap -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-own-target-headers.hmap -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-project-headers.hmap -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/include -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc-Swift.h -working-directory /Users/runner/work/construction-calculator/construction-calculator -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/BuildCalc.debug.dylib normal (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0 -dynamiclib -isysroot /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk -O0 -Xlinker -no_warn_duplicate_libraries -L/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphoneos -L/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -F/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphoneos -F/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -filelist /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.LinkFileList -install_name @rpath/BuildCalc.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.swiftmodule -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -o /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/BuildCalc.debug.dylib
+
+ConstructStubExecutorLinkFileList /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-ExecutorLinkFileList-normal-arm64.txt (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    construct-stub-executor-link-file-list /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/BuildCalc.debug.dylib /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'BuildCalc' from project 'BuildCalc')
+
+Ld /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/BuildCalc normal (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0 -isysroot /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk -O0 -Xlinker -no_warn_duplicate_libraries -L/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -F/Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos -Xlinker -rpath -Xlinker @executable_path -Xlinker -rpath -Xlinker @executable_path/Frameworks -rdynamic -Xlinker -no_deduplicate -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc-ExecutorLinkFileList-normal-arm64.txt /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/BuildCalc.debug.dylib -o /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/BuildCalc
+
+CopySwiftLibs /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/BuildCalc.debug.dylib --scan-folder /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/Frameworks --scan-folder /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/PlugIns --scan-folder /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/SystemExtensions --scan-folder /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/Extensions --platform iphoneos --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.1.266.1.PlJvuF/Metal.xctoolchain --toolchain /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.1.266.1.PlJvuF/Metal.xctoolchain --module-name BuildCalc --sdk-root /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk --xcode-version 27A9275 --platform-family iOS --deployment-target 17.0 --bundle-identifier com.thinkkey.constructioncalculator --output /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app --target-triple arm64-apple-ios17.0 --binary-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/BuildCalc --dependency-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc_dependency_info.dat --stringsdata-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.SwiftFileList --metadata-file-list /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/Objects-normal/arm64/BuildCalc.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-05 01:54:17.427 appintentsmetadataprocessor[29390:75154] Starting appintentsmetadataprocessor export
+2026-12-05 01:54:17.436 appintentsmetadataprocessor[29390:75154] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+AppIntentsSSUTraining (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/Info.plist --temp-dir-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/ssu --bundle-id com.thinkkey.constructioncalculator --product-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app --extracted-metadata-path /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/Metadata.appintents --metadata-file-list /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/BuildCalc.build/Debug-iphoneos/BuildCalc.build/BuildCalc.DependencyMetadataFileList --source-file /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app/Info.plist --archive-ssu-assets
+2026-12-05 01:54:17.500 appintentsnltrainingprocessor[29391:75158] Parsing options for appintentsnltrainingprocessor
+2026-12-05 01:54:17.501 appintentsnltrainingprocessor[29391:75158] Starting AppIntents SSU YAML Generation
+2026-12-05 01:54:17.502 appintentsnltrainingprocessor[29391:75158] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-RegisterExecutionPolicyException /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app
+
+Validate /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    builtin-validationUtility /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app (in target 'BuildCalc' from project 'BuildCalc')
+    cd /Users/runner/work/construction-calculator/construction-calculator
+    /usr/bin/touch -c /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Products/Debug-iphoneos/BuildCalc.app
+
+PruneExplicitPrecompiledModules /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/construction-calculator/construction-calculator/build/DerivedData/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+** BUILD SUCCEEDED **
+

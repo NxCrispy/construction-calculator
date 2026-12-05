@@ -1,0 +1,807 @@
+OK  5 ft 7 3/8 in + 2 ft 4 1/2 in = 7 ft 11 7/8 in  (expected 7 ft 11 7/8 in)
+OK  5 ft 7 3/8 in = 1711.3 mm  (expected 1711.3 mm)
+OK  25.4 mm = 1 in  (expected 1 in)
+OK  1 m = 3 ft 3 3/8 in  (expected 3 ft 3 3/8 in)
+OK  10 ft ÷ 16 in = 7.5  (expected 7.5)
+OK  12 ft × 10 ft = 120 ft²  (expected 120 ft²)
+OK  10 ft × 10 ft × 4 in = 1.23 yd³  (expected 1.23 yd³)
+OK  3 m × 4 m × 10 cm = 1.2 m³  (expected 1.2 m³)
+OK  3/8 + 1/4 = 5/8  (expected 5/8)
+OK  5 ft + 2 = 7 ft  (expected 7 ft)
+OK  5 ft 3 in + 2 = 5 ft 5 in  (expected 5 ft 5 in)
+OK  2 + 5 ft = 7 ft  (expected 7 ft)
+OK  5 ft 6 = 5 ft 6 in  (expected 5 ft 6 in)
+OK  2 m 50 = 2.5 m  (expected 2.5 m)
+OK  7 in 3/8 = 7 3/8 in  (expected 7 3/8 in)
+OK  − 3 in + 1 in = -2 in  (expected -2 in)
+OK  8 ft × 3 = 24 ft  (expected 24 ft)
+OK  10 in ÷ 3 = 3 5/16 in  (expected 3 5/16 in)
+OK  15.99 in = 1 ft 4 in  (expected 1 ft 4 in)
+OK  100 mm + 2 in = 150.8 mm  (expected 150.8 mm)
+OK  3 × − 2 = -6  (expected -6)
+OK  1 in × 1 in × 1 in × 1 in = ERR  (expected ERR)
+OK  5 ÷ 2 ft = ERR  (expected ERR)
+OK  5 ft ÷ 0 = ERR  (expected ERR)
+OK  12 ft × 10 ft + 3 ft = ERR  (expected ERR)
+OK  5 + = ERR  (expected ERR)
+OK  3/0 = ERR  (expected ERR)
+OK  ( 5 ft + 3 in ) × 2 = 10 ft 6 in  (expected 10 ft 6 in)
+OK  √ ( 12 ft × 10 ft ) = 10 ft 11 7/16 in  (expected 10 ft 11 7/16 in)
+OK  3 ft ² = 9 ft²  (expected 9 ft²)
+OK  2 ^ 10 = 1024  (expected 1024)
+OK  3 ft ^ 3 = 1 yd³  (expected 1 yd³)
+OK  π × 2 ft ² = 12.57 ft²  (expected 12.57 ft²)
+OK  100 ft + 10 % = 110 ft  (expected 110 ft)
+OK  100 ft − 10 % = 90 ft  (expected 90 ft)
+OK  200 × 15 % = 30  (expected 30)
+OK  50 % = 0.5  (expected 0.5)
+OK  − 2 ^ 2 = -4  (expected -4)
+OK  2 ( 3 + 4 ) = 14  (expected 14)
+OK  ( 2 + 3 = 5  (expected 5)
+OK  √ 9 + 7 = 10  (expected 10)
+OK  2 π = 6.283185  (expected 6.283185)
+OK  4 ^ 0.5 = 2  (expected 2)
+OK  ( 10 ft + 2 ) × 3 = 36 ft  (expected 36 ft)
+OK  12 ft × 10 ft + 10 % = 132 ft²  (expected 132 ft²)
+OK  2 ^ − 1 = 0.5  (expected 0.5)
+OK  √ 2 ft = ERR  (expected ERR)
+OK  2 ft ^ 0.5 = ERR  (expected ERR)
+OK  1 ft ^ 4 = ERR  (expected ERR)
+OK  2 ) = ERR  (expected ERR)
+OK  √ − 4 = ERR  (expected ERR)
+OK  rounded values are marked approximate
+OK  precision setting is used
+OK  equals shows a result
+OK  keypad entry 5 ft 7 3/8 in + 2 ft
+OK  result saved to history
+OK  unit key after = converts the answer
+OK  continuing from an answer saves a second entry
+OK  the new entry remembers the step it came from
+OK  full working has both steps
+OK  using an answer from history keeps its working
+OK  edit puts the calculation back on screen
+OK  fix: 6+6+6+6+7+6+6+6+6 = 55
+OK  fix: tapping the 7 opens the calculation with the 7 picked
+OK  fix: typing replaces the 7, live answer 54
+OK  fix: = corrects the saved entry, no new one
+OK  fix: + changed to −
+OK  fix: first key replaces, next keys add (12)
+OK  fix: backspace on an empty number removes it with its sign
+OK  fix: removing the number lets go
+OK  fix: unit added to a picked number
+OK  fix: another key just lets go
+OK  paste: 7' 3 1/2"
+OK  paste: 12 ft - 3 1/2 in
+OK  paste: 2435.2 mm
+OK  paste: a plain number
+OK  paste: 3/8 in
+OK  paste: French pi / po
+OK  paste: text that isn't a measurement
+OK  box: 12 ft − 3 1/2 in = 140 1/2 in
+OK  tapping a second fraction replaces the first
+OK  backspace removes the fraction cleanly
+OK  space key: 1 5/16 typed as said
+OK  space key: no second space
+OK  slash key: 15/16
+OK  space key: not after a decimal
+OK  space key: backspace takes it off
+OK  typing metric shows areas in m²
+OK  errors don't go into history
+OK  metric shows under a feet answer
+OK  ⇄ switches the answer to metric
+OK  ⇄ switches back to feet-inches
+OK  mm shows the answer in mm
+OK  then in switches it to inches
+OK  then ft adds feet: feet and inches
+OK  turning off in leaves decimal feet
+OK  tapping the last unit takes it off: 10 ft → 10
+OK  and tapping it again puts it back: 10 ft
+OK  cm then mm shows cm and mm
+OK  10 ft = 304 cm 8 mm
+OK  ⇄ goes back to the last imperial choice
+OK  ⇄ goes back to the last metric choice
+OK  5' 7 3/8" = 171 cm 1.3 mm
+OK  ans clears and puts in just the last answer
+OK  keep working from it: × 2 = 20 ft
+OK  the working behind the answer is kept
+OK  ans after + adds the last answer into the calculation
+OK  20 ft + ans = 40 ft
+OK  23 then in → 23 in
+OK  ans brings back 23 in
+OK  23 in + 1 ft = 35 in
+OK  tap in twice: 23 → 23 in → 23
+OK  typing: 8 in, tap in again → 8
+OK  marks: 5' 7 3/8"
+OK  marks: 5'
+OK  marks: 25"
+OK  marks in the calculation
+OK  keypad √(12 ft × 10 ft)
+OK  brackets display neatly
+OK  x² after = keeps working from the answer
+OK  ) without ( is ignored
+OK  % can't be typed twice
+OK  live answer shows for %
+OK  stairs: 108 in rise → 14 risers of 7.71 in
+OK  stairs: run, stringer, angle
+OK  stairs with a landing
+OK  shared trim grid
+OK  stairs: warns over max riser
+OK  pitch: 6/12
+OK  pitch: from 45°
+OK  diagonal 3-4-5
+OK  missing side
+OK  out of square by 1/4 in
+OK  layout: 16 in OC on 8 ft
+OK  even spacing: 18 pieces, 93.7 mm gaps
+OK  rake wall
+OK  rake marks land on stud edges
+OK  rake long points, high side right
+OK  rake long points, high side left
+OK  concrete slab: 1.36 yd³, 62 bags
+OK  concrete holes: 12.57 ft³, 28 bags
+OK  wall panels 1 2 1
+OK  panel pattern
+— Trim Designer —
+OK  trim: straight strip
+OK  trim: L profile corners
+OK  trim: Z profile, opposite bend directions
+OK  trim: U channel closes level
+OK  trim: J channel
+OK  trim: parapet cap has hems at both ends
+OK  trim: closed hem folds inward, tight (one thickness)
+OK  trim: closed hem touching its flange is not a self-intersection
+OK  trim: 92° included = 88° from flat
+OK  trim: acute 30° bend
+OK  trim: obtuse 150° bend, clockwise
+OK  trim: multiple custom bends
+OK  trim: outside → centreline → inside
+OK  trim: inside 2" = outside 2.032" at 0.032"
+OK  trim: tangent length = outside − (R + T)·tan(θ/2)
+OK  trim: angled section projections
+OK  trim: edit length, start anchored
+OK  trim: edit length, end anchored
+OK  trim: change an angle
+OK  trim: change an angle keeping the far side
+OK  trim: add sections at both ends
+OK  trim: split a section
+OK  trim: delete closes the gap, directions kept
+OK  trim: insert a section
+OK  trim finish: mirror keeps the finished surface (L flashing)
+OK  trim finish: rotate (L flashing)
+OK  trim finish: reverse keeps the same side (L flashing)
+OK  trim finish: switch face moves it (L flashing)
+OK  trim finish: mirror twice is the original (L flashing)
+OK  trim: reverse walks the same shape (L flashing)
+OK  trim finish: mirror keeps the finished surface (Z flashing)
+OK  trim finish: rotate (Z flashing)
+OK  trim finish: reverse keeps the same side (Z flashing)
+OK  trim finish: switch face moves it (Z flashing)
+OK  trim finish: mirror twice is the original (Z flashing)
+OK  trim: reverse walks the same shape (Z flashing)
+OK  trim finish: mirror keeps the finished surface (Parapet cap)
+OK  trim finish: rotate (Parapet cap)
+OK  trim finish: reverse keeps the same side (Parapet cap)
+OK  trim finish: switch face moves it (Parapet cap)
+OK  trim finish: mirror twice is the original (Parapet cap)
+OK  trim: reverse walks the same shape (Parapet cap)
+OK  trim finish: mirror keeps the finished surface (Hat channel)
+OK  trim finish: rotate (Hat channel)
+OK  trim finish: reverse keeps the same side (Hat channel)
+OK  trim finish: switch face moves it (Hat channel)
+OK  trim finish: mirror twice is the original (Hat channel)
+OK  trim: reverse walks the same shape (Hat channel)
+OK  trim finish: mirror keeps the finished surface (Window sill flashing)
+OK  trim finish: rotate (Window sill flashing)
+OK  trim finish: reverse keeps the same side (Window sill flashing)
+OK  trim finish: switch face moves it (Window sill flashing)
+OK  trim finish: mirror twice is the original (Window sill flashing)
+OK  trim: reverse walks the same shape (Window sill flashing)
+OK  trim: reverse keeps hems folding the same way
+OK  trim: open hem opening = gap + thickness
+OK  trim: angled return
+OK  trim: double fold
+OK  trim: hem at the start folds toward face A
+OK  trim: self-intersecting profile found
+OK  trim: crossing profile is invalid
+OK  trim: complete trim is ready for quotation
+OK  trim: no finished face → review required
+OK  trim: zero-length section → invalid
+OK  trim: negative length points at its section
+OK  trim: negative angle → invalid
+OK  trim: overlap longer than pieces → invalid
+OK  trim: short flange against shop minimum
+OK  trim fab: BA, OSSB, BD
+OK  trim fab: developed width from outside flanges
+OK  trim fab: estimate from the drawn profile
+OK  trim fab: same flat width from inside dimensions
+OK  trim fab: same flat width from centerline dimensions
+OK  trim fab: same flat width from tangent dimensions
+OK  trim fab: no estimate without a K-factor
+OK  trim fold: points are finite
+OK  trim fold: second layer comes back down beside the first
+OK  trim fold: the two layers are parallel
+OK  trim fold: drawn with a round end
+OK  trim fold: doubled layers don't count as crossing
+OK  trim fold: a 0° (folded) bend is valid
+OK  trim fold: flat width is sensible (14.04407962062175)
+OK  trim fab: closed hem needs a shop hem allowance
+OK  trim order: 12 × 10' with 2" overlap = 118' 2" installed
+OK  trim order: coverage shown as 118 ft 2 in
+OK  trim order: mixed piece lengths
+OK  trim order: separate runs don't share overlaps
+OK  trim order: zero quantity
+OK  trim order: coverage → 9 stock pieces
+OK  trim order: linear footage with 10% waste
+OK  trim parse: 2"
+OK  trim parse: 1 1/4"
+OK  trim parse: 3/8"
+OK  trim parse: 2 7/16"
+OK  trim parse: 3' 6 1/2"
+OK  trim parse: 3'-6"
+OK  trim parse: 45 mm
+OK  trim parse: 0.032"
+OK  trim parse: 0,032 po
+OK  trim parse: 1.2 m
+OK  trim parse: 12cm
+OK  trim parse: 5 pi 2 po
+OK  trim parse: 7
+OK  trim parse: bare number in metric is mm
+OK  trim parse: rejects bad input
+OK  trim format: 1/16
+OK  trim format: rounds only for display (1/8)
+OK  trim format: 1/64
+OK  trim format: decimal inches
+OK  trim format: mm
+OK  trim format: French thickness
+OK  trim format: French linear feet
+OK  trim format: linear feet
+OK  trim units: switching display units doesn't change stored values
+OK  trim units: stored lengths are never rounded
+OK  trim text: French colour names
+OK  trim text: arguments
+OK  trim save: library round-trips
+OK  trim save: change fingerprint
+OK  trim: 0° corner merges two sections
+OK  gauge: steel 26 ga = 0.0217", 24 ga = 0.0276"
+OK  gauge: aluminum chart
+OK  gauge: worked out from thickness only when it matches
+OK  gauge: copper has no gauge chart
+OK  gauge: label
+OK  trim save: old orders open
+OK  trim: flat length adds the sections and the hem
+OK  trim: hiding a measurement keeps the flat length
+OK  trim save: old sections open
+OK  trim save: hidden measurements are kept
+OK  trim save: old sections open without vents
+OK  trim save: vented section is kept
+OK  trim: venting doesn't change the flat length
+OK  vent: whole section by default
+OK  vent: 15 in centred on 24 in
+OK  vent: wider than the section means the whole section
+OK  vent: band from 3 in to 18 in
+OK  vent: dragged out to both ends = whole section
+OK  vent: type and hole spec are saved
+OK  profiles: all built-ins shown by default
+OK  profiles: hidden built-in stays hidden
+OK  profiles: older library opens
+OK  wall A: rise, angle, pitch, profile
+OK  wall A: 12 studs (2 end + 10 regular)
+OK  wall A: marks 0, 15 1/4, 31 1/4 (stud edges, centres on 16s)
+OK  wall A: angle-adjusted plate deduction 4.530458
+OK  wall A: low end stud short 115.469542, long 115.683828
+OK  wall A: long − short = 0.214286
+OK  wall A: 2.285714 between regular studs
+OK  wall A: rising right, long point right, 8.13° from square
+OK  wall A: reversed, long point left, same lengths mirrored
+OK  wall A: low height from high height and pitch
+OK  wall A: pitch from angle
+OK  wall A: area = length × average height
+OK  wall B: peak at 144, runs 144 / 144
+OK  wall B: both 26.565°, 6:12
+OK  wall B: both sections 160.996894
+OK  wall B: the stud under the peak is a special cut
+OK  wall B: cut direction changes at the peak
+OK  wall B: peak from pitch
+OK  wall C: runs and rises
+OK  wall C: 6:12 and 9:12, independent angles
+OK  wall C: right section 120
+OK  wall C: spacing doesn't restart at the peak
+OK  wall C: mirror reverses the peak position
+OK  wall D: 288 long, transitions at 72 and 168
+OK  wall D: 8:12, flat, 3.6:12 down
+OK  wall D: flat-section studs are square cut
+OK  wall D: at 16 in OC no stud sits on a slope change
+OK  wall D: a stud on a slope change is a special cut
+OK  wall D: plate joint sits past the profile point (offset lines meet at 72.9)
+OK  wall D: area by trapezoids
+OK  wall: flat wall, square cuts, 96 − 4 1/2
+OK  wall: double end studs, no overlap
+OK  wall: layout from the right
+OK  wall: clear stud heights aren't reduced again
+OK  wall: spacing under the stud width
+OK  wall: too short for end studs
+OK  wall: plates thicker than the wall
+OK  wall: zero-length section rejected
+OK  wall: very steep slope flagged, no bad numbers
+OK  wall: valley stud is a special cut
+OK  wall A: plates 168 bottom, 2 × 169.705627 top
+OK  wall B: top plates plumb at the peak
+OK  wall C: unequal mitre worked out
+OK  wall A: linear footage from the same studs and plates
+OK  wall: metric conversion of the same length
+OK  openings: 60 × 48 + 1 1/4 → 61 1/4 × 49 1/4
+OK  openings: width and height clearances apart
+OK  openings: exact rough opening never gets clearance
+OK  openings: header 105 / 97 3/4, head 96 1/4, sill 47
+OK  openings: kings 103 1/2
+OK  openings: jacks 96 1/4, both touch the header
+OK  openings: header plies 64 1/4 over both jacks
+OK  openings: head flat 61 1/4, strictly between the jacks
+OK  openings: the flat never sits on a jack
+OK  openings: sill 61 1/4
+OK  openings: four lower cripples, 44 square
+OK  openings: cripples on the wall grid, edges 47 1/4, 63 1/4, 79 1/4, 95 1/4
+OK  openings: no upper cripples with the header against the plates
+OK  openings: no full studs through the opening
+OK  openings: head 84 → header 85 1/2, jack 84
+OK  openings: upper cripples 12 1/4 on the grid
+OK  openings: sill 34 3/4, cripples 31 3/4
+OK  openings: no flat → jack 1 1/2 shorter, cripple 1 1/2 longer
+OK  openings: maximum height rises by the flat
+OK  openings: raised header, jacks still 96 1/4, infill 12 1/4
+OK  openings: infill from the head flat to the header, on the grid
+OK  openings: a fixed head above a fixed header is a conflict, not moved
+OK  openings: header pushed into the plates flagged
+OK  openings: layout from the right, cripples at 38, 54, 70, 86
+OK  openings: carried-over layout
+OK  openings: moved opening, same grid
+OK  openings: header and sill changes don't move cripples
+OK  openings: 12.0 in grid → [48.0, 60.0, 72.0, 84.0, 96.0]
+OK  openings: 19.2 in grid → [38.4, 57.6, 76.8, 96.0]
+OK  openings: 24.0 in grid → [48.0, 72.0, 96.0]
+OK  openings: 20.0 in grid → [40.0, 60.0, 80.0]
+OK  openings: a mark beside the king is flagged, not moved
+OK  openings: support added beside the king only when asked
+OK  openings: a mark inside the king isn't a collision
+OK  openings: 3/8 drop → LP 44 interior, SP 43 5/8 exterior, 3.90°
+OK  openings: RO kept at the high point, 49 5/8 outside, width and header unchanged
+OK  openings: mirrored layout still drains outward
+OK  openings: no inward slope
+OK  openings: 3/8 over 3 1/2 → 6.12°
+OK  openings: rigid board uses t ÷ cos θ
+OK  openings: tapered shim method, square cripples
+OK  openings: low-edge sill elevation → high edge + drop
+OK  openings: sloped sill only on exterior walls
+OK  openings: double sill → 42 1/2
+OK  openings: two jacks left, two kings right
+OK  openings: two bottom plates
+OK  openings: door from the subfloor, no sill
+OK  openings: door on the plate
+OK  openings: overlapping openings flagged
+OK  openings: rake wall, header against the low side
+OK  openings: rake wall cripples and kings cut to the slope
+OK  openings: quick opening without layout → cripple length, count unknown
+OK  openings: quick opening with the layout reference
+OK  openings: studs, plates and headers ordered apart
+OK  openings: one header line per ply
+OK  openings: the saw kerf is counted
+OK  openings: sheathing by columns, the opening doesn't take a sheet off
+OK  openings: cut list, drawing and totals from the same pieces
+OK  openings: plate marks for jacks and cripples
+OK  openings: save and reload
+OK  openings: W01, W02, D01 tags
+OK  openings: no openings, same wall
+OK  schedule: six openings, W01 seen twice counted once
+OK  schedule: W01 actual unit 60 × 48
+OK  schedule: W02 rough opening 36 1/2 × 48 1/2
+OK  schedule: a different size for the same tag is a conflict
+OK  schedule: 3050 is nominal, never a rough opening
+OK  schedule: quantity 2, size type not stated
+OK  schedule: door 3'-0" × 6'-8" in inches
+OK  schedule: bare 1524 × 1219 read as mm, flagged
+OK  schedule: keeps the literal text and page
+OK  schedule: a rough opening schedule heading applies to its rows
+OK  schedule: no invented openings
+OK  brief: pitch, angle and percent convert
+OK  brief: 12 ft run at 6/12
+OK  brief: 18 in tail
+OK  brief: regular hip run, rise, length, angle
+OK  brief: jack interval 17.888544 in
+OK  brief: 24 × 40 at 6/12 → 1,073.312629 ft²
+OK  brief: 34 sheets minimum, 37 at 10%, 37 bundles
+OK  brief: 36 bundles at 3 per square
+OK  brief: 30 × 40, 12 in overhang → 1,502.637681 ft²
+OK  brief: 47 sheets minimum, 52 at 10%, 52 bundles
+OK  brief: 50 bundles at 3 per square, 67 at 4
+OK  brief: 50 sheets → 50 bundles, 48 at 33 1/3 ft²
+OK  brief: a sloped area isn't multiplied again
+OK  brief: a plan area gets the pitch
+OK  brief: a plan area needs the pitch
+OK  brief: no area without a width
+OK  brief: pitch 0 is flat
+OK  plan: roof plan and floor plan pages
+OK  plan: 40'-0" × 30'-0", 6/12, 12" overhang from the roof plan
+OK  plan: keeps the source text
+OK  plan: same answer as typing it in
+OK  plan: different overall lengths are a conflict, not averaged
+OK  plan: missing pitch asked for, not guessed
+OK  plan: no rotated text → review
+OK  brief: L or T footprint with overhang
+OK  brief: a wing wider than the main length is refused
+OK  brief: a steeper wing
+OK  plan: wing lengths offered once each, overall kept
+OK  plan: NTS noticed
+OK  concrete A: net 1.179868608 m³
+OK  concrete A: with waste 1.2978554688 m³ / 1.6975 yd³
+OK  concrete A: 93 bags of 30 kg at 14 L
+OK  concrete B: 3.6 m³, 3.96 with waste
+OK  concrete C: pier 0.188495559 m³
+OK  concrete D: 17 m² footprint, 5.1 m³
+OK  concrete D: same from inside and centreline
+OK  concrete E: 519.111 ft³ from every reference
+OK  concrete F: 5 − 0.2 = 4.8 m³
+OK  concrete G: solid stairs 20.833 ft³
+OK  concrete H: 8.333 + 4.167 = 12.5 ft³
+OK  concrete I: 200 + 168.296 = 368.296 ft³ (corners once)
+OK  concrete I: two selected edges only
+OK  concrete I: footing must be deeper than the slab
+OK  concrete J: 3.75 m², 1.125 m³
+OK  concrete J: overlap uses the deepest strip once
+OK  concrete K: 3 m³ net, 3.3 to order
+OK  concrete L: 8.42 → 8.50
+OK  concrete L: exact boundaries don't add an increment
+OK  concrete L: supplier minimum
+OK  concrete L: 3 loads, last 2.5
+OK  concrete: missing value
+OK  concrete: zero rejected
+OK  concrete: quantity 0 rejected
+OK  concrete: quantity multiplies
+OK  concrete: L cut-out too big
+OK  concrete: L-shaped slab
+OK  concrete: triangle uses perpendicular height
+OK  concrete: average thickness
+OK  concrete: overlapping openings come off once
+OK  concrete: opening past the edge
+OK  concrete: tapered pad with equal ends is a box
+OK  concrete: frustum with equal ends is a cylinder
+OK  concrete: post hole minus gravel and embedded post
+OK  concrete: post deeper than the concrete
+OK  concrete: treads vs risers
+OK  concrete: steps over fill use less than solid
+OK  concrete: solid landing at full height
+OK  concrete: stepped footing
+OK  concrete: tapered wall
+OK  concrete: unit round trips
+OK  concrete: L walls, corner once, any reference
+OK  concrete: U walls, two corners
+OK  concrete: wall shorter than its corner
+OK  panels A: 22.8, 68.4, 22.8
+OK  panels A: 72 high, 3 frames, 12 pieces
+OK  panels A: 55 linear feet
+OK  panels A: miters, long point
+OK  panels A: positions close at the right margin
+OK  panels A: moulding doesn't shrink the outside
+OK  panels: moulding too wide
+OK  panels: margins too big
+OK  panels: unequal margins, 2 over 3, rows 3:1
+OK  panels B: 6 openings 44 × 43 1/2
+OK  panels B: 3 rails at 144, 8 stiles at 43 1/2
+OK  panels B: 65 linear feet
+OK  panels B: stiles continuous
+OK  panels B: baseboard replaces the bottom rail
+OK  panels: different rail and stile widths
+OK  panels: trim too wide
+OK  board and batten: 7 spaces at 17 1/7 clear
+OK  board and batten: 8 battens 87 long
+OK  board and batten: 6 spaces, no side battens
+OK  slats: equal gaps, closest count
+OK  slats: last gap equals the others
+OK  slats: flush with both edges
+OK  slats: half gaps at the edges
+OK  slats: too many
+OK  stock: 3 rails + 8 stiles on 12 ft boards = 6
+OK  stock: rails longer than 8 ft are flagged
+OK  stock: fewest boards, not just longest first
+OK  stock: every cut placed once
+OK  stock: the saw kerf counts
+OK  panels: seven frames close exactly at the margin
+OK  roof: 12' run 6/12 → 6' rise, 26.565°, 13' 5"
+OK  roof: 24' span → 12' run, 6' rise
+OK  roof: 12/12 → 45°, 16' 11 5/8"
+OK  roof: 3000 mm run 4/12 → 1000 mm, 3162.278 mm
+OK  roof: 480 run 336 rise → 8.4/12, 34.992°, 585.915
+OK  roof: 18" overhang → 20 1/8" tail, 15' 1 1/8" total
+OK  roof: 0/12 is flat, 12' long
+OK  roof: angle and run
+OK  roof: pitch and rise → run
+OK  roof: cut angles 63.435° and 26.565°
+OK  roof: ridge board deduction
+OK  roof: fractional pitch 8 1/2
+OK  roof: zero run
+OK  roof: zero pitch and rise
+OK  roof: 90° refused
+OK  roof: ridge too thick
+OK  roof: pitch only converts, no lengths
+OK  roof: steeper than 12/12
+OK  roof model: gable builds
+OK  roof model: 960 ft² footprint
+OK  roof model: gable 1,073.312629 ft²
+OK  roof model: 40' ridge, 80' of eaves
+OK  roof model: 4 rakes of 13.416408'
+OK  roof model: common rafter 13.416408', 26.565051°
+OK  roof model: 6' rise
+OK  roof materials: 34 sheets minimum, 37 with 10%
+OK  roof materials: 36 bundles at 3 / square + 10%
+OK  roof materials: starter and caps only when their coverage is given
+OK  roof materials: starter and caps counted apart from field shingles
+OK  roof materials: drip edge 16 pieces
+OK  roof model: area with overhangs
+OK  roof model: area to the wall lines unchanged
+OK  roof model: rafter + 18" tail = 15.093459'
+OK  roof model: unequal pitches meet 16' in, 8' up
+OK  roof model: unequal-pitch area
+OK  roof model: different plate heights
+OK  roof model: impossible plate difference refused
+OK  roof model: regular hip rafter
+OK  roof model: hip ridge 16'
+OK  roof model: hip area = plan × 1.118034
+OK  roof model: 4 hips of 18', 128' of eaves
+OK  roof model: hip has 4 planes, 9 edges
+OK  roof model: hip entered sideways
+OK  roof model: hip overhang area
+OK  roof model: pyramid
+OK  roof model: pyramid hip
+OK  roof model: flat roof = plan area
+OK  roof model: very steep 24/12
+OK  roof model: fractional pitch 4 1/2
+OK  roof model: metric gable m²
+OK  roof model: pitch from wall heights 2/12
+OK  roof model: shed from walls area
+OK  roof model: shed rafter over the walls
+OK  roof model: back wall lower than the front refused
+OK  roof model: shed waits for both heights
+OK  roof model: nothing entered
+OK  roof model: zero width
+OK  roof model: flat gable refused
+OK  roof model: negative overhang
+OK  roof model: project saves and reopens
+OK  framing: birdsmouth heel and HAP
+OK  framing: wood left over the notch
+OK  framing: plumb and level cuts from square
+OK  framing: rafter + tail 15.093459' (spec)
+OK  framing: sloped tail 20.124612" (spec)
+OK  framing: ridge deduction half the ridge, along the slope
+OK  framing: board long point to long point
+OK  framing: common has no issues
+OK  framing: drawn board as long as the cut length
+OK  framing: regular hip (spec)
+OK  framing: hip short ½ the ridge's 45° thickness
+OK  framing: hip backing 18.43°, drop 0.265"
+OK  framing: hip double cheek 43.31°
+OK  framing: dropped hip sits lower by the drop
+OK  framing: backed hip at common HAP
+OK  framing: jack steps 17.8885"
+OK  framing: jack short ½ the hip's 45° thickness
+OK  framing: jack cheek 41.81°
+OK  framing: shed high-wall seat
+OK  framing: shed runs past the high wall
+OK  framing: impossible notch
+OK  framing: notch over the approved limit
+OK  framing: gable 62 commons, 40' ridge
+OK  framing: fly rafters on gable overhangs
+OK  framing: hip 4 hips, 64 jacks, 28 commons, 16' ridge
+OK  framing: J01 is the longest jack
+OK  framing: jacks grouped by length and hand, 4 each
+OK  framing: left and right jacks apart
+OK  framing: every piece in the cut list once
+OK  framing: stock packing, nothing spliced
+OK  framing: detail saves
+OK  sheathing: 8 full + 2 halves = 9 sheets
+OK  sheathing: every end joint on a rafter
+OK  sheathing: pieces cover the plane exactly
+OK  sheathing: gaps and kerf, still 9 sheets
+OK  sheathing: hip pieces cover the roof exactly
+OK  sheathing: hip joints on rafters at 16"
+OK  sheathing: hip sheets at least the area minimum, offcuts reused
+OK  sheathing: joints off the rafters flagged
+OK  sheathing: slanted ends share a sheet turned end for end
+OK  sheathing: too wide to share
+OK  sheathing: triangles from two planes share a sheet
+OK  sheathing: a piece slanted both ends pairs too
+OK  metal: 8 panels of 12'
+OK  metal: 12' runs in two 75" panels with a 6" lap
+OK  metal: hip end panel cut to the hip line
+OK  takeoff: 37 sheets, 36 bundles
+OK  takeoff: underlayment 5 rolls (3' × 100', 4" head lap, 6" end lap)
+OK  takeoff: ice & water 3' up both eaves, 2 rolls
+OK  takeoff: ridge vent 40' less 6" each end, 4' pieces
+OK  takeoff: soffit under 18" eaves, 10 panels
+OK  takeoff: skylight off the area
+OK  takeoff: opening past the edge only counts what's on the roof
+OK  takeoff: price × quantity + tax
+OK  takeoff: no prices, no total
+OK  trim anchor: corner by a 1" flap moves the flap
+OK  trim anchor: 2 1/4" before the corner, 3" after: the 3" stays put
+OK  trim anchor: a chosen side is kept
+OK  trim anchor: folding the flap leaves the rest of the trim where it was
+OK  trace: outline and ridge close two planes
+OK  trace: a plane without a pitch is reported
+OK  trace: complete gable has no problems
+OK  trace: traced gable 1,073.31 ft², same as the template
+OK  trace: ridge 40' at 6' high
+OK  trace: rakes along the slope
+OK  trace: planes that don't meet are flagged
+OK  trace: dangling line flagged
+OK  trace: crossing lines found
+OK  trace: typed length moves the far point
+OK  trace: two-point scale
+OK  trace: scale applies to the plan
+OK  trace: hip traced into 4 planes
+OK  trace: hip area and 4 × 18' hips
+OK  drawing text: 40'-0"
+OK  drawing text: 12' 6 1/2"
+OK  drawing text: 18"
+OK  drawing text: 12 pi 6 po
+OK  drawing text: 3048 mm
+OK  drawing text: pente 6/12
+OK  drawing text: 4 1/2:12
+OK  drawing text: 1/4" = 1'-0" scale, no stray length
+OK  drawing text: échelle 1:50
+OK  drawing text: not to scale
+OK  drawing text: truss mark
+OK  drawing text: second reference 4 % off
+OK  shapes: T roof builds
+OK  shapes: T area = plan × 1.118
+OK  shapes: two 12' valleys
+OK  shapes: T has 4 planes
+OK  shapes: L roof area
+OK  shapes: cross gable, 4 valleys
+OK  shapes: wing ridge level with the main ridge
+OK  shapes: wing higher than the main ridge refused
+OK  shapes: wing at its own pitch
+OK  shapes: gambrel area
+OK  shapes: gambrel 15' high, 2 slope breaks
+OK  shapes: mansard area
+OK  shapes: mansard 8 planes
+OK  shapes: mansard with a flat top
+OK  shapes: butterfly area and valley
+OK  shapes: butterfly plane unfolds from the valley
+OK  shapes: unequal hip ridge 28'
+OK  shapes: unequal hip area
+OK  shapes: unequal hip run
+OK  shapes: unequal hip is framed
+OK  shapes: ends too flat for the length
+OK  shapes: end overhang for a level fascia
+OK  shapes: valley flashing 4 pieces
+OK  trusses: 9 on a 16' building at 24"
+OK  trusses: marks T01–T09
+OK  export: truss CSV rows
+OK  export: CSV escaping
+OK  export: cut list CSV, one row per group
+OK  trusses: plan saves
+OK  framing shapes: unequal hip 4 hips, 48 jacks, 28' ridge
+OK  framing shapes: side jack run 32", 26.57° to the hip
+OK  framing shapes: side jack long face and hip deduction
+OK  framing shapes: unequal hip run and rise
+OK  framing shapes: unequal hip has two cheeks and two backings
+OK  framing shapes: end seat matches the side HAP
+OK  framing shapes: regular hip unchanged
+OK  framing shapes: two 12' valleys
+OK  framing shapes: T 71 commons, 21 valley jacks
+OK  framing shapes: main valley jack at 160" runs 128"
+OK  framing shapes: wing valley jack 16" into the main roof runs 80"
+OK  framing shapes: main ridge + wing ridge to where it meets
+OK  framing shapes: T roof area with overhangs
+OK  framing shapes: valleys run out to the overhang corners
+OK  framing shapes: heights still from the plate
+OK  framing shapes: L with overhangs refused, not guessed
+OK  framing shapes: gambrel 62 lower, 62 upper
+OK  framing shapes: gambrel rafter lengths
+OK  framing shapes: butterfly 62 rafters, 12' run
+OK  framing shapes: mansard 8 hips, 16' top ridge
+OK  framing shapes: mansard band hip 4' × √2 run
+OK  dormers: two dormer planes, one cut-out
+OK  dormers: main roof cut out, dormer planes added
+OK  dormers: two valleys
+OK  dormers: step flashing and apron
+OK  dormers: 5 cripples, 2 trimmers, 2 valleys
+OK  dormers: dormer valley jack 8" past its eaves runs 30"
+OK  dormers: sheets around the dormer are cut
+OK  dormers: step flashing pieces at 5" exposure
+OK  dormers: dormer above the main ridge flagged
+OK  dormers: plate under the roof flagged
+OK  dormers: shed dormer runs back 9' to meet the roof
+OK  dormers: shed dormer cripples
+OK  install: every member in one step
+OK  install: kings first, then hips
+OK  install: jacks shortest first
+OK  install: offcuts are the leftovers worth keeping
+OK  install: offcuts longest first
+OK  perspective: real proportions
+OK  perspective: scale from the real width
+OK  perspective: centre maps to centre
+OK  perspective: straight lines stay straight, evenly
+OK  perspective: three in a line refused
+OK  spacing A: 11 pieces, 3 5/8 gap, 5 1/8 OC
+OK  spacing A: centres 4 3/8 … 55 5/8
+OK  spacing B: 60 along, 36.87°
+OK  spacing B: 8 pieces, 4 gap, 5 1/2 OC level (exact fit, no extra piece)
+OK  spacing B: along the rail 6 7/8 OC, first centre 5 15/16
+OK  spacing B: slope doesn't change the count
+OK  spacing B: sloped length and rise
+OK  spacing B: sloped length and angle
+OK  spacing B: rise longer than the slope refused
+OK  spacing C: 10 pieces, 4.0909 gap, over the 4" check
+OK  spacing D: metric 8 pieces
+OK  spacing E: flush ends
+OK  spacing E: flush with a max gap
+OK  spacing: zero pieces when the span is under the max
+OK  spacing: exact boundary gives 1 piece (9 = 4 + 1 + 4)
+OK  spacing: too many pieces
+OK  spacing: zero span
+OK  spacing: zero max gap
+OK  spacing: long railing closes exactly
+OK  spacing: rounded marks stay within a sixteenth
+OK  spacing: suggested count fixes the max gap
+OK  spacing: suggested count is the fewest that works
+OK  spacing: 100 mm is not 4 in
+OK  square: 3, 4 → 5 ft
+OK  square: 12, 9 → 15 ft
+OK  square: rise 12, diagonal 15 → run 9 ft
+OK  square: run 12, diagonal 13 → rise 5 ft
+OK  square: 600, 800 → 1000 mm
+OK  square: diagonal not longer than a side
+OK  square: zero refused
+OK  square: switching the solved side round-trips
+OK  corner: 3-4-5 exact
+OK  corner: 1/2 in too long → close (angle over 90°)
+OK  corner: 1/4 in too short → open
+OK  corner: impossible triangle
+OK  corner: target only without a measured diagonal
+OK  corner: tolerance boundary
+OK  corner: exact tolerance keeps a tiny difference
+OK  layout: 16 × 12, D1 1/4 long, D2 1/4 short
+OK  layout: diagonals match without sides
+OK  layout: matching diagonals still 1 in off the target
+OK  layout: D2 missing
+OK  stairs 1: 7 in riser, 14 treads, 140 run, 34.99°
+OK  stairs 1: pitch line 170.89 ≠ envelope 175
+OK  stairs: 49 in example
+OK  stairs 2: 6 treads, 48/7 riser, 8 in run, 40.6°, envelope 67.88
+OK  stairs 3: 7 in finished, 1 in tread → 6 in rough first riser
+OK  stairs 3: on the subfloor under a 1/2 in finish → 6 1/2
+OK  stairs 4: 7/8 split, landing at 49
+OK  stairs 4: 6 + 7 treads, 60 + 36 + 70 = 166
+OK  stairs 4: moving a riser keeps 15 and 7 in
+OK  stairs 5: 108 rough → 108 1/4 finished
+OK  stairs 5: riser count from the finished rise
+OK  stairs: 3 stringers at 17 1/4 OC
+OK  stairs: 108 in → 14 risers under 7 3/4
+OK  stairs: manual 12 warns and suggests 14
+OK  stairs: tread thicker than the riser
+OK  stairs: zero rise
+OK  stairs: throat = depth − notch
+OK  stairs: stock length from the cut piece
+OK  stairs: rim cut needs the subfloor first
+OK  stairs: rim top 3/4 below the floor-as-tread top
+OK  stairs: step layout closes exactly at the top
+OK  stairs: L footprint
+OK  stairs: U footprint uses the longer flight
+OK  stairs: headroom at the opening edge
+OK  stairs: landing headroom on the top flight
+OK  stairs: landing opening needed
+OK  layout: 16 OC on 8 ft, near-edge marks (same as before)
+OK  layout: end pieces at both ends
+OK  layout: 4 ft sheet joint lands on a stud centre
+OK  layout: last bay is the smallest space
+OK  layout: 19.2 OC misses the 48 in joint
+OK  layout: 19.2 centres
+OK  layout: first centre carried over
+OK  layout: double end studs
+OK  layout: no end pieces
+OK  layout: no piece jammed against the end
+OK  layout: needs a length
+OK  layout: spacing under the piece width
+OK  layout: plate shorter than its end pieces
+OK  layout: 400 mm misses a 1220 mm joint (1200 ≠ 1220)
+All engine tests passed.
