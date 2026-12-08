@@ -35,13 +35,13 @@ struct BuildCalcApp: App {
             }
                 .environment(store)
                 .environment(trims)
-                .task { await Purchases.shared.load(); Ads.shared.start() }
+                .task { Ads.shared.start(); await Purchases.shared.load() }
                 .tint(.brand)
                 .preferredColorScheme(.dark)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                Task { await Purchases.shared.load(); Ads.shared.start() }
+                Task { Ads.shared.start(); await Purchases.shared.load() }
             }
             // Never lose trim work: save as soon as the app leaves the screen.
             if phase != .active { trims.saveNow() }

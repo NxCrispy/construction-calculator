@@ -100,13 +100,25 @@ final class Purchases {
 // MARK: - Ads
 
 /// Starts the ad SDK once ads are due, keeps one full-screen ad ready, and decides when it may show.
-@MainActor
-final class Ads: NSObject, FullScreenContentDelegate {
-    static let shared = Ads()
+/// What the ads are doing, for the screens that show them and the status line in TestFlight.
+@MainActor @Observable
+final class AdState {
+    var started = false
+    var testFlight = Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+    var bannerError: String?
+    var fullScreenError: String?
+    var fullScreenReady = false
+}
 
-    private var started = false
+@MainActor
+final class Ads: NSObject, FullScreenContentDelegate, BannerViewDelegate {
+    static let shared = Ads()
+    let state = AdState()
+
+    private var started: Bool { state.started }
     private var interstitial: InterstitialAd?
     private var loading = false
+    private var checking = false
 
     private var firstLaunch: Date {
         if let d = UserDefaults.standard.object(forKey: "ads.firstLaunch") as? Date { return d }
@@ -116,20 +128,35 @@ final class Ads: NSObject, FullScreenContentDelegate {
     }
 
     /// Ads are on: past the first days, not ad-free, not a screenshot run.
+    /// TestFlight builds skip the first days without ads, so they can be checked.
     var due: Bool {
         TrimDemo.screen == nil && !Purchases.shared.adFree
-            && (Self.testFlight || Date().timeIntervalSince(firstLaunch) > AdConfig.graceDays * 86_400)
+            && (state.testFlight || Date().timeIntervalSince(firstLaunch) > AdConfig.graceDays * 86_400)
     }
 
-    /// TestFlight builds skip the first days without ads, so they can be checked.
-    static let testFlight = Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+    /// Why there are no ads right now (TestFlight status line).
+    var status: String {
+        if Purchases.shared.adFree { return "Ad-free" }
+        if !due { return "Waiting \(Int(AdConfig.graceDays)) days (not TestFlight)" }
+        if !started { return "Not started" }
+        var s = "On · banner: " + (state.bannerError ?? "ok") + " · full screen: "
+        s += state.fullScreenReady ? "ready" : (state.fullScreenError ?? "loading")
+        return s
+    }
 
     /// Called when the app comes to the screen.
     func start() {
         _ = firstLaunch
-        guard due, !started else { return }
-        started = true
+        guard !started, !checking else { return }
+        checking = true
         Task {
+            // TestFlight: the App Store says it's the sandbox.
+            if !state.testFlight, let t = try? await AppTransaction.shared {
+                state.testFlight = t.unsafePayloadValue.environment == .sandbox
+            }
+            checking = false
+            guard due, !started else { return }
+            state.started = true
             // Ask once whether ads may be personalised; either answer is fine.
             if ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
                 try? await Task.sleep(for: .seconds(1))
@@ -146,8 +173,14 @@ final class Ads: NSObject, FullScreenContentDelegate {
         guard ready, interstitial == nil, !loading else { return }
         loading = true
         Task {
-            interstitial = try? await InterstitialAd.load(with: AdConfig.interstitial, request: Request())
-            interstitial?.fullScreenContentDelegate = self
+            do {
+                interstitial = try await InterstitialAd.load(with: AdConfig.interstitial, request: Request())
+                interstitial?.fullScreenContentDelegate = self
+                state.fullScreenReady = true
+                state.fullScreenError = nil
+            } catch {
+                state.fullScreenError = error.localizedDescription
+            }
             loading = false
         }
     }
@@ -168,6 +201,16 @@ final class Ads: NSObject, FullScreenContentDelegate {
             d.set(d.integer(forKey: "ads.count") + 1, forKey: "ads.count")
         }
         interstitial = nil
+        state.fullScreenReady = false
+    }
+
+    nonisolated func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+        Task { @MainActor in self.state.bannerError = nil }
+    }
+
+    nonisolated func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: any Error) {
+        let text = error.localizedDescription
+        Task { @MainActor in self.state.bannerError = text }
     }
 
     nonisolated func adDidDismissFullScreenContent(_ ad: any FullScreenPresentingAd) {
@@ -191,11 +234,12 @@ final class Ads: NSObject, FullScreenContentDelegate {
 /// The banner at the bottom of tool screens (not the calculator, not while the keypad is up), with a way out.
 struct AdBannerSlot: View {
     @State private var purchases = Purchases.shared
+    @State private var ads = Ads.shared.state
     @State private var paywall = false
     @State private var width: CGFloat = 0
 
     var body: some View {
-        if Ads.shared.ready && !purchases.adFree {
+        if ads.started && !purchases.adFree {
             VStack(spacing: 2) {
                 Button(tx("Remove ads")) { paywall = true }
                     .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
@@ -219,6 +263,7 @@ private struct BannerRepresentable: UIViewRepresentable {
         let v = BannerView(adSize: largeAnchoredAdaptiveBanner(width: max(width, 320)))
         v.adUnitID = AdConfig.banner
         v.rootViewController = Ads.topController()
+        v.delegate = Ads.shared
         v.load(Request())
         return v
     }
@@ -277,6 +322,9 @@ struct RemoveAdsView: View {
                     if let m = purchases.message { Text(m).font(.footnote).foregroundStyle(.secondary) }
                     Link(tx("Terms of use"), destination: AdConfig.terms)
                     if let url = URL(string: AdConfig.privacy), !AdConfig.privacy.isEmpty { Link(tx("Privacy policy"), destination: url) }
+                }
+                if Ads.shared.state.testFlight {
+                    Section("TestFlight") { Text(Ads.shared.status).font(.footnote.monospaced()).textSelection(.enabled) }
                 }
             }
             .navigationTitle(tx("Remove ads"))
