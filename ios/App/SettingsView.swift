@@ -3,11 +3,18 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(CalculatorStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @State private var removeAds = false
 
     var body: some View {
         @Bindable var store = store
         NavigationStack {
             Form {
+                Section {
+                    Button { removeAds = true } label: {
+                        Label(Purchases.shared.adFree ? tx("Ad-free") : tx("Remove ads"), systemImage: "nosign")
+                    }
+                    .sheet(isPresented: $removeAds) { RemoveAdsView() }
+                }
                 Section {
                     Picker("Round fractions to", selection: $store.precision) {
                         ForEach([2, 4, 8, 16, 32, 64], id: \.self) { d in

@@ -461,7 +461,13 @@ struct ToolKeypadHost: ViewModifier {
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
             content
-                .safeAreaInset(edge: .bottom, spacing: 0) { ToolKeypad(order: order, showUnits: showUnits) }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    VStack(spacing: 0) {
+                        // Free version: a banner when the keypad is down.
+                        if store.toolEdit == nil { AdBannerSlot() }
+                        ToolKeypad(order: order, showUnits: showUnits)
+                    }
+                }
                 .onChange(of: store.toolScrollTarget) { _, key in
                     guard let key else { return }
                     withAnimation { proxy.scrollTo(key, anchor: .center) }

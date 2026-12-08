@@ -1,0 +1,284 @@
+import SwiftUI
+import StoreKit
+import AppTrackingTransparency
+import GoogleMobileAds
+
+// MARK: - Settings
+
+/// Ad units and products. Until the real AdMob ad units are set, Google's test units are used (they show "Test Ad").
+enum AdConfig {
+    /// Real units from the AdMob dashboard (Apps → BuildKey → Ad units). Empty: test ads.
+    static let bannerUnit = ""
+    static let interstitialUnit = ""
+
+    static let testBanner = "ca-app-pub-3940256099942544/2435281174"
+    static let testInterstitial = "ca-app-pub-3940256099942544/4411468910"
+
+    static var banner: String { bannerUnit.isEmpty ? testBanner : bannerUnit }
+    static var interstitial: String { interstitialUnit.isEmpty ? testInterstitial : interstitialUnit }
+
+    /// No ads at all for the first days: people try the app clean first.
+    static let graceDays = 3.0
+    /// Full-screen ads: at most this many a day, and never two within this many seconds.
+    static let fullScreenPerDay = 2
+    static let fullScreenGap: TimeInterval = 5 * 60
+
+    static let monthly = "com.thinkkey.constructioncalculator.adfree.monthly"
+    static let yearly = "com.thinkkey.constructioncalculator.adfree.yearly"
+
+    static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+    /// The privacy policy's web address (needed for the App Store once ads are in). Empty: no link shown.
+    static let privacy = ""
+}
+
+// MARK: - Ad-free subscription
+
+/// The ad-free subscription: monthly or yearly, checked with the App Store on every launch.
+@MainActor @Observable
+final class Purchases {
+    static let shared = Purchases()
+
+    private(set) var products: [Product] = []
+    private(set) var adFree = UserDefaults.standard.bool(forKey: "adFree")
+    private(set) var busy = false
+    var message: String?
+    private var updates: Task<Void, Never>?
+
+    private init() {
+        updates = Task { [weak self] in
+            for await result in Transaction.updates {
+                if case .verified(let t) = result { await t.finish() }
+                await self?.refresh()
+            }
+        }
+    }
+
+    func load() async {
+        if products.isEmpty, let p = try? await Product.products(for: [AdConfig.monthly, AdConfig.yearly]) {
+            products = p.sorted { $0.price < $1.price }
+        }
+        await refresh()
+    }
+
+    /// Ad-free while a subscription is active.
+    func refresh() async {
+        var active = false
+        for await result in Transaction.currentEntitlements {
+            if case .verified(let t) = result, [AdConfig.monthly, AdConfig.yearly].contains(t.productID), t.revocationDate == nil {
+                active = true
+            }
+        }
+        adFree = active
+        UserDefaults.standard.set(active, forKey: "adFree")
+    }
+
+    func buy(_ product: Product) async {
+        busy = true
+        defer { busy = false }
+        do {
+            switch try await product.purchase() {
+            case .success(let result):
+                if case .verified(let t) = result { await t.finish() }
+                await refresh()
+            case .pending: message = tx("Waiting for approval.")
+            default: break
+            }
+        } catch {
+            message = tx("The purchase didn't go through. Try again.")
+        }
+    }
+
+    func restore() async {
+        busy = true
+        defer { busy = false }
+        try? await AppStore.sync()
+        await refresh()
+        message = adFree ? tx("Ad-free restored.") : tx("No subscription found for this Apple account.")
+    }
+}
+
+// MARK: - Ads
+
+/// Starts the ad SDK once ads are due, keeps one full-screen ad ready, and decides when it may show.
+@MainActor
+final class Ads: NSObject, FullScreenContentDelegate {
+    static let shared = Ads()
+
+    private var started = false
+    private var interstitial: InterstitialAd?
+    private var loading = false
+
+    private var firstLaunch: Date {
+        if let d = UserDefaults.standard.object(forKey: "ads.firstLaunch") as? Date { return d }
+        let now = Date()
+        UserDefaults.standard.set(now, forKey: "ads.firstLaunch")
+        return now
+    }
+
+    /// Ads are on: past the first days, not ad-free, not a screenshot run.
+    var due: Bool {
+        TrimDemo.screen == nil && !Purchases.shared.adFree && Date().timeIntervalSince(firstLaunch) > AdConfig.graceDays * 86_400
+    }
+
+    /// Called when the app comes to the screen.
+    func start() {
+        _ = firstLaunch
+        guard due, !started else { return }
+        started = true
+        Task {
+            // Ask once whether ads may be personalised; either answer is fine.
+            if ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
+                try? await Task.sleep(for: .seconds(1))
+                _ = await ATTrackingManager.requestTrackingAuthorization()
+            }
+            _ = await MobileAds.shared.start()
+            loadInterstitial()
+        }
+    }
+
+    var ready: Bool { started && due }
+
+    private func loadInterstitial() {
+        guard ready, interstitial == nil, !loading else { return }
+        loading = true
+        Task {
+            interstitial = try? await InterstitialAd.load(with: AdConfig.interstitial, request: Request())
+            interstitial?.fullScreenContentDelegate = self
+            loading = false
+        }
+    }
+
+    /// After a result is copied or shared: maybe a full-screen ad (a few a day, well apart). Never while typing.
+    func afterResult() {
+        guard ready else { return }
+        let d = UserDefaults.standard
+        let today = Calendar.current.startOfDay(for: Date())
+        if (d.object(forKey: "ads.day") as? Date) != today { d.set(today, forKey: "ads.day"); d.set(0, forKey: "ads.count") }
+        let last = d.object(forKey: "ads.last") as? Date ?? .distantPast
+        guard d.integer(forKey: "ads.count") < AdConfig.fullScreenPerDay, Date().timeIntervalSince(last) > AdConfig.fullScreenGap else { return }
+        guard let ad = interstitial, let top = Self.topController() else { loadInterstitial(); return }
+        // Let the "Copied" tick show first.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            ad.present(from: top)
+            d.set(Date(), forKey: "ads.last")
+            d.set(d.integer(forKey: "ads.count") + 1, forKey: "ads.count")
+        }
+        interstitial = nil
+    }
+
+    nonisolated func adDidDismissFullScreenContent(_ ad: any FullScreenPresentingAd) {
+        Task { @MainActor in self.loadInterstitial() }
+    }
+
+    nonisolated func ad(_ ad: any FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: any Error) {
+        Task { @MainActor in self.loadInterstitial() }
+    }
+
+    static func topController() -> UIViewController? {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        var top = scene?.windows.first { $0.isKeyWindow }?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        return top
+    }
+}
+
+// MARK: - Banner
+
+/// The banner at the bottom of tool screens (not the calculator, not while the keypad is up), with a way out.
+struct AdBannerSlot: View {
+    @State private var purchases = Purchases.shared
+    @State private var paywall = false
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        if Ads.shared.ready && !purchases.adFree {
+            VStack(spacing: 2) {
+                Button(tx("Remove ads")) { paywall = true }
+                    .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 12)
+                GeometryReader { g in
+                    BannerRepresentable(width: g.size.width).onAppear { width = g.size.width }
+                }
+                .frame(height: width > 0 ? largeAnchoredAdaptiveBanner(width: width).size.height : 60)
+            }
+            .padding(.top, 4)
+            .background(.bar)
+            .sheet(isPresented: $paywall) { RemoveAdsView() }
+        }
+    }
+}
+
+private struct BannerRepresentable: UIViewRepresentable {
+    let width: CGFloat
+
+    func makeUIView(context: Context) -> BannerView {
+        let v = BannerView(adSize: largeAnchoredAdaptiveBanner(width: max(width, 320)))
+        v.adUnitID = AdConfig.banner
+        v.rootViewController = Ads.topController()
+        v.load(Request())
+        return v
+    }
+
+    func updateUIView(_ v: BannerView, context: Context) {}
+}
+
+// MARK: - Paywall
+
+struct RemoveAdsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var purchases = Purchases.shared
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(spacing: 8) {
+                        Image(systemName: "nosign").font(.system(size: 44)).foregroundStyle(Color.brand)
+                        Text(purchases.adFree ? tx("You're ad-free. Thanks!") : tx("BuildKey without ads"))
+                            .font(.title2.weight(.bold))
+                        Text(tx("Every tool stays free. This only removes the ads."))
+                            .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                }
+                if !purchases.adFree {
+                    Section {
+                        if purchases.products.isEmpty {
+                            HStack { ProgressView(); Text(tx("Getting prices from the App Store…")).foregroundStyle(.secondary) }
+                        }
+                        ForEach(purchases.products, id: \.id) { p in
+                            Button { Task { await purchases.buy(p) } } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(p.id == AdConfig.yearly ? tx("Yearly") : tx("Monthly")).font(.headline)
+                                        if p.id == AdConfig.yearly, let m = purchases.products.first(where: { $0.id == AdConfig.monthly }),
+                                           m.price > 0 {
+                                            let save = 1 - NSDecimalNumber(decimal: p.price).doubleValue / (NSDecimalNumber(decimal: m.price).doubleValue * 12)
+                                            Text(tx("Save {0}%", "\(Int((save * 100).rounded()))")).font(.caption).foregroundStyle(Color.brand)
+                                        }
+                                    }
+                                    Spacer()
+                                    Text(p.displayPrice + (p.id == AdConfig.yearly ? tx(" / year") : tx(" / month")))
+                                        .font(.headline.monospacedDigit())
+                                }
+                            }
+                            .disabled(purchases.busy)
+                        }
+                    } footer: {
+                        Text(tx("Renews automatically until cancelled. Cancel any time in Settings → Apple Account → Subscriptions, at least 24 hours before it renews."))
+                    }
+                }
+                Section {
+                    Button(tx("Restore purchases")) { Task { await purchases.restore() } }.disabled(purchases.busy)
+                    if let m = purchases.message { Text(m).font(.footnote).foregroundStyle(.secondary) }
+                    Link(tx("Terms of use"), destination: AdConfig.terms)
+                    if let url = URL(string: AdConfig.privacy), !AdConfig.privacy.isEmpty { Link(tx("Privacy policy"), destination: url) }
+                }
+            }
+            .navigationTitle(tx("Remove ads"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tx("Done")) { dismiss() } } }
+            .task { await purchases.load() }
+        }
+    }
+}

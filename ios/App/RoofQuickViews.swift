@@ -367,6 +367,7 @@ struct AnswerCard: View {
                 HStack(spacing: 10) {
                     Button {
                         UIPasteboard.general.string = share
+                        Ads.shared.afterResult()
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         copied = "all"
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if copied == "all" { copied = nil } }
@@ -375,6 +376,7 @@ struct AnswerCard: View {
                     }
                     .buttonStyle(.borderedProminent).tint(Color.brand).foregroundStyle(.black)
                     ShareLink(item: share) { Image(systemName: "square.and.arrow.up").padding(.vertical, 6) }
+                        .simultaneousGesture(TapGesture().onEnded { Ads.shared.afterResult() })
                         .buttonStyle(.bordered)
                 }
             }
@@ -386,6 +388,7 @@ struct AnswerCard: View {
         Button {
             UIPasteboard.general.string = item.value
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Ads.shared.afterResult()
             copied = item.label
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if copied == item.label { copied = nil } }
         } label: {
