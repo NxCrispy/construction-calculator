@@ -30,8 +30,11 @@ struct DetectedText: Equatable, Identifiable {
 enum BlueprintText {
     /// Every value found in one piece of text (a line or a word group from OCR or the PDF's own text).
     static func parse(_ raw: String) -> [DetectedKind] {
-        let s = raw.replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "′", with: "'")
-            .replacingOccurrences(of: "”", with: "\"").replacingOccurrences(of: "″", with: "\"").replacingOccurrences(of: "''", with: "\"")
+        // Marks as fonts and the phone's text reading give them: ’ ‘ ′ ´ ` for feet, ” “ ″ for inches.
+        var s = raw
+        for f in ["’", "‘", "′", "´", "`"] { s = s.replacingOccurrences(of: f, with: "'") }
+        for i in ["”", "“", "″"] { s = s.replacingOccurrences(of: i, with: "\"") }
+        s = s.replacingOccurrences(of: "''", with: "\"")
         let upper = s.uppercased()
         var out: [DetectedKind] = []
         // Not to scale.
@@ -58,6 +61,12 @@ enum BlueprintText {
         for m in matches(rest, "(\\d+)\\s*(?:'|PI\\b|PIEDS?\\b)\\s*-?\\s*(?:(\\d+(?:\\s+\\d+/\\d+)?|\\d+/\\d+)\\s*(?:\"|PO\\b|POUCES?\\b)?)?") {
             guard let ft = Double(m[1]) else { continue }
             let inches = m.count > 2 && !m[2].isEmpty ? (number(m[2]) ?? 0) : 0
+            out.append(.length(ft * 12 + inches))
+            rest = rest.replacingOccurrences(of: m[0], with: " ")
+        }
+        // Feet mark lost when read off a page: 40-0", 12-6 1/2" (a dash and an inch mark, inches under 12).
+        for m in matches(rest, "\\b(\\d{1,3})\\s?-\\s?((?:1[01]|\\d)(?:\\s+\\d+/\\d+)?)\\s*\"") {
+            guard let ft = Double(m[1]), let inches = number(m[2]) else { continue }
             out.append(.length(ft * 12 + inches))
             rest = rest.replacingOccurrences(of: m[0], with: " ")
         }

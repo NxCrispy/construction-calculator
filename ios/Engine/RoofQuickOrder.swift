@@ -107,6 +107,11 @@ struct RoofPlanReading: Equatable {
     var overhang: PlanValue
     /// Other building lengths on the plan pages (biggest first): the parts of an L or T.
     var otherLengths: [PlanValue] = []
+    /// Lines of text read, and how many had a length on them: tells "nothing readable" from "no sizes".
+    var lineCount = 0
+    var lengthLines = 0
+    /// No page was titled roof plan or floor plan: sizes were taken from the other pages.
+    var guessedPages = false
     /// Pages and what they are.
     var pages: [Int: PlanPageKind]
     var notToScale: Bool
@@ -144,7 +149,14 @@ enum RoofPlanReader {
         for (p, t) in byPage { kinds[p] = pageKind(t) }
         let roofPages = kinds.filter { $0.value == .roofPlan }.map(\.key).sorted()
         let floorPages = kinds.filter { $0.value == .floorPlan }.map(\.key).sorted()
-        let sizePages = roofPages.isEmpty ? floorPages : roofPages
+        var sizePages = roofPages.isEmpty ? floorPages : roofPages
+        // No title found (a screenshot, a sheet named otherwise): any page that isn't an elevation, section or detail,
+        // then any page. Values found that way need a look.
+        let guessed = sizePages.isEmpty
+        if guessed {
+            sizePages = kinds.filter { $0.value == .other || $0.value == .roofPlan || $0.value == .floorPlan }.map(\.key).sorted()
+            if sizePages.isEmpty { sizePages = Array(byPage.keys).sorted() }
+        }
         let nts = texts.contains { $0.text.uppercased().range(of: "NOT TO SCALE|N\\.T\\.S|\\bNTS\\b|NE PAS MESURER|PAS [ÀA] L['’]?[ÉE]CHELLE", options: .regularExpression) != nil }
 
         // Overall dimensions: the longest written length each way on the plan page(s). Labels with lumber sizes
@@ -176,6 +188,10 @@ enum RoofPlanReader {
             }
         }
         if let l = length.value, let w = width.value, w > l { let t = length; length = width; width = t }
+        if guessed {
+            if length.status == .extracted { length.status = .needsReview }
+            if width.status == .extracted { width.status = .needsReview }
+        }
 
         // Pitch: written on the roof plan first, then elevations and sections.
         func pitchValue(_ pages: [Int]) -> PlanValue? {
@@ -203,6 +219,10 @@ enum RoofPlanReader {
             extra.append(PlanValue(value: v, status: .needsReview, source: t))
             if extra.count == 6 { break }
         }
-        return RoofPlanReading(length: length, width: width, pitch: pitch, overhang: overhang, otherLengths: extra, pages: kinds, notToScale: nts)
+        var reading = RoofPlanReading(length: length, width: width, pitch: pitch, overhang: overhang, otherLengths: extra, pages: kinds, notToScale: nts)
+        reading.lineCount = texts.count
+        reading.lengthLines = texts.filter { !lengths($0.text).isEmpty }.count
+        reading.guessedPages = guessed
+        return reading
     }
 }

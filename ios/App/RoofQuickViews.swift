@@ -411,6 +411,7 @@ enum SmartBlueprintReader {
     /// Every line of text on each page with its box (in the page image's pixels) and whether it reads up the page.
     static func texts(_ b: RoofBlueprint) async -> [PlanText] {
         var out: [PlanText] = []
+        var scanned: [Int] = []
         for page in 0..<min(b.pageCount, 40) {
             guard let img = BlueprintFiles.image(b, page: page) else { continue }
             if b.isPDF, let doc = PDFDocument(url: BlueprintFiles.url(b)), let p = doc.page(at: page),
@@ -429,6 +430,68 @@ enum SmartBlueprintReader {
             }
             guard let cg = img.cgImage else { continue }
             out += await ocr(cg, page: page + 1)
+            scanned.append(page)
+        }
+        // Scanned pages and photos: dimension text is only a few pixels tall at page size, so the plan pages
+        // (any page when none is titled) are read again in pieces at full detail.
+        let kinds = Dictionary(grouping: out, by: \.page).mapValues { RoofPlanReader.pageKind($0) }
+        var again = scanned.filter { [PlanPageKind.roofPlan, .floorPlan].contains(kinds[$0 + 1] ?? .other) }
+        if again.isEmpty { again = scanned.filter { (kinds[$0 + 1] ?? .other) == .other } }
+        for page in again.prefix(6) {
+            guard let big = detailed(b, page: page) else { continue }
+            let fine = await tiles(big.image, page: page + 1, back: big.back)
+            let coarse = out.filter { $0.page == page + 1 }
+            out += fine.filter { f in !coarse.contains { $0.text == f.text && abs($0.x - f.x) < 12 && abs($0.y - f.y) < 12 } }
+        }
+        return out
+    }
+
+    /// The page at about 3× the page image, and how to get back to page-image pixels.
+    private static func detailed(_ b: RoofBlueprint, page: Int) -> (image: CGImage, back: Double)? {
+        let long = BlueprintFiles.longSide * 3
+        if b.isPDF {
+            guard let doc = PDFDocument(url: BlueprintFiles.url(b)), let p = doc.page(at: page) else { return nil }
+            let r = p.bounds(for: .mediaBox)
+            let size = p.rotation % 180 != 0 ? CGSize(width: r.height, height: r.width) : r.size
+            let k = long / max(size.width, size.height)
+            guard let cg = p.thumbnail(of: CGSize(width: size.width * k, height: size.height * k), for: .mediaBox).cgImage else { return nil }
+            return (cg, Double(BlueprintFiles.longSide) / Double(max(cg.width, cg.height)))
+        }
+        // A photo: its own pixels (upright), no bigger than 3× the page image.
+        guard let raw = UIImage(contentsOfFile: BlueprintFiles.url(b).path) else { return nil }
+        let k = min(1, long / max(raw.size.width, raw.size.height))
+        let size = CGSize(width: (raw.size.width * k).rounded(), height: (raw.size.height * k).rounded())
+        guard max(size.width, size.height) > BlueprintFiles.longSide * 1.2 else { return nil }
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        let img = UIGraphicsImageRenderer(size: size, format: format).image { _ in raw.draw(in: CGRect(origin: .zero, size: size)) }
+        guard let cg = img.cgImage else { return nil }
+        return (cg, Double(BlueprintFiles.longSide) / Double(max(cg.width, cg.height)))
+    }
+
+    /// Reads a big image in overlapping pieces; boxes come back in page-image pixels.
+    private static func tiles(_ cg: CGImage, page: Int, back: Double) async -> [PlanText] {
+        let W = cg.width, H = cg.height, tile = 2200, overlap = 320
+        var out: [PlanText] = []
+        var y = 0
+        while y < H {
+            var x = 0
+            while x < W {
+                let rect = CGRect(x: x, y: y, width: min(tile, W - x), height: min(tile, H - y))
+                if let piece = cg.cropping(to: rect) {
+                    for t in await ocr(piece, page: page) {
+                        let moved = PlanText(text: t.text, page: page, x: (t.x + Double(x)) * back, y: (t.y + Double(y)) * back,
+                                             w: t.w * back, h: t.h * back, vertical: t.vertical)
+                        // Pieces overlap: the same words twice in the same place count once.
+                        if !out.contains(where: { $0.text == moved.text && abs($0.x - moved.x) < 12 && abs($0.y - moved.y) < 12 }) {
+                            out.append(moved)
+                        }
+                    }
+                }
+                if x + tile >= W { break }
+                x += tile - overlap
+            }
+            if y + tile >= H { break }
+            y += tile - overlap
         }
         return out
     }
@@ -513,6 +576,15 @@ struct SmartBlueprintView: View {
             } footer: {
                 if reading == nil { Text(tx("Reads the written dimensions on your phone: no scale to set, nothing to trace, nothing sent anywhere.")) }
             }
+            if let r, r.length.value == nil, r.width.value == nil, r.pitch.value == nil {
+                Section {
+                    Label(tx("No sizes could be read on this plan."), systemImage: "doc.text.magnifyingglass").font(.headline)
+                    Text(r.lineCount == 0
+                         ? tx("No text was found on it. Try a sharper photo, or a screenshot zoomed in on the roof plan.")
+                         : tx("Text was found ({0} lines), but no sizes like 40'-0\" or 12 192 mm. Try a screenshot zoomed in on the roof plan, or enter the sizes below.", "\(r.lineCount)"))
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+            }
             if let r {
                 Section {
                     found(tx("Length"), key: "pb.l", L, r.length.source, r.length.others)
@@ -521,6 +593,7 @@ struct SmartBlueprintView: View {
                     found(tx("Overhang"), key: "pb.oh", O, r.overhang.source, r.overhang.others)
                 } header: { Text(tx("Found on the plans")) } footer: {
                     Text(tx("Tap a value to see where it came from. Lengths are taken as the wall lines; the overhang is added all around.")
+                         + (r.guessedPages && r.length.value != nil ? " " + tx("No page is titled roof plan or floor plan: check these are the building's overall sizes.") : "")
                          + (r.notToScale ? " " + tx("The plans say not to scale: only written dimensions are used.") : ""))
                 }
                 wingSection(r, overallWidth: W.0.flatMap { w in L.0.map { min(w, $0) } })

@@ -95,6 +95,14 @@ func runRoofBriefTests() {
     if let a = QuickOrder.footprint(width: 288, length: 480, pitch: 6, eave: 0, gable: 0, wingWidth: 192, wingProjection: 144, wingPitch: 12) {
         check(n(a.sloped, 138_240 * 1.25.squareRoot() + 27_648 * 2.squareRoot()), "brief: a steeper wing")
     }
+    // A screenshot of the plan alone: no title, so the sizes are taken from it but need a look.
+    let bare = RoofPlanReader.read([PlanText(text: "40'-0\"", page: 1, x: 300, y: 80, w: 60, h: 14),
+                                    PlanText(text: "30’-0”", page: 1, x: 40, y: 300, w: 14, h: 60, vertical: true),
+                                    PlanText(text: "6/12", page: 1, x: 300, y: 300, w: 30, h: 14)])
+    check(n(bare.length.value, 480) && n(bare.width.value, 360) && bare.length.status == .needsReview && bare.guessedPages
+          && n(bare.pitch.value, 6) && bare.lengthLines == 2, "plan: untitled screenshot still read, marked for a look")
+    check(RoofPlanReader.lengths("40-0\"") == [480] && RoofPlanReader.lengths("12-6 1/2\"") == [150.5]
+          && RoofPlanReader.lengths("2-2x10") == [] && RoofPlanReader.lengths("24‘-0“") == [288], "plan: feet marks lost or odd still read")
     let ell = RoofPlanReader.read(plan + [PlanText(text: "16'-0\"", page: 4, x: 200, y: 700, w: 60, h: 14),
                                            PlanText(text: "12'-0\"", page: 4, x: 600, y: 300, w: 14, h: 60, vertical: true),
                                            PlanText(text: "16'-0\"", page: 4, x: 260, y: 720, w: 60, h: 14)])

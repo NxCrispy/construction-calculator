@@ -137,6 +137,10 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "No sizes could be read on this plan.": "Aucune dimension n'a pu être lue sur ce plan.",
+        "No text was found on it. Try a sharper photo, or a screenshot zoomed in on the roof plan.": "Aucun texte trouvé. Essayez une photo plus nette, ou une capture d'écran zoomée sur le plan de toiture.",
+        "Text was found ({0} lines), but no sizes like 40'-0\" or 12 192 mm. Try a screenshot zoomed in on the roof plan, or enter the sizes below.": "Du texte a été trouvé ({0} lignes), mais aucune dimension comme 40'-0\" ou 12 192 mm. Essayez une capture d'écran zoomée sur le plan de toiture, ou entrez les dimensions ci-dessous.",
+        "No page is titled roof plan or floor plan: check these are the building's overall sizes.": "Aucune page n'est titrée plan de toiture ou plan d'étage : vérifiez que ce sont les dimensions hors tout du bâtiment.",
         "Main width": "Largeur principale",
         "Wing pitch": "Pente de l'aile",
         "L or T shape (a wing)": "Forme en L ou en T (une aile)",
