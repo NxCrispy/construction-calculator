@@ -117,8 +117,12 @@ final class Ads: NSObject, FullScreenContentDelegate {
 
     /// Ads are on: past the first days, not ad-free, not a screenshot run.
     var due: Bool {
-        TrimDemo.screen == nil && !Purchases.shared.adFree && Date().timeIntervalSince(firstLaunch) > AdConfig.graceDays * 86_400
+        TrimDemo.screen == nil && !Purchases.shared.adFree
+            && (Self.testFlight || Date().timeIntervalSince(firstLaunch) > AdConfig.graceDays * 86_400)
     }
+
+    /// TestFlight builds skip the first days without ads, so they can be checked.
+    static let testFlight = Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
 
     /// Called when the app comes to the screen.
     func start() {
