@@ -233,6 +233,8 @@ final class Ads: NSObject, FullScreenContentDelegate, BannerViewDelegate {
 
 /// The banner at the bottom of tool screens (not the calculator, not while the keypad is up), with a way out.
 struct AdBannerSlot: View {
+    /// The calculator: a standard 320 × 50 banner, so the keys keep their room.
+    var compact = false
     @State private var purchases = Purchases.shared
     @State private var ads = Ads.shared.state
     @State private var paywall = false
@@ -244,13 +246,18 @@ struct AdBannerSlot: View {
                 Button(tx("Remove ads")) { paywall = true }
                     .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 12)
-                GeometryReader { g in
-                    BannerRepresentable(width: g.size.width).onAppear { width = g.size.width }
+                if compact {
+                    BannerRepresentable(width: 320, size: AdSizeBanner).frame(width: 320, height: 50)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    GeometryReader { g in
+                        BannerRepresentable(width: g.size.width).onAppear { width = g.size.width }
+                    }
+                    .frame(height: width > 0 ? largeAnchoredAdaptiveBanner(width: width).size.height : 60)
                 }
-                .frame(height: width > 0 ? largeAnchoredAdaptiveBanner(width: width).size.height : 60)
             }
             .padding(.top, 4)
-            .background(.bar)
+            .background(compact ? AnyShapeStyle(Color.clear) : AnyShapeStyle(.bar))
             .sheet(isPresented: $paywall) { RemoveAdsView() }
         }
     }
@@ -258,9 +265,10 @@ struct AdBannerSlot: View {
 
 private struct BannerRepresentable: UIViewRepresentable {
     let width: CGFloat
+    var size: AdSize?
 
     func makeUIView(context: Context) -> BannerView {
-        let v = BannerView(adSize: largeAnchoredAdaptiveBanner(width: max(width, 320)))
+        let v = BannerView(adSize: size ?? largeAnchoredAdaptiveBanner(width: max(width, 320)))
         v.adUnitID = AdConfig.banner
         v.rootViewController = Ads.topController()
         v.delegate = Ads.shared

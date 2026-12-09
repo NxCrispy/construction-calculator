@@ -40,6 +40,8 @@ struct CalculatorView: View {
             let keyHeight = min(74, max(46, geo.size.height * 0.085))
             VStack(spacing: 10) {
                 topBar
+                // Free version: a small banner under the top bar, away from the keys.
+                if input == nil { AdBannerSlot(compact: true) }
                 Spacer(minLength: 0)
                 display
                 unitRow(height: keyHeight * 0.72)
