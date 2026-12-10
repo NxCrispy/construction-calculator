@@ -65,6 +65,7 @@ struct RoofBuilderView: View {
     @State private var showMaterials = false
     @State private var showFramingPick = false
     @State private var routed: RoofRoute?
+    @AppStorage(BetaFeature.readBlueprint.key) private var blueprintOn = true
 
     var body: some View {
         List {
@@ -73,7 +74,9 @@ struct RoofBuilderView: View {
                 entry(tx("Pitch & slope"), tx("Rise, run and angles"), "angle") { showPitch = true }
                 entry(tx("Framing & cuts"), tx("Rafters, truss layout and cut lists"), "ruler") { routed = .framingHub }
                 entry(tx("Material order"), tx("Plywood, shingles and more"), "shippingbox") { routed = .materialOrder }
-                entry(tx("Read blueprint"), tx("Extract written dimensions"), "doc.text.viewfinder") { routed = .readBlueprint }
+                if blueprintOn {
+                    entry(tx("Read blueprint"), tx("Extract written dimensions"), "doc.text.viewfinder", beta: true) { routed = .readBlueprint }
+                }
             }
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             .listRowBackground(Color.clear)
@@ -172,12 +175,15 @@ struct RoofBuilderView: View {
 
     /// The latest project drawn in 3-D, or a sample hip roof before there is one.
     /// One of the four big entries.
-    private func entry(_ title: String, _ subtitle: String, _ icon: String, action: @escaping () -> Void) -> some View {
+    private func entry(_ title: String, _ subtitle: String, _ icon: String, beta: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: icon).font(.title2).foregroundStyle(Color.brand).frame(width: 34)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.title3.weight(.semibold)).foregroundStyle(Color.brand)
+                    HStack(spacing: 6) {
+                        Text(title).font(.title3.weight(.semibold)).foregroundStyle(Color.brand)
+                        if beta { BetaBadge() }
+                    }
                     Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()

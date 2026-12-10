@@ -15,6 +15,7 @@ struct SettingsView: View {
                     }
                     .sheet(isPresented: $removeAds) { RemoveAdsView() }
                 }
+                Section(tx("Community")) { CommunityRows() }
                 Section {
                     Picker("Round fractions to", selection: $store.precision) {
                         ForEach([2, 4, 8, 16, 32, 64], id: \.self) { d in

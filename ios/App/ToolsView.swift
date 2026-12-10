@@ -113,6 +113,9 @@ struct ToolsView: View {
                 } footer: {
                     if editing { Text(tx("Star the tools you use most. Drag to reorder.")) }
                 }
+                if !editing {
+                    Section(tx("Community")) { CommunityRows() }
+                }
             }
             .environment(\.editMode, .constant(editing ? .active : .inactive))
             .navigationTitle(tx("Tools"))

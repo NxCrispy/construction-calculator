@@ -137,6 +137,20 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "It shows first in Standard profiles, ready to start a new trim from.": "Il apparaît en premier dans Profils standards, prêt pour commencer une nouvelle moulure.",
+        "Added to Standard profiles": "Ajouté aux profils standards",
+        "Reads the sizes and pitch written on a PDF plan or photo, for a material order or a roof to frame.": "Lit les dimensions et la pente écrites sur un plan PDF ou une photo, pour une commande de matériaux ou un toit à charpenter.",
+        "Beta features": "Fonctions bêta",
+        "Try what people asked for, before it's finished": "Essayez ce que les gens ont demandé, avant que ce soit fini",
+        "Join us on Telegram": "Rejoignez-nous sur Telegram",
+        "Ask for a feature, report a problem, get news": "Demandez une fonction, signalez un problème, suivez les nouvelles",
+        "BETA": "BÊTA",
+        "These work, but may still change. Turn one off to hide it.": "Elles fonctionnent, mais peuvent encore changer. Désactivez-en une pour la cacher.",
+        "Ask for a feature on Telegram": "Demander une fonction sur Telegram",
+        "Tell us how a beta works for you": "Dites-nous comment une bêta fonctionne pour vous",
+        "The Telegram group is coming soon.": "Le groupe Telegram arrive bientôt.",
+        "Features asked for most get built first and show up here to try.": "Les fonctions les plus demandées sont faites en premier et apparaissent ici pour les essayer.",
+        "Community": "Communauté",
         "See the text it found": "Voir le texte trouvé",
         "Waiting for approval.": "En attente d'approbation.",
         "The purchase didn't go through. Try again.": "L'achat n'a pas fonctionné. Réessayez.",

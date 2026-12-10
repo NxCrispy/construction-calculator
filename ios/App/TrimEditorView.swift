@@ -114,6 +114,7 @@ struct TrimItemScreen: View {
     @State private var tab = 0
     @State private var anchor: TrimAnchor = .auto
     @State private var askName = false
+    @State private var saved = false
     @State private var name = ""
 
     var body: some View {
@@ -151,9 +152,12 @@ struct TrimItemScreen: View {
                 }
                 .alert(tx("Add to standard profiles"), isPresented: $askName) {
                     TextField(tx("Name"), text: $name)
-                    Button(tx("Save")) { trims.saveProfile(item, name: name.isEmpty ? tx("My trim") : name) }
+                    Button(tx("Save")) { trims.saveProfile(item, name: name.isEmpty ? tx("My trim") : name); saved = true }
                     Button(tx("Cancel"), role: .cancel) {}
+                } message: {
+                    Text(tx("It shows first in Standard profiles, ready to start a new trim from."))
                 }
+                .alert(tx("Added to Standard profiles"), isPresented: $saved) { Button(tx("OK")) {} }
                 .onDisappear {
                     calc.toolEdit = nil
                     if let latest = trims.item(orderID, itemID) { trims.noteRecent(latest) }
@@ -229,6 +233,10 @@ struct TrimEditor: View {
     /// Drawing style: one freehand stroke, or tap each corner (point to point).
     @AppStorage("trimFreehand") private var freehand = true
     @State private var showSettings = false
+    /// Saving this drawing to Standard profiles: the name being typed, then a short "Added" note.
+    @State private var savingProfile = false
+    @State private var profileName = ""
+    @State private var profileSaved = false
     @State private var showIssues = false
 
     private var item: TrimItem { trims.item(orderID, itemID) ?? TrimItem() }
@@ -271,6 +279,18 @@ struct TrimEditor: View {
             if new < old { selection = nil }
         }
         .sheet(isPresented: $showSettings) { TrimSettingsSheet(orderID: orderID, itemID: itemID) }
+        .alert(tx("Add to standard profiles"), isPresented: $savingProfile) {
+            TextField(tx("Name"), text: $profileName)
+            Button(tx("Save")) {
+                guard let item = trims.item(orderID, itemID) else { return }
+                trims.saveProfile(item, name: profileName.isEmpty ? tx("My trim") : profileName)
+                profileSaved = true
+            }
+            Button(tx("Cancel"), role: .cancel) {}
+        } message: {
+            Text(tx("It shows first in Standard profiles, ready to start a new trim from."))
+        }
+        .alert(tx("Added to Standard profiles"), isPresented: $profileSaved) { Button(tx("OK")) {} }
         .sheet(isPresented: $showIssues) {
             TrimIssuesSheet(issues: issues) { target in
                 select(target)
@@ -508,6 +528,14 @@ struct TrimEditor: View {
                     }
                     Button(tx("Vent sections"), systemImage: "circle.grid.3x3") { calc.endEdit(); mode = .vent; selection = nil }
                         .disabled(item.profile.segments.isEmpty)
+                }
+                Section {
+                    Button(tx("Add to standard profiles"), systemImage: "square.and.arrow.down") {
+                        calc.endEdit()
+                        profileName = item.description.isEmpty ? (item.template.map { TrimNames.template($0, .device) } ?? "") : item.description
+                        savingProfile = true
+                    }
+                    .disabled(item.profile.segments.isEmpty)
                 }
                 Button(tx("Settings"), systemImage: "slider.horizontal.3") { showSettings = true }
             } label: {
