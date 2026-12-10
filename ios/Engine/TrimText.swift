@@ -137,6 +137,7 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "See the text it found": "Voir le texte trouvé",
         "Waiting for approval.": "En attente d'approbation.",
         "The purchase didn't go through. Try again.": "L'achat n'a pas fonctionné. Réessayez.",
         "Ad-free restored.": "Sans pub rétabli.",

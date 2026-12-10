@@ -103,6 +103,32 @@ func runRoofBriefTests() {
           && n(bare.pitch.value, 6) && bare.lengthLines == 2, "plan: untitled screenshot still read, marked for a look")
     check(RoofPlanReader.lengths("40-0\"") == [480] && RoofPlanReader.lengths("12-6 1/2\"") == [150.5]
           && RoofPlanReader.lengths("2-2x10") == [] && RoofPlanReader.lengths("24‘-0“") == [288], "plan: feet marks lost or odd still read")
+    // A French set like a real one: a cover listing every sheet, elevations, a foundation, ground and upper floor,
+    // and a roof plan with pitches only ("PLAN TOITURE", "PLAN ETAGE": no DE / D').
+    let set: [PlanText] = [
+        PlanText(text: "A5 PLAN SOUS-SOL A6 PLAN REZ-DE-CHAUSSÉE A7 PLAN ÉTAGE A8 PLAN TOITURE A1 ÉLÉVATION AVANT", page: 1, x: 0, y: 0, w: 400, h: 14),
+        PlanText(text: "TITRE: ELEVATION AVANT", page: 2, x: 0, y: 0, w: 100, h: 14),
+        PlanText(text: "10'-9\"", page: 2, x: 0, y: 40, w: 60, h: 14),
+        PlanText(text: "TITRE: PLAN FONDATION", page: 6, x: 0, y: 0, w: 100, h: 14),
+        PlanText(text: "43'-8\"", page: 6, x: 0, y: 40, w: 60, h: 14),
+        PlanText(text: "TITRE: PLAN REZ-DE-CHAUSSEE", page: 7, x: 0, y: 0, w: 100, h: 14),
+        PlanText(text: "42'-0\"", page: 7, x: 0, y: 40, w: 60, h: 14),
+        PlanText(text: "38'-0\"", page: 7, x: 0, y: 60, w: 60, h: 14),
+        PlanText(text: "NIVEAU + 100'-0\"", page: 7, x: 0, y: 100, w: 90, h: 14),
+        PlanText(text: "EL. 98'-8\"", page: 7, x: 0, y: 120, w: 90, h: 14),
+        PlanText(text: "35'-10\"", page: 7, x: 0, y: 80, w: 14, h: 60, vertical: true),
+        PlanText(text: "TITRE: PLAN ETAGE", page: 8, x: 0, y: 0, w: 100, h: 14),
+        PlanText(text: "36'-0\"", page: 8, x: 0, y: 40, w: 60, h: 14),
+        PlanText(text: "4/12", page: 9, x: 0, y: 40, w: 30, h: 14), PlanText(text: "4/12", page: 9, x: 0, y: 80, w: 30, h: 14),
+        PlanText(text: "TITRE: PLAN TOITURE", page: 9, x: 0, y: 0, w: 100, h: 14),
+        PlanText(text: "TOUS DES DÉBORDS DE TOIT ONT 16\" DE LA FINI", page: 10, x: 0, y: 0, w: 300, h: 14),
+    ]
+    let fr = RoofPlanReader.read(set)
+    check(fr.pages[1] == .other && fr.pages[9] == .roofPlan && fr.pages[8] == .floorPlan && fr.pages[6] == .floorPlan,
+          "plan: cover sheet isn't a plan; PLAN TOITURE / PLAN ETAGE / PLAN FONDATION recognised")
+    check(n(fr.length.value, 504) && n(fr.width.value, 430) && fr.length.status == .extracted && n(fr.pitch.value, 4)
+          && n(fr.overhang.value, 16), "plan: roof plan with pitches only → ground floor sizes, roof pitch, overhang note")
+    check(RoofPlanReader.lengths("４２'-０\"") == [504], "plan: full-width digits read")
     let ell = RoofPlanReader.read(plan + [PlanText(text: "16'-0\"", page: 4, x: 200, y: 700, w: 60, h: 14),
                                            PlanText(text: "12'-0\"", page: 4, x: 600, y: 300, w: 14, h: 60, vertical: true),
                                            PlanText(text: "16'-0\"", page: 4, x: 260, y: 720, w: 60, h: 14)])

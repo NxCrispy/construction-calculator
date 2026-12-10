@@ -415,25 +415,27 @@ enum SmartBlueprintReader {
     static func texts(_ b: RoofBlueprint) async -> [PlanText] {
         var out: [PlanText] = []
         var scanned: [Int] = []
+        let doc = b.isPDF ? PDFDocument(url: BlueprintFiles.url(b)) : nil
         for page in 0..<min(b.pageCount, 40) {
             guard let img = BlueprintFiles.image(b, page: page) else { continue }
-            if b.isPDF, let doc = PDFDocument(url: BlueprintFiles.url(b)), let p = doc.page(at: page),
-               let text = p.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let r = p.bounds(for: .mediaBox)
-                let k = img.size.width / r.width
-                let ns = text as NSString
-                ns.enumerateSubstrings(in: NSRange(location: 0, length: ns.length), options: .byLines) { line, range, _, _ in
-                    guard let line, !line.trimmingCharacters(in: .whitespaces).isEmpty, let sel = p.selection(for: range) else { return }
-                    let bb = sel.bounds(for: p)
-                    let vertical = bb.height > bb.width * 1.5 && line.count > 2
-                    out.append(PlanText(text: line, page: page + 1, x: (bb.minX - r.minX) * k, y: (r.maxY - bb.maxY) * k,
-                                        w: bb.width * k, h: bb.height * k, vertical: vertical))
-                }
+            if let p = doc?.page(at: page), let text = p.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                out += pdfLines(p, text: text, page: page + 1, imageWidth: img.size.width)
                 continue
             }
             guard let cg = img.cgImage else { continue }
             out += await ocr(cg, page: page + 1)
             scanned.append(page)
+        }
+        // The PDF's own text gave no size or pitch at all (a drawing font that doesn't come back as text):
+        // read every page as a picture instead.
+        if doc != nil, scanned.isEmpty,
+           !out.contains(where: { !RoofPlanReader.lengths($0.text).isEmpty || !RoofPlanReader.pitches($0.text).isEmpty }) {
+            out = []
+            for page in 0..<min(b.pageCount, 40) {
+                guard let cg = BlueprintFiles.image(b, page: page)?.cgImage else { continue }
+                out += await ocr(cg, page: page + 1)
+                scanned.append(page)
+            }
         }
         // Scanned pages and photos: dimension text is only a few pixels tall at page size, so the plan pages
         // (any page when none is titled) are read again in pieces at full detail.
@@ -445,6 +447,38 @@ enum SmartBlueprintReader {
             let fine = await tiles(big.image, page: page + 1, back: big.back)
             let coarse = out.filter { $0.page == page + 1 }
             out += fine.filter { f in !coarse.contains { $0.text == f.text && abs($0.x - f.x) < 12 && abs($0.y - f.y) < 12 } }
+        }
+        return out
+    }
+
+    /// The PDF's own text, line by line, with each line's box turned the way the page is shown (AutoCAD sheets are
+    /// often stored sideways). A line whose box can't be found is kept, without a box.
+    private static func pdfLines(_ p: PDFPage, text: String, page: Int, imageWidth: CGFloat) -> [PlanText] {
+        let r = p.bounds(for: .mediaBox)
+        let rotation = ((p.rotation % 360) + 360) % 360
+        let shownWidth = rotation % 180 == 0 ? r.width : r.height
+        let k = imageWidth / shownWidth
+        var out: [PlanText] = []
+        let ns = text as NSString
+        ns.enumerateSubstrings(in: NSRange(location: 0, length: ns.length), options: .byLines) { line, range, _, _ in
+            guard let line, !line.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+            var bb = p.selection(for: range)?.bounds(for: p) ?? .zero
+            if bb.isEmpty {
+                let a = p.characterBounds(at: range.location), z = p.characterBounds(at: range.location + range.length - 1)
+                bb = a.union(z)
+            }
+            // Page space (y up) → as shown (y down), for 0, 90, 180, 270 degrees clockwise.
+            let px = bb.minX - r.minX, py = bb.minY - r.minY, w = bb.width, h = bb.height
+            let box: CGRect
+            switch rotation {
+            case 90: box = CGRect(x: py, y: px, width: h, height: w)
+            case 180: box = CGRect(x: r.width - px - w, y: py, width: w, height: h)
+            case 270: box = CGRect(x: r.height - py - h, y: r.width - px - w, width: h, height: w)
+            default: box = CGRect(x: px, y: r.height - py - h, width: w, height: h)
+            }
+            let vertical = box.height > box.width * 1.5 && line.count > 2
+            out.append(PlanText(text: line, page: page, x: box.minX * k, y: box.minY * k, w: box.width * k, h: box.height * k,
+                                vertical: vertical))
         }
         return out
     }
@@ -530,6 +564,8 @@ struct SmartBlueprintView: View {
     @State private var photo: PhotosPickerItem?
     @State private var blueprint: RoofBlueprint?
     @State private var reading: RoofPlanReading?
+    /// Everything read off the plans, to show when no size was found.
+    @State private var readTexts: [PlanText] = []
     @State private var busy = false
     @State private var failed = false
     @State private var shown: PlanText?
@@ -586,6 +622,14 @@ struct SmartBlueprintView: View {
                          ? tx("No text was found on it. Try a sharper photo, or a screenshot zoomed in on the roof plan.")
                          : tx("Text was found ({0} lines), but no sizes like 40'-0\" or 12 192 mm. Try a screenshot zoomed in on the roof plan, or enter the sizes below.", "\(r.lineCount)"))
                         .font(.callout).foregroundStyle(.secondary)
+                    if !readTexts.isEmpty {
+                        DisclosureGroup(tx("See the text it found")) {
+                            ForEach(Array(readTexts.prefix(150).enumerated()), id: \.offset) { _, t in
+                                Text("p\(t.page)  " + t.text).font(.caption.monospaced()).textSelection(.enabled)
+                            }
+                        }
+                        .font(.callout)
+                    }
                 }
             }
             if let r {
@@ -758,6 +802,7 @@ struct SmartBlueprintView: View {
         busy = true
         Task {
             let texts = await SmartBlueprintReader.texts(b)
+            readTexts = texts
             reading = RoofPlanReader.read(texts)
             busy = false
         }

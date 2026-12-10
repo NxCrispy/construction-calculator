@@ -31,7 +31,8 @@ enum BlueprintText {
     /// Every value found in one piece of text (a line or a word group from OCR or the PDF's own text).
     static func parse(_ raw: String) -> [DetectedKind] {
         // Marks as fonts and the phone's text reading give them: ’ ‘ ′ ´ ` for feet, ” “ ″ for inches.
-        var s = raw
+        // Full-width digits and odd marks some drawing fonts give back become plain ones.
+        var s = raw.precomposedStringWithCompatibilityMapping
         for f in ["’", "‘", "′", "´", "`"] { s = s.replacingOccurrences(of: f, with: "'") }
         for i in ["”", "“", "″"] { s = s.replacingOccurrences(of: i, with: "\"") }
         s = s.replacingOccurrences(of: "''", with: "\"")

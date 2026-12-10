@@ -122,11 +122,22 @@ struct RoofPlanReading: Equatable {
 }
 
 enum RoofPlanReader {
+    private static let roofTitle = "ROOF\\s+(FRAMING\\s+)?PLAN|PLAN\\s+(DE\\s+(LA\\s+)?)?TOITURE|PLAN\\s+DE\\s+CHARPENTE\\s+DE\\s+TOIT"
+    private static let floorTitle = "FLOOR\\s+PLAN|MAIN\\s+FLOOR|GROUND\\s+FLOOR|PLAN\\s+(DU\\s+)?(REZ|SOUS|RDC|1ER|2E)|PLAN\\s+(D['’]?\\s?)?[ÉE]TAGE|REZ-DE-CHAUSS|FOUNDATION\\s+PLAN|PLAN\\s+(DE\\s+)?FONDATION"
+    private static let elevationTitle = "ELEVATION|[ÉE]L[ÉE]VATION|FA[ÇC]ADE"
+    /// The ground floor: the plan whose outside walls are the building's, before the foundation or an upper floor.
+    static let mainFloorTitle = "MAIN\\s+FLOOR|GROUND\\s+FLOOR|FIRST\\s+FLOOR|REZ-DE-CHAUSS|\\bRDC\\b|1ER\\s+[ÉE]TAGE"
+
     static func pageKind(_ texts: [PlanText]) -> PlanPageKind {
-        let all = texts.map { $0.text.uppercased() }.joined(separator: " ")
-        if all.range(of: "ROOF\\s+(FRAMING\\s+)?PLAN|PLAN\\s+DE\\s+(LA\\s+)?TOITURE|PLAN\\s+DE\\s+CHARPENTE\\s+DE\\s+TOIT", options: .regularExpression) != nil { return .roofPlan }
-        if all.range(of: "FLOOR\\s+PLAN|MAIN\\s+FLOOR|GROUND\\s+FLOOR|PLAN\\s+DU\\s+(REZ|SOUS|RDC|1ER|2E)|PLAN\\s+D['’]?[ÉE]TAGE|REZ-DE-CHAUSS", options: .regularExpression) != nil { return .floorPlan }
-        if all.range(of: "ELEVATION|[ÉE]L[ÉE]VATION|FA[ÇC]ADE", options: .regularExpression) != nil { return .elevation }
+        let all = texts.map { $0.text.uppercased().precomposedStringWithCompatibilityMapping }.joined(separator: " ")
+        let roof = all.range(of: roofTitle, options: .regularExpression) != nil
+        let floor = all.range(of: floorTitle, options: .regularExpression) != nil
+        let elevation = all.range(of: elevationTitle, options: .regularExpression) != nil
+        // A cover sheet lists every drawing's name: it's none of them.
+        if [roof, floor, elevation].filter({ $0 }).count >= 2 { return .other }
+        if roof { return .roofPlan }
+        if floor { return .floorPlan }
+        if elevation { return .elevation }
         if all.range(of: "\\bSECTION\\b|\\bCOUPE\\b", options: .regularExpression) != nil { return .section }
         if all.range(of: "\\bDETAIL\\b|\\bD[ÉE]TAIL\\b", options: .regularExpression) != nil { return .detail }
         return .other
@@ -149,7 +160,16 @@ enum RoofPlanReader {
         for (p, t) in byPage { kinds[p] = pageKind(t) }
         let roofPages = kinds.filter { $0.value == .roofPlan }.map(\.key).sorted()
         let floorPages = kinds.filter { $0.value == .floorPlan }.map(\.key).sorted()
-        var sizePages = roofPages.isEmpty ? floorPages : roofPages
+        // The ground floor first; the foundation and upper floors only when there's no ground floor plan.
+        let mainFloor = floorPages.filter { p in
+            (byPage[p] ?? []).contains { $0.text.uppercased().range(of: mainFloorTitle, options: .regularExpression) != nil }
+        }
+        let floors = mainFloor.isEmpty ? floorPages : mainFloor
+        func hasLengths(_ pages: [Int]) -> Bool {
+            texts.contains { pages.contains($0.page) && lengths($0.text).contains { $0 >= 48 } }
+        }
+        // A roof plan often shows only pitches: then the overall sizes come from the floor plan.
+        var sizePages = hasLengths(roofPages) ? roofPages : floors
         // No title found (a screenshot, a sheet named otherwise): any page that isn't an elevation, section or detail,
         // then any page. Values found that way need a look.
         let guessed = sizePages.isEmpty
@@ -160,10 +180,11 @@ enum RoofPlanReader {
         let nts = texts.contains { $0.text.uppercased().range(of: "NOT TO SCALE|N\\.T\\.S|\\bNTS\\b|NE PAS MESURER|PAS [ÀA] L['’]?[ÉE]CHELLE", options: .regularExpression) != nil }
 
         // Overall dimensions: the longest written length each way on the plan page(s). Labels with lumber sizes
-        // (2×6) or spacing (16" O.C.) aren't lengths of the building.
+        // (2×6), spacing (16" O.C.) or levels (NIVEAU + 100'-0", EL. 98'-8") aren't lengths of the building.
         func isBuildingDimension(_ t: PlanText) -> Bool {
             let u = t.text.uppercased()
-            return u.range(of: "O\\.?\\s?C\\.?|C/C|C\\.C\\.|\\b\\d\\s?[X×]\\s?\\d{1,2}\\b|O\\.?H\\.?|OVERHANG|D[ÉE]BORD|PORTE-?[ÀA]-?FAUX|TYP", options: .regularExpression) == nil
+            return u.range(of: "O\\.?\\s?C\\.?|C/C|C\\.C\\.|\\b\\d\\s?[X×]\\s?\\d{1,2}\\b|O\\.?H\\.?|OVERHANG|D[ÉE]BORD|PORTE-?[ÀA]-?FAUX|TYP"
+                           + "|\\bNIV|\\bLEVEL\\b|\\bELEV\\.|\\bEL\\.|\\+\\s?\\d|\\bT\\.?O\\.?[SPW]\\b", options: .regularExpression) == nil
         }
         var horizontal: [(Double, PlanText)] = [], vertical: [(Double, PlanText)] = []
         for t in texts where sizePages.contains(t.page) && isBuildingDimension(t) {
