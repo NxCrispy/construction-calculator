@@ -15,6 +15,8 @@ enum AdConfig {
     static let testInterstitial = "ca-app-pub-3940256099942544/4411468910"
 
     static var banner: String { bannerUnit.isEmpty ? testBanner : bannerUnit }
+    /// Google's test unit for a fixed 320 × 50 banner (the adaptive test unit doesn't fill a fixed size).
+    static var fixedBanner: String { bannerUnit.isEmpty ? "ca-app-pub-3940256099942544/2934735716" : bannerUnit }
     static var interstitial: String { interstitialUnit.isEmpty ? testInterstitial : interstitialUnit }
 
     /// No ads at all for the first days: people try the app clean first.
@@ -269,7 +271,7 @@ private struct BannerRepresentable: UIViewRepresentable {
 
     func makeUIView(context: Context) -> BannerView {
         let v = BannerView(adSize: size ?? largeAnchoredAdaptiveBanner(width: max(width, 320)))
-        v.adUnitID = AdConfig.banner
+        v.adUnitID = size == nil ? AdConfig.banner : AdConfig.fixedBanner
         v.rootViewController = Ads.topController()
         v.delegate = Ads.shared
         v.load(Request())
