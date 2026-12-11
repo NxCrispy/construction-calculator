@@ -192,6 +192,20 @@ enum RoofPlanReader {
                 if t.vertical { vertical.append((v, t)) } else { horizontal.append((v, t)) }
             }
         }
+        // No titles read: the building's plans are the pages that share an overall size (a site plan or a detail
+        // has its own). Keep only those pages when two or more agree.
+        if guessed {
+            var pagesFor: [Double: Set<Int>] = [:]
+            for list in [horizontal, vertical] {
+                for (page, items) in Dictionary(grouping: list, by: \.1.page) {
+                    if let top = items.map(\.0).max() { pagesFor[(top * 8).rounded() / 8, default: []].insert(page) }
+                }
+            }
+            if let shared = pagesFor.filter({ $0.value.count >= 2 }).max(by: { $0.value.count < $1.value.count })?.value {
+                horizontal = horizontal.filter { shared.contains($0.1.page) }
+                vertical = vertical.filter { shared.contains($0.1.page) }
+            }
+        }
         func longest(_ list: [(Double, PlanText)]) -> PlanValue {
             guard let top = list.max(by: { $0.0 < $1.0 }) else { return PlanValue(value: nil, status: .missing) }
             // The same overall written on several plan pages must agree; a different longest one is a conflict.

@@ -605,11 +605,30 @@ struct PlateMarksView: View {
     let wall: FramedWall
     @Binding var selected: String?
     @AppStorage("wall.markEdge") private var markEdge = 0
+    /// 0 bottom plate, 1 top plate.
+    @AppStorage("wall.markPlate") private var plate = 0
     @State private var all = false
 
+    private var sloped: Bool { Set(wall.points.map { ($0.h * 1000).rounded() }).count > 1 }
+
+    private func position(_ m: PlateMark, _ W: Double) -> Double {
+        let u = m.near + Double(markEdge) * W / 2
+        return plate == 1 ? WallFraming.alongTop(wall, u) : u
+    }
+
     var body: some View {
-        let marks = WallFraming.marks(wall)
+        let marks = WallFraming.marks(wall).filter { plate == 0 || WallFraming.topPlateRoles.contains($0.member.role) }
         let W = wall.settings.studWidth
+        Picker(tx("Plate"), selection: $plate) {
+            Text(tx("Bottom plate")).tag(0)
+            Text(tx("Top plate")).tag(1)
+        }
+        .pickerStyle(.segmented)
+        if plate == 1 {
+            Text(sloped ? tx("Measured along the slope of the top plate, from the same end. Jacks and cripples under openings aren't on it.")
+                        : tx("Flat top: same marks as the bottom plate, without jacks and lower cripples."))
+                .font(.footnote).foregroundStyle(.secondary)
+        }
         let shown = all ? marks : Array(marks.prefix(10))
         Picker(tx("Mark to"), selection: $markEdge) {
             Text(tx("Near edge")).tag(0)
@@ -621,8 +640,8 @@ struct PlateMarksView: View {
             Button { selected = m.member.id } label: {
                 HStack {
                     Text(m.symbol).font(.headline.monospaced()).frame(width: 26).foregroundStyle(Color.brand)
-                    Text(store.isMetric ? store.inches(m.near + Double(markEdge) * W / 2)
-                                        : store.text(Quantity(value: m.near + Double(markEdge) * W / 2, dimension: 1), as: .inches).text)
+                    Text(store.isMetric ? store.inches(position(m, W))
+                                        : store.text(Quantity(value: position(m, W), dimension: 1), as: .inches).text)
                         .monospacedDigit()
                     Spacer()
                     Text(m.member.role.title + (m.member.opening.map { " · " + $0 } ?? "")).font(.caption).foregroundStyle(.secondary)

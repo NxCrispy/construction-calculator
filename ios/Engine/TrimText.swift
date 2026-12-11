@@ -137,6 +137,13 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Tap the right one to use it:": "Touchez la bonne pour l'utiliser :",
+        "Show on the plan": "Voir sur le plan",
+        "Fill in the wing's width and how far it sticks out.": "Entrez la largeur de l'aile et son avancée.",
+        "To continue, pick or enter: {0}.": "Pour continuer, choisissez ou entrez : {0}.",
+        "Plate": "Lisse",
+        "Measured along the slope of the top plate, from the same end. Jacks and cripples under openings aren't on it.": "Mesuré le long de la pente de la sablière, à partir du même bout. Les montants nains et remplissages sous les ouvertures n'y sont pas.",
+        "Flat top: same marks as the bottom plate, without jacks and lower cripples.": "Dessus plat : mêmes marques que la lisse basse, sans montants nains ni remplissages du bas.",
         "Tool lengths": "Longueurs des outils",
         "Feet & inches": "Pieds et pouces",
         "Inches only": "Pouces seulement",

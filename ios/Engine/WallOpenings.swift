@@ -728,6 +728,29 @@ extension WallFraming {
         return out
     }
 
+    /// Pieces that reach the top plate (marked on it too): studs, kings and cripples above openings.
+    static let topPlateRoles: Set<MemberRole> = [.endStud, .stud, .king, .upperCripple]
+
+    /// A mark on the top plate: `u` is measured level from the layout end; the result follows the plate's slope
+    /// (a rake or gable wall's top plate is longer than its run, so its marks spread out).
+    static func alongTop(_ wall: FramedWall, _ u: Double) -> Double {
+        let pts = wall.points.sorted { $0.x < $1.x }
+        guard pts.count >= 2 else { return u }
+        let L = wall.length
+        func s(_ x: Double) -> Double {
+            var d = 0.0
+            for i in 1..<pts.count {
+                let a = pts[i - 1], b = pts[i]
+                guard x > a.x, b.x > a.x else { continue }
+                let x1 = min(x, b.x), dx = x1 - a.x, dh = (b.h - a.h) * dx / (b.x - a.x)
+                d += (dx * dx + dh * dh).squareRoot()
+                if x <= b.x { break }
+            }
+            return d
+        }
+        return wall.settings.layoutFromRight ? s(L) - s(L - u) : s(u)
+    }
+
     /// Sheathing standing up in columns from the layout end; openings aren't taken out (a cut-out rarely saves a sheet).
     static func sheathing(_ wall: FramedWall, sheetWidth: Double = 48, sheetHeight: Double = 96) -> (sheets: Int, gross: Double, net: Double) {
         let L = wall.length

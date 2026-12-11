@@ -658,7 +658,13 @@ struct SmartBlueprintView: View {
                     if let b = blueprint {
                         Button(tx("Trace it instead (advanced)"), systemImage: "hand.draw") { trace(b) }
                     }
-                } footer: { Text(tx("Framing needs more than the plans' overall sizes: check the roof it makes.")) }
+                } footer: {
+                    if area == nil {
+                        Text(missingText(L, W, P)).foregroundStyle(.orange)
+                    } else {
+                        Text(tx("Framing needs more than the plans' overall sizes: check the roof it makes."))
+                    }
+                }
             }
         }
         .navigationTitle(tx("Read blueprint"))
@@ -692,6 +698,21 @@ struct SmartBlueprintView: View {
         .navigationDestination(isPresented: $toOrder) { QuickMaterialOrderView() }
     }
 
+    /// Why the buttons are off: what's still missing or needs picking.
+    private func missingText(_ L: (Double?, PlanValueStatus), _ W: (Double?, PlanValueStatus), _ P: (Double?, PlanValueStatus)) -> String {
+        var need: [String] = []
+        for (name, x) in [(tx("Length"), L), (tx("Width"), W), (tx("Pitch"), P)] where x.0 == nil || x.1 == .conflicting {
+            need.append(name)
+        }
+        if need.isEmpty { return tx("Fill in the wing's width and how far it sticks out.") }
+        return tx("To continue, pick or enter: {0}.", need.joined(separator: ", "))
+    }
+
+    /// The size or pitch a line on the plan gives.
+    private func candidate(_ t: PlanText, pitch: Bool) -> Double? {
+        pitch ? RoofPlanReader.pitches(t.text).first : RoofPlanReader.lengths(t.text).max()
+    }
+
     private func found(_ title: String, key: String, _ v: (Double?, PlanValueStatus), _ source: PlanText?, _ others: [PlanText], pitch: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -715,11 +736,20 @@ struct SmartBlueprintView: View {
                 }
             }
             if v.1 == .conflicting {
-                ForEach(Array(others.enumerated()), id: \.offset) { _, o in
-                    Button { shown = o } label: {
-                        Text(tx("Also: {0}", "“" + o.text + "” · " + tx("page {0}", "\(o.page)"))).font(.caption)
+                // Pick the right one: the plan's first guess or any other one found.
+                Text(tx("Tap the right one to use it:")).font(.caption.weight(.semibold)).foregroundStyle(.red)
+                ForEach(Array(([source].compactMap { $0 } + others).enumerated()), id: \.offset) { _, o in
+                    if let x = candidate(o, pitch: pitch) {
+                        Button { store.endEdit(); store.toolValues[key] = Quantity(value: x, dimension: pitch ? 0 : 1) } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "circle").font(.caption)
+                                Text((pitch ? store.number(x, places: 2) + " / 12" : store.length(x)) + " · " + tx("page {0}", "\(o.page)"))
+                                    .font(.callout.monospacedDigit())
+                            }
+                        }
+                        .buttonStyle(.plain).foregroundStyle(Color.brand)
+                        .contextMenu { Button(tx("Show on the plan"), systemImage: "doc.text.magnifyingglass") { shown = o } }
                     }
-                    .buttonStyle(.plain).foregroundStyle(.red)
                 }
             }
         }

@@ -129,6 +129,16 @@ func runRoofBriefTests() {
     check(n(fr.length.value, 504) && n(fr.width.value, 430) && fr.length.status == .extracted && n(fr.pitch.value, 4)
           && n(fr.overhang.value, 16), "plan: roof plan with pitches only → ground floor sizes, roof pitch, overhang note")
     check(RoofPlanReader.lengths("４２'-０\"") == [504], "plan: full-width digits read")
+    // No titles read at all: the site plan's 134 ft lot line loses to the plans that share 35'-10".
+    let untitled: [PlanText] = [
+        PlanText(text: "134'-6 1/4\"", page: 11, x: 0, y: 0, w: 80, h: 14), PlanText(text: "59'-0 3/4\"", page: 11, x: 0, y: 40, w: 14, h: 80, vertical: true),
+        PlanText(text: "43'-8\"", page: 6, x: 0, y: 0, w: 60, h: 14), PlanText(text: "35'-10\"", page: 6, x: 0, y: 40, w: 14, h: 60, vertical: true),
+        PlanText(text: "42'-0\"", page: 7, x: 0, y: 0, w: 60, h: 14), PlanText(text: "35'-10\"", page: 7, x: 0, y: 40, w: 14, h: 60, vertical: true),
+        PlanText(text: "38'-0\"", page: 8, x: 0, y: 0, w: 60, h: 14), PlanText(text: "35'-10\"", page: 8, x: 0, y: 40, w: 14, h: 60, vertical: true),
+    ]
+    let u = RoofPlanReader.read(untitled)
+    check(n(u.width.value, 430) && u.length.value.map { $0 < 600 } == true && u.length.status == .conflicting,
+          "plan: untitled set ignores the site plan, lets you pick the length")
     let ell = RoofPlanReader.read(plan + [PlanText(text: "16'-0\"", page: 4, x: 200, y: 700, w: 60, h: 14),
                                            PlanText(text: "12'-0\"", page: 4, x: 600, y: 300, w: 14, h: 60, vertical: true),
                                            PlanText(text: "16'-0\"", page: 4, x: 260, y: 720, w: 60, h: 14)])

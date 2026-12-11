@@ -2,6 +2,19 @@ import Foundation
 
 // Wall openings: the spec's worked examples (section 8) and acceptance tests (section 12).
 func runWallOpeningTests() {
+    // Top plate marks on a rake wall follow the slope: 16 in level is 16 × √(1 + (16/120)²) along a 96→112 in top.
+    do {
+        let rake = WallFraming.frame([WallPoint(x: 0, h: 96), WallPoint(x: 120, h: 112)], settings: FramingSettings())
+        let k = (1 + (16.0 / 120) * (16.0 / 120)).squareRoot()
+        check(abs(WallFraming.alongTop(rake, 16) - 16 * k) < 1e-9 && abs(WallFraming.alongTop(rake, 120) - 120 * k) < 1e-9,
+              "wall: top plate marks along a rake")
+    }
+    do {
+        let gable = WallFraming.frame([WallPoint(x: 0, h: 96), WallPoint(x: 60, h: 126), WallPoint(x: 120, h: 96)], settings: FramingSettings())
+        let half = (60.0 * 60 + 30 * 30).squareRoot()
+        check(abs(WallFraming.alongTop(gable, 120) - 2 * half) < 1e-9 && abs(WallFraming.alongTop(gable, 90) - (half + half / 2)) < 1e-9,
+              "wall: top plate marks over a gable peak")
+    }
     func n(_ a: Double?, _ b: Double, _ tol: Double = 1e-6) -> Bool { a.map { abs($0 - b) < tol } ?? false }
     var s = FramingSettings()          // 16 in OC, double top plate, single bottom plate
     s.studDepth = 5.5                   // 2×6
