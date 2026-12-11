@@ -129,7 +129,7 @@ struct RoofFramingView: View {
                 stock(list, d)
                 offcuts(list)
             } else {
-                Text(tx("Finish this roof's measurements first.")).foregroundStyle(.secondary)
+                FinishMeasurementsLink(id: id)
             }
             settings(d)
         }

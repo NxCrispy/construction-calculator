@@ -742,8 +742,10 @@ struct SmartBlueprintView: View {
                 }
                 wingSection(r, overallWidth: W.0.flatMap { w in L.0.map { min(w, $0) } })
                 Section {
-                    Button(tx("Open in Material order"), systemImage: "shippingbox") { sendToOrder(L.0, W.0, P.0, O.0) }
+                    Button(returnToOrder ? tx("Use these sizes") : tx("Open in Material order"),
+                           systemImage: returnToOrder ? "checkmark.circle" : "shippingbox") { sendToOrder(L.0, W.0, P.0, O.0) }
                         .disabled(area == nil)
+                    if !returnToOrder {
                     if area != nil, let l = L.0, let w = W.0, let p = P.0 {
                         let wp = outline > 0 ? v("pb.wp") : nil
                         QuickRoofPreview(inputs: QuickRoofPreview.inputs(width: min(l, w) - (wp ?? 0), length: max(l, w), pitch: p,
@@ -762,9 +764,12 @@ struct SmartBlueprintView: View {
                     if let b = blueprint {
                         Button(tx("Trace it instead (advanced)"), systemImage: "hand.draw") { trace(b) }
                     }
+                    }
                 } footer: {
                     if area == nil {
                         Text(missingText(L, W, P)).foregroundStyle(.orange)
+                    } else if returnToOrder {
+                        Text(tx("Check the sizes, then use them. You can still change them after."))
                     } else {
                         Text(tx("Framing needs more than the plans' overall sizes: check the roof it makes."))
                     }
@@ -949,6 +954,7 @@ struct SmartBlueprintView: View {
         store.toolValues["mo.l"] = Quantity(value: max(l, w), dimension: 1)
         store.toolValues["mo.w"] = Quantity(value: min(l, w) - (wp ?? 0), dimension: 1)
         UserDefaults.standard.set(outline > 0, forKey: "mo.wing")
+        UserDefaults.standard.set(outline != 2, forKey: "mo.ell")
         store.toolValues["mo.ww"] = outline > 0 ? store.toolValues["pb.ww"] : nil
         store.toolValues["mo.wp"] = outline > 0 ? store.toolValues["pb.wp"] : nil
         store.toolValues["mo.wpitch"] = nil

@@ -258,7 +258,8 @@ final class CalculatorStore {
     }
 
     /// Puts a project's measurements in the boxes (once, when it's opened).
-    func loadRoof(_ id: UUID) {
+    func loadRoof(_ id: UUID, force: Bool = false) {
+        if force { loadedRoof = nil }
         guard loadedRoof != id, let p = roofProjects.first(where: { $0.id == id }) else { return }
         toolEdit = nil
         toolValues = toolValues.filter { !$0.key.hasPrefix("rp.") }

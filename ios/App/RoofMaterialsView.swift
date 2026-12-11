@@ -167,7 +167,7 @@ struct RoofMaterialsView: View {
                     MeasureField(title: tx("Rakes, total"), key: "rq.rake", placeholder: "0")
                     MeasureField(title: tx("Ridges and hips, total"), key: "rq.cap", placeholder: "0")
                 } else if model == nil {
-                    Text(tx("Finish this roof's measurements first.")).foregroundStyle(.secondary)
+                    FinishMeasurementsLink(id: roofID)
                 }
             } header: { Text(tx("Roof")) } footer: {
                 if roofID == nil { Text(tx("Or pick a roof project for the full takeoff: areas and edges come straight from the roof.")) }
@@ -496,7 +496,7 @@ struct RoofSheathingView: View {
                     Text(tx("An estimated layout, not a verified installation plan: follow the panel maker's gaps, edge support and nailing. The sheet count is a good packing, not a guaranteed minimum."))
                 }
             } else {
-                Text(tx("Finish this roof's measurements first.")).foregroundStyle(.secondary)
+                FinishMeasurementsLink(id: projectID)
             }
         }
         .navigationTitle(tx("Panel layout"))

@@ -20,6 +20,7 @@ enum RoofRoute: Hashable {
     case materialOrder
     case readBlueprint
     case framingHub
+    case start
 }
 
 extension RoofTemplate {
@@ -69,25 +70,24 @@ struct RoofBuilderView: View {
 
     var body: some View {
         List {
-            // Four tools, no project needed. Projects are there when you want to keep a roof.
+            // One way in: a new roof. Small one-off tools below, then the roofs you kept.
             Section {
-                entry(tx("Pitch & slope"), tx("Rise, run and angles"), "angle") { showPitch = true }
-                entry(tx("Framing & cuts"), tx("Rafters, truss layout and cut lists"), "ruler") { routed = .framingHub }
-                entry(tx("Material order"), tx("Plywood, shingles and more"), "shippingbox") { routed = .materialOrder }
-                if blueprintOn {
-                    entry(tx("Read blueprint"), tx("Extract written dimensions"), "doc.text.viewfinder", beta: true) { routed = .readBlueprint }
-                }
+                entry(tx("New roof"), tx("Pick the shape, enter 4 sizes or read them off a blueprint"), "house") { routed = .start }
             }
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             .listRowBackground(Color.clear)
             Section {
-                NavigationLink(value: RoofRoute.projects) {
-                    HStack {
-                        Text(tx("Saved projects"))
-                        Spacer()
-                        if !store.roofProjects.isEmpty { Text("\(store.roofProjects.count)").foregroundStyle(.secondary) }
+                NavigationLink(value: RoofRoute.pitch) { Label(tx("Pitch & slope"), systemImage: "angle") }
+                NavigationLink(value: RoofRoute.rafters) { Label(tx("One rafter"), systemImage: "ruler") }
+                NavigationLink(value: RoofRoute.materialOrder) { Label(tx("Material order from an area or count"), systemImage: "shippingbox") }
+            } header: { Text(tx("Quick tools")) }
+            if !store.roofProjects.isEmpty {
+                Section {
+                    ForEach(store.roofProjects) { p in
+                        NavigationLink(value: RoofRoute.project(p.id)) { RoofProjectRow(project: p) }
                     }
-                }
+                    .onDelete { offsets in offsets.map { store.roofProjects[$0].id }.forEach { store.deleteRoof($0) } }
+                } header: { Text(tx("My roofs")) } footer: { Text(tx("Swipe left on a roof to delete it.")) }
             }
         }
         .navigationTitle(tx("Roof Builder"))
@@ -95,7 +95,8 @@ struct RoofBuilderView: View {
         .navigationDestination(for: RoofRoute.self) { route in
             switch route {
             case .pitch: PitchTool()
-            case .project(let id): RoofProjectView(id: id)
+            case .project(let id):
+                if store.roofProjects.first(where: { $0.id == id })?.inputs.template == .custom { RoofTraceView(projectID: id) } else { RoofProjectView(id: id) }
             case .materials(let id): RoofMaterialsView(projectID: id)
             case .projects: RoofProjectsView()
             case .framing(let id): RoofFramingView(id: id)
@@ -110,6 +111,7 @@ struct RoofBuilderView: View {
             case .materialOrder: QuickMaterialOrderView()
             case .readBlueprint: SmartBlueprintView()
             case .framingHub: FramingHubView()
+            case .start: RoofStartView()
             }
         }
         .navigationDestination(item: $opened) { RoofProjectView(id: $0) }
@@ -138,7 +140,8 @@ struct RoofBuilderView: View {
         .navigationDestination(item: $routed) { route in
             switch route {
             case .pitch: PitchTool()
-            case .project(let id): RoofProjectView(id: id)
+            case .project(let id):
+                if store.roofProjects.first(where: { $0.id == id })?.inputs.template == .custom { RoofTraceView(projectID: id) } else { RoofProjectView(id: id) }
             case .materials(let id): RoofMaterialsView(projectID: id)
             case .projects: RoofProjectsView()
             case .framing(let id): RoofFramingView(id: id)
@@ -153,6 +156,7 @@ struct RoofBuilderView: View {
             case .materialOrder: QuickMaterialOrderView()
             case .readBlueprint: SmartBlueprintView()
             case .framingHub: FramingHubView()
+            case .start: RoofStartView()
             }
         }
     }
