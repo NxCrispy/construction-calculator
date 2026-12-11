@@ -4,6 +4,7 @@ struct SettingsView: View {
     @Environment(CalculatorStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var removeAds = false
+    @State private var versionTaps = 0
 
     var body: some View {
         @Bindable var store = store
@@ -73,6 +74,11 @@ struct SettingsView: View {
                         Text(tx("Version {0}", (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                                 + " (" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") + ")"))
                             .font(.caption).foregroundStyle(.secondary)
+                            // 7 taps on a TestFlight build unlock the developer switch (hide ads for screenshots).
+                            .onTapGesture {
+                                versionTaps += 1
+                                if versionTaps >= 7 { UserDefaults.standard.set(true, forKey: "ads.devUnlocked") }
+                            }
                         HStack(spacing: 16) {
                             Link(tx("Privacy policy"), destination: URL(string: AdConfig.privacy)!)
                             Link(tx("Support"), destination: URL(string: AdConfig.support)!)

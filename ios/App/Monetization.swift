@@ -343,8 +343,10 @@ struct RemoveAdsView: View {
                 }
                 if Ads.shared.state.testFlight {
                     Section("TestFlight") {
+                        if UserDefaults.standard.bool(forKey: "ads.devUnlocked") {
                         Toggle("Hide ads (TestFlight only)", isOn: Binding(get: { Ads.shared.state.hiddenForTesting },
                                                                           set: { Ads.shared.state.hiddenForTesting = $0 }))
+                        }
                         Text(Ads.shared.status).font(.footnote.monospaced()).textSelection(.enabled)
                     }
                 }
