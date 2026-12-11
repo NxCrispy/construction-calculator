@@ -224,6 +224,9 @@ struct PanelsDemoRoot: View {
             store.toolValues["wp.waste"] = Quantity(value: 10, dimension: 0)
             set("wp.kerf", 0.125)
             switch screen {
+            case "panels-grid-install":
+                d.set("grid", forKey: "wp.style"); d.set(5, forKey: "wp.gCols"); d.set(3, forKey: "wp.gRows")
+                d.set("equal", forKey: "wp.gPreset"); set("wp.trim", 3); d.set(2, forKey: "wp.view")
             case "panels-grid":
                 d.set("grid", forKey: "wp.style"); d.set(3, forKey: "wp.gCols"); d.set(2, forKey: "wp.gRows")
                 d.set("equal", forKey: "wp.gPreset"); set("wp.trim", 3); d.set(1, forKey: "wp.view")

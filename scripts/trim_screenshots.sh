@@ -82,6 +82,7 @@ shot details -trimDemo material
 shot editor-fr -trimDemo cap -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot export-fr -trimDemo export -AppleLanguages "(fr)" -AppleLocale fr_CA
 shot layout -trimDemo layout-16
+shot panels-install -trimDemo panels-grid-install
 shot nav-roof-wing -trimDemo nav-roof-wing
 shot nav-roof-truss -trimDemo nav-roof-truss
 shot nav-roof-dormer -trimDemo nav-roof-dormer
