@@ -33,6 +33,11 @@ final class CalculatorStore {
         didSet { UserDefaults.standard.set(typedFractions, forKey: "typedFractions") }
     }
 
+    /// Tools show lengths in inches only (148 in, not 12 ft 4 in).
+    var toolInchesOnly: Bool {
+        didSet { UserDefaults.standard.set(toolInchesOnly, forKey: "toolInchesOnly") }
+    }
+
     /// Show feet and inches as ' and " instead of ft and in.
     var useMarks: Bool {
         didSet { UserDefaults.standard.set(useMarks, forKey: "useMarks") }
@@ -375,6 +380,7 @@ final class CalculatorStore {
         precision = [2, 4, 8, 16, 32, 64].contains(savedPrecision) ? savedPrecision : 16
         haptics = defaults.object(forKey: "haptics") as? Bool ?? true
         typedFractions = defaults.bool(forKey: "typedFractions")
+        toolInchesOnly = defaults.bool(forKey: "toolInchesOnly")
         if persistent {
             if let data = defaults.data(forKey: Self.savedToolsKey),
                let saved = try? JSONDecoder().decode([SavedToolCalc].self, from: data) { savedTools = saved }
@@ -602,7 +608,8 @@ final class CalculatorStore {
     }
 
     func length(_ inches: Double) -> String {
-        text(Quantity(value: inches, dimension: 1)).text
+        if toolInchesOnly && !isMetric { return text(Quantity(value: inches, dimension: 1), as: .inches).text }
+        return text(Quantity(value: inches, dimension: 1)).text
     }
 
     /// An area (square inches) in ft² or m².
@@ -613,6 +620,7 @@ final class CalculatorStore {
     /// A length you typed into a tool, shown the way you typed it.
     func inputLength(_ key: String) -> String? {
         guard let q = toolValues[key] else { return nil }
+        if toolInchesOnly && !isMetric { return text(q, as: .inches).text }
         if isMetric || toolTypedFeet[key] == true { return length(q.value) }
         // Framing sizes read in inches (61 1/4, not 5 ft 1 1/4) unless typed with feet.
         if toolTypedFeet[key] == false || Self.inchKeys.contains(key) || key.hasPrefix("wo.") || key.hasPrefix("wall.qref") {

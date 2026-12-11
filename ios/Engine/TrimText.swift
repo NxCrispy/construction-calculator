@@ -137,6 +137,12 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Tool lengths": "Longueurs des outils",
+        "Feet & inches": "Pieds et pouces",
+        "Inches only": "Pouces seulement",
+        "Lengths in tools": "Longueurs dans les outils",
+        "Tools show 148 in instead of 12 ft 4 in.": "Les outils affichent 148 po au lieu de 12 pi 4 po.",
+        "Tools show 12 ft 4 in. Choose Inches only for 148 in.": "Les outils affichent 12 pi 4 po. Choisissez Pouces seulement pour 148 po.",
         "Version {0}": "Version {0}",
         "Support": "Soutien",
         "It shows first in Standard profiles, ready to start a new trim from.": "Il apparaît en premier dans Profils standards, prêt pour commencer une nouvelle moulure.",

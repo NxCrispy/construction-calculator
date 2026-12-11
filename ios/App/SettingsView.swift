@@ -40,6 +40,18 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker(tx("Tool lengths"), selection: $store.toolInchesOnly) {
+                        Text(tx("Feet & inches")).tag(false)
+                        Text(tx("Inches only")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text(tx("Lengths in tools"))
+                } footer: {
+                    Text(store.toolInchesOnly ? tx("Tools show 148 in instead of 12 ft 4 in.") : tx("Tools show 12 ft 4 in. Choose Inches only for 148 in."))
+                }
+
+                Section {
                     Picker("Fractions", selection: $store.typedFractions) {
                         Text("Fraction key").tag(false)
                         Text("Space and /").tag(true)
