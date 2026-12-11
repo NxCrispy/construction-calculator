@@ -1133,6 +1133,8 @@ struct RoofProjectsView: View {
     @State private var renaming: RoofProject?
     @State private var newName = ""
     @State private var choosing = false
+    @State private var tracing: UUID?
+    @State private var importingPlan = false
     @State private var opened: UUID?
 
     var body: some View {
@@ -1162,9 +1164,15 @@ struct RoofProjectsView: View {
             RoofTemplatePicker(pick: { t in
                 choosing = false
                 let id = store.newRoof(t)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { opened = id }
+                if t == .custom { store.updateRoof(id) { $0.inputs.traced = TracedRoof() } }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if t == .custom { tracing = id } else { opened = id } }
+            }, importBlueprint: {
+                choosing = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { importingPlan = true }
             })
         }
+        .navigationDestination(item: $tracing) { RoofTraceView(projectID: $0) }
+        .navigationDestination(isPresented: $importingPlan) { BlueprintImportView() }
         .alert(tx("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(tx("Name"), text: $newName)
             Button(tx("Save")) { if let p = renaming, !newName.isEmpty { store.updateRoof(p.id) { $0.name = newName } }; renaming = nil }

@@ -14,6 +14,8 @@ struct FramingHubView: View {
     @State private var choosing = false
     @State private var opened: UUID?
     @State private var rafter = false
+    @State private var tracing: UUID?
+    @State private var importingPlan = false
     @State private var trusses = false
 
     var body: some View {
@@ -42,9 +44,15 @@ struct FramingHubView: View {
             RoofTemplatePicker(pick: { t in
                 choosing = false
                 let id = store.newRoof(t)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { opened = id }
+                if t == .custom { store.updateRoof(id) { $0.inputs.traced = TracedRoof() } }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if t == .custom { tracing = id } else { opened = id } }
+            }, importBlueprint: {
+                choosing = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { importingPlan = true }
             })
         }
+        .navigationDestination(item: $tracing) { RoofTraceView(projectID: $0) }
+        .navigationDestination(isPresented: $importingPlan) { BlueprintImportView() }
     }
 
     private func row(_ title: String, _ subtitle: String, _ icon: String, action: @escaping () -> Void) -> some View {
@@ -104,6 +112,17 @@ struct QuickMaterialOrderView: View {
     @AppStorage("mo.sheet") private var sheetRaw = "4x8"
     @AppStorage("mo.roof") private var roofID = ""
     @State private var showSettings = false
+    @State private var readingPlan = false
+    @State private var confirmNew = false
+
+    private static let inputKeys = ["mo.w", "mo.l", "mo.p", "mo.oh", "mo.eave", "mo.gable", "mo.ww", "mo.wp", "mo.wpitch", "mo.area", "mo.count"]
+
+    /// Clears the sizes for another roof; waste and material settings stay.
+    private func newRoof() {
+        store.endEdit()
+        for k in Self.inputKeys { store.toolValues[k] = nil }
+        entry = 0; wing = false; split = false
+    }
     @State private var copied = false
     @State private var detailed: UUID?
 
@@ -192,6 +211,23 @@ struct QuickMaterialOrderView: View {
         .onDisappear { store.toolEdit = nil }
         .onChange(of: store.toolValues["mo.wc"]) { _, q in if let q { waste = max(0, q.value) } }
         .navigationDestination(item: $detailed) { RoofMaterialsView(projectID: $0) }
+        .navigationDestination(isPresented: $readingPlan) { SmartBlueprintView(returnToOrder: true) }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button(tx("New roof"), systemImage: "square.and.pencil") {
+                        if Self.inputKeys.contains(where: { store.toolValues[$0] != nil }) { confirmNew = true } else { newRoof() }
+                    }
+                    Button(tx("From a blueprint"), systemImage: "doc.text.viewfinder") { store.endEdit(); readingPlan = true }
+                } label: { Image(systemName: "plus") }
+                .accessibilityLabel(tx("New roof"))
+            }
+        }
+        .confirmationDialog(tx("Start a new roof? The sizes are cleared; waste and material settings stay."),
+                            isPresented: $confirmNew, titleVisibility: .visible) {
+            Button(tx("New roof"), role: .destructive) { newRoof() }
+            Button(tx("From a blueprint")) { newRoof(); readingPlan = true }
+        }
     }
 
     // MARK: Answer
@@ -559,6 +595,9 @@ enum SmartBlueprintReader {
 /// Import a plan, read its written dimensions, check what was found, get materials (or a roof to frame).
 struct SmartBlueprintView: View {
     @Environment(CalculatorStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    /// Opened from Material order: "Open in Material order" goes back to it with the sizes filled in.
+    var returnToOrder = false
     @AppStorage("mo.waste") private var waste = 10.0
     @State private var importing = false
     @State private var photo: PhotosPickerItem?
@@ -852,7 +891,7 @@ struct SmartBlueprintView: View {
         store.toolValues["mo.oh"] = oh.map { Quantity(value: $0, dimension: 1) }
         UserDefaults.standard.set(0, forKey: "mo.entry")
         UserDefaults.standard.set(false, forKey: "mo.split")
-        toOrder = true
+        if returnToOrder { dismiss() } else { toOrder = true }
     }
 
     private func makeRoof(_ l: Double?, _ w: Double?, _ p: Double?, _ oh: Double?) {

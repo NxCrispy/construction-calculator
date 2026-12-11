@@ -137,6 +137,8 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "From a blueprint": "À partir d'un plan",
+        "Start a new roof? The sizes are cleared; waste and material settings stay.": "Commencer un nouveau toit? Les dimensions sont effacées; la perte et les réglages des matériaux restent.",
         "Tap the right one to use it:": "Touchez la bonne pour l'utiliser :",
         "Show on the plan": "Voir sur le plan",
         "Fill in the wing's width and how far it sticks out.": "Entrez la largeur de l'aile et son avancée.",
