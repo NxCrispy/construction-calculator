@@ -1,0 +1,396 @@
+OK  render: lFlashing fits its canvas
+OK  render: lFlashing labels don't overlap (0)
+OK  render: lFlashing one dimension per section and per fold
+OK  render: zFlashing fits its canvas
+OK  render: zFlashing labels don't overlap (0)
+OK  render: zFlashing one dimension per section and per fold
+OK  render: uChannel fits its canvas
+OK  render: uChannel labels don't overlap (0)
+OK  render: uChannel one dimension per section and per fold
+OK  render: jChannel fits its canvas
+OK  render: jChannel labels don't overlap (0)
+OK  render: jChannel one dimension per section and per fold
+OK  render: insideCorner fits its canvas
+OK  render: insideCorner labels don't overlap (0)
+OK  render: insideCorner one dimension per section and per fold
+OK  render: outsideCorner fits its canvas
+OK  render: outsideCorner labels don't overlap (0)
+OK  render: outsideCorner one dimension per section and per fold
+OK  render: parapetCap fits its canvas
+OK  render: parapetCap labels don't overlap (0)
+OK  render: parapetCap one dimension per section and per fold
+OK  render: dripEdge fits its canvas
+OK  render: dripEdge labels don't overlap (0)
+OK  render: dripEdge one dimension per section and per fold
+OK  render: windowHead fits its canvas
+OK  render: windowHead labels don't overlap (0)
+OK  render: windowHead one dimension per section and per fold
+OK  render: windowSill fits its canvas
+OK  render: windowSill labels don't overlap (0)
+OK  render: windowSill one dimension per section and per fold
+OK  render: baseFlashing fits its canvas
+OK  render: baseFlashing labels don't overlap (0)
+OK  render: baseFlashing one dimension per section and per fold
+OK  render: hatChannel fits its canvas
+OK  render: hatChannel labels don't overlap (0)
+OK  render: hatChannel one dimension per section and per fold
+OK  render: fascia fits its canvas
+OK  render: fascia labels don't overlap (0)
+OK  render: fascia one dimension per section and per fold
+OK  pdf: form-en-letter.pdf has pages (1)
+OK  pdf: form-en-letter.pdf page size
+OK  pdf: form-fr-letter.pdf has pages (1)
+OK  pdf: form-fr-letter.pdf page size
+OK  pdf: form-en-a4-bw.pdf has pages (1)
+OK  pdf: form-en-a4-bw.pdf page size
+OK  pdf: form-fr-legal.pdf has pages (1)
+OK  pdf: form-fr-legal.pdf page size
+OK  pdf: install-en-letter.pdf has pages (2)
+OK  pdf: install-en-letter.pdf page size
+OK  pdf: install-fr-letter.pdf has pages (2)
+OK  pdf: install-fr-letter.pdf page size
+OK  pdf: install-en-a4-landscape-colour.pdf has pages (2)
+OK  pdf: install-en-a4-landscape-colour.pdf page size
+OK  pdf: install-en-metric.pdf has pages (2)
+OK  pdf: install-en-metric.pdf page size
+OK  form: shop order number in the top box
+OK  form: company still printed (footer)
+OK  install en: contains TRIM INSTALLATION
+OK  install en: contains A-1024
+OK  install en: contains Trim #1
+OK  install en: contains Base flashing
+OK  install en: contains Bottom of all walls
+OK  install en: contains 12 pcs × 10'
+OK  install en: contains 120 lin. ft
+OK  install en: contains BLACK
+OK  install en: contains Installed coverage
+OK  install en: contains 118' 2" (2" overlaps)
+OK  install en: contains 123 Main St
+OK  install en: contains Deliver Monday.
+OK  install en: contains North wall
+OK  install en: contains Charcoal
+OK  install en: contains QC-8832
+OK  install en: contains 0.032"
+OK  install en: contains Drip kick
+OK  install en: contains Schematic drawing
+OK  install fr: contains POSE DES MOULURES
+OK  install fr: contains Moulure #1
+OK  install fr: contains 12 morceaux de 10 pi
+OK  install fr: contains 120 pi lin.
+OK  install fr: contains NOIR
+OK  install fr: contains BLANC
+OK  install fr: contains 0,032 po
+OK  install fr: contains 123 Main St
+OK  install fr: contains Dessin schématique
+OK  install fr: contains Larmier
+OK  form en: contains TRIM
+OK  form en: contains Steel - Aluminum - Vinyl
+OK  form en: contains CONTACT :
+OK  form en: contains PHONE No. :
+OK  form en: contains PREPARED BY :
+OK  form en: contains CONTRACT NAME :
+OK  form en: contains DELIVERY DATE :
+OK  form en: contains SUBMISSION DATE :
+OK  form en: contains CONTRACT No. :
+OK  form en: contains PROJECT MANAGER :
+OK  form en: contains QTY
+OK  form en: contains COLOR
+OK  form en: contains MATERIAL
+OK  form en: contains GAUGE
+OK  form en: contains FLAT
+OK  form en: contains OPERATOR
+OK  form en: contains 418-555-0199
+OK  form en: contains Marc Tremblay
+OK  form en: contains Julie Roy
+OK  form en: contains Siding project
+OK  form en: contains A-1024
+OK  form en: contains Example Construction
+OK  form en: contains 120'
+OK  form en: contains Black
+OK  form en: contains Aluminum
+OK  form en: contains 0.032"
+OK  form en: contains #1 Base flashing
+OK  form en: contains BLACK
+OK  form en: contains Charcoal · QC-8832
+OK  form en: contains 40'
+OK  form en: contains 66'
+OK  form en: contains 123 Main St
+OK  form en: contains Deliver Monday.
+OK  form en: contains 26 ga
+OK  form en: contains 1/2"
+OK  form en: contains 3/8"
+OK  form en: contains All bends are 90° unless marked.
+OK  form fr: contains PLIAGE
+OK  form fr: contains Acier - Aluminium - Vinyle
+OK  form fr: contains N° DE TÉL. :
+OK  form fr: contains PRÉPARÉ PAR :
+OK  form fr: contains NOM DU CONTRAT :
+OK  form fr: contains DATE DE LIVRAISON :
+OK  form fr: contains DATE DE TRANSMISSION :
+OK  form fr: contains N° DU CONTRAT :
+OK  form fr: contains NOM DU CHARGÉ DE PROJET :
+OK  form fr: contains QTÉ
+OK  form fr: contains COULEUR
+OK  form fr: contains MAT.
+OK  form fr: contains CAL.
+OK  form fr: contains PLIEUR
+OK  form fr: contains 120 pi
+OK  form fr: contains Noir
+OK  form fr: contains Aluminium
+OK  form fr: contains 0,032 po
+OK  form fr: contains NOIR
+OK  form fr: contains 40 pi
+OK  form en: QTY is the total length, not pieces
+OK  form en: just measurements — no fold names, notes or overall sizes
+OK  form: 12 trims on 2 pages
+OK  install sheet: 12 trims on 3 pages or fewer (2)
+OK  crowded trim, order box: drawn big (58% of the box)
+OK  crowded trim, editor: drawn big (74% of the box)
+OK  vent: section 1 drawn with holes
+OK  vent: measurement marked VENTED
+OK  vent: band width written, centred
+OK  vent: hatching on the middle half
+OK  vent: hole spec printed
+OK  vent: off-centre band gets its start and width measured
+OK  form box: lFlashing fits
+OK  form box: lFlashing metal centred as far as fits ((65.5, 50.07494809947832))
+OK  form box: lFlashing drawn as big as fits (slack -0.5838594093327636)
+OK  form box: lFlashing colour arrow clear of measurements
+OK  form box: zFlashing fits
+OK  form box: zFlashing metal centred as far as fits ((65.5, 59.0))
+OK  form box: zFlashing drawn as big as fits (slack 1.7805901447997527)
+OK  form box: zFlashing colour arrow clear of measurements
+OK  form box: uChannel fits
+OK  form box: uChannel metal centred as far as fits ((65.5, 50.07494809947832))
+OK  form box: uChannel drawn as big as fits (slack -0.15309488531545057)
+OK  form box: uChannel colour arrow clear of measurements
+OK  form box: jChannel fits
+OK  form box: jChannel metal centred as far as fits ((65.5, 50.07494809947832))
+OK  form box: jChannel drawn as big as fits (slack 0.0)
+OK  form box: jChannel colour arrow clear of measurements
+OK  form box: insideCorner fits
+OK  form box: insideCorner metal centred as far as fits ((77.85746181636507, 50.08589755863491))
+OK  form box: insideCorner drawn as big as fits (slack 0.0)
+OK  form box: insideCorner colour arrow clear of measurements
+OK  form box: outsideCorner fits
+OK  form box: outsideCorner metal centred as far as fits ((78.81918692788261, 50.10268807211739))
+OK  form box: outsideCorner drawn as big as fits (slack 0.0)
+OK  form box: outsideCorner colour arrow clear of measurements
+OK  form box: parapetCap fits
+OK  form box: parapetCap metal centred as far as fits ((65.5, 59.0))
+OK  form box: parapetCap drawn as big as fits (slack 1.8078882816747637)
+OK  form box: parapetCap colour arrow clear of measurements
+OK  form box: dripEdge fits
+OK  form box: dripEdge metal centred as far as fits ((63.085209963137004, 62.73549030015454))
+OK  form box: dripEdge drawn as big as fits (slack -0.12775878906251137)
+OK  form box: dripEdge colour arrow clear of measurements
+OK  form box: windowHead fits
+OK  form box: windowHead metal centred as far as fits ((65.5, 57.82561703620246))
+OK  form box: windowHead drawn as big as fits (slack 0.0)
+OK  form box: windowHead colour arrow clear of measurements
+OK  form box: windowSill fits
+OK  form box: windowSill metal centred as far as fits ((70.31374139905257, 59.0))
+OK  form box: windowSill drawn as big as fits (slack 0.0)
+OK  form box: windowSill colour arrow clear of measurements
+OK  form box: baseFlashing fits
+OK  form box: baseFlashing metal centred as far as fits ((65.5, 53.25790505645335))
+OK  form box: baseFlashing drawn as big as fits (slack 0.0)
+OK  form box: baseFlashing colour arrow clear of measurements
+OK  form box: hatChannel fits
+OK  form box: hatChannel metal centred as far as fits ((65.5, 59.0))
+OK  form box: hatChannel drawn as big as fits (slack -0.03252864971147096)
+OK  form box: hatChannel colour arrow clear of measurements
+OK  form box: fascia fits
+OK  form box: fascia metal centred as far as fits ((65.5, 59.00000000000001))
+OK  form box: fascia drawn as big as fits (slack 1.4551109637238255)
+OK  form box: fascia colour arrow clear of measurements
+OK  install sheet: six trims on one page (landscape false, 1 pages)
+OK  install sheet: six trims on one page (landscape true, 1 pages)
+OK  pdf: base flashing dimension 4" printed
+OK  pdf: base flashing dimension 3" printed
+OK  pdf: excluded trims are left out
+OK  form: excluded trims are left out
+OK  catalog: Eave flashing is valid
+     Eave flashing: Enter how much to order
+OK  catalog: Eave flashing doesn't cross itself
+OK  catalog: Eave flashing fits a form box
+OK  catalog: Eave flashing shows its 1 angle(s) that aren't 90°
+OK  catalog: Eave, teardrop hem is valid
+     Eave, teardrop hem: Enter how much to order
+OK  catalog: Eave, teardrop hem doesn't cross itself
+OK  catalog: Eave, teardrop hem fits a form box
+OK  catalog: Eave, teardrop hem shows its 1 angle(s) that aren't 90°
+OK  catalog: Gable / rake trim is valid
+     Gable / rake trim: Enter how much to order
+OK  catalog: Gable / rake trim doesn't cross itself
+OK  catalog: Gable / rake trim fits a form box
+OK  catalog: Gable / rake trim shows its 0 angle(s) that aren't 90°
+OK  catalog: Ridge cap is valid
+     Ridge cap: Enter how much to order
+OK  catalog: Ridge cap doesn't cross itself
+OK  catalog: Ridge cap fits a form box
+OK  catalog: Ridge cap shows its 1 angle(s) that aren't 90°
+OK  catalog: Ridge cap, raised peak is valid
+     Ridge cap, raised peak: Enter how much to order
+OK  catalog: Ridge cap, raised peak doesn't cross itself
+OK  catalog: Ridge cap, raised peak fits a form box
+OK  catalog: Ridge cap, raised peak shows its 2 angle(s) that aren't 90°
+OK  catalog: Hip cap is valid
+     Hip cap: Enter how much to order
+OK  catalog: Hip cap doesn't cross itself
+OK  catalog: Hip cap fits a form box
+OK  catalog: Hip cap shows its 1 angle(s) that aren't 90°
+OK  catalog: Sidewall flashing is valid
+     Sidewall flashing: Enter how much to order
+OK  catalog: Sidewall flashing doesn't cross itself
+OK  catalog: Sidewall flashing fits a form box
+OK  catalog: Sidewall flashing shows its 0 angle(s) that aren't 90°
+OK  catalog: Endwall / headwall is valid
+     Endwall / headwall: Enter how much to order
+OK  catalog: Endwall / headwall doesn't cross itself
+OK  catalog: Endwall / headwall fits a form box
+OK  catalog: Endwall / headwall shows its 1 angle(s) that aren't 90°
+OK  catalog: Transition (pitch change) is valid
+     Transition (pitch change): Enter how much to order
+OK  catalog: Transition (pitch change) doesn't cross itself
+OK  catalog: Transition (pitch change) fits a form box
+OK  catalog: Transition (pitch change) shows its 1 angle(s) that aren't 90°
+OK  catalog: W-valley is valid
+     W-valley: Enter how much to order
+OK  catalog: W-valley doesn't cross itself
+OK  catalog: W-valley fits a form box
+OK  catalog: W-valley shows its 1 angle(s) that aren't 90°
+OK  catalog: High side / peak (shed) is valid
+     High side / peak (shed): Enter how much to order
+OK  catalog: High side / peak (shed) doesn't cross itself
+OK  catalog: High side / peak (shed) fits a form box
+OK  catalog: High side / peak (shed) shows its 1 angle(s) that aren't 90°
+OK  catalog: Counter flashing (reglet) is valid
+     Counter flashing (reglet): Enter how much to order
+OK  catalog: Counter flashing (reglet) doesn't cross itself
+OK  catalog: Counter flashing (reglet) fits a form box
+OK  catalog: Counter flashing (reglet) shows its 0 angle(s) that aren't 90°
+OK  catalog: Step flashing is valid
+     Step flashing: Enter how much to order
+OK  catalog: Step flashing doesn't cross itself
+OK  catalog: Step flashing fits a form box
+OK  catalog: Step flashing shows its 0 angle(s) that aren't 90°
+OK  catalog: Drip edge is valid
+     Drip edge: Enter how much to order
+OK  catalog: Drip edge doesn't cross itself
+OK  catalog: Drip edge fits a form box
+OK  catalog: Drip edge shows its 0 angle(s) that aren't 90°
+OK  catalog: Gutter apron is valid
+     Gutter apron: Enter how much to order
+OK  catalog: Gutter apron doesn't cross itself
+OK  catalog: Gutter apron fits a form box
+OK  catalog: Gutter apron shows its 2 angle(s) that aren't 90°
+OK  catalog: Coping / parapet cap is valid
+     Coping / parapet cap: Enter how much to order
+OK  catalog: Coping / parapet cap doesn't cross itself
+OK  catalog: Coping / parapet cap fits a form box
+OK  catalog: Coping / parapet cap shows its 0 angle(s) that aren't 90°
+OK  catalog: Fascia cover is valid
+     Fascia cover: Enter how much to order
+OK  catalog: Fascia cover doesn't cross itself
+OK  catalog: Fascia cover fits a form box
+OK  catalog: Fascia cover shows its 0 angle(s) that aren't 90°
+OK  catalog: Box gutter is valid
+     Box gutter: Enter how much to order
+OK  catalog: Box gutter doesn't cross itself
+OK  catalog: Box gutter fits a form box
+OK  catalog: Box gutter shows its 0 angle(s) that aren't 90°
+OK  catalog: K-style gutter (faceted) is valid
+     K-style gutter (faceted): Enter how much to order
+OK  catalog: K-style gutter (faceted) doesn't cross itself
+OK  catalog: K-style gutter (faceted) fits a form box
+     K-style gutter (faceted): "1"" overlaps "1/2""
+OK  catalog: K-style gutter (faceted) shows its 4 angle(s) that aren't 90°
+OK  catalog: J-trim is valid
+     J-trim: Enter how much to order
+OK  catalog: J-trim doesn't cross itself
+OK  catalog: J-trim fits a form box
+OK  catalog: J-trim shows its 0 angle(s) that aren't 90°
+OK  catalog: Outside corner is valid
+     Outside corner: Enter how much to order
+OK  catalog: Outside corner doesn't cross itself
+OK  catalog: Outside corner fits a form box
+OK  catalog: Outside corner shows its 0 angle(s) that aren't 90°
+OK  catalog: Outside corner, 2 fins is valid
+     Outside corner, 2 fins: Enter how much to order
+OK  catalog: Outside corner, 2 fins doesn't cross itself
+OK  catalog: Outside corner, 2 fins fits a form box
+OK  catalog: Outside corner, 2 fins labels don't overlap
+OK  catalog: Outside corner, 2 fins shows its 0 angle(s) that aren't 90°
+OK  catalog: Stepped (reveal) corner is valid
+     Stepped (reveal) corner: Enter how much to order
+OK  catalog: Stepped (reveal) corner doesn't cross itself
+OK  catalog: Stepped (reveal) corner fits a form box
+OK  catalog: Stepped (reveal) corner shows its 0 angle(s) that aren't 90°
+OK  catalog: Inside corner is valid
+     Inside corner: Enter how much to order
+OK  catalog: Inside corner doesn't cross itself
+OK  catalog: Inside corner fits a form box
+OK  catalog: Inside corner shows its 0 angle(s) that aren't 90°
+OK  catalog: Inside corner with lips is valid
+     Inside corner with lips: Enter how much to order
+OK  catalog: Inside corner with lips doesn't cross itself
+OK  catalog: Inside corner with lips fits a form box
+OK  catalog: Inside corner with lips shows its 0 angle(s) that aren't 90°
+OK  catalog: Base flashing is valid
+     Base flashing: Enter how much to order
+OK  catalog: Base flashing doesn't cross itself
+OK  catalog: Base flashing fits a form box
+OK  catalog: Base flashing shows its 0 angle(s) that aren't 90°
+OK  catalog: Starter strip is valid
+     Starter strip: Enter how much to order
+OK  catalog: Starter strip doesn't cross itself
+OK  catalog: Starter strip fits a form box
+OK  catalog: Starter strip shows its 1 angle(s) that aren't 90°
+OK  catalog: Z-flashing is valid
+     Z-flashing: Enter how much to order
+OK  catalog: Z-flashing doesn't cross itself
+OK  catalog: Z-flashing fits a form box
+OK  catalog: Z-flashing shows its 0 angle(s) that aren't 90°
+OK  catalog: F-channel (soffit) is valid
+     F-channel (soffit): Enter how much to order
+OK  catalog: F-channel (soffit) doesn't cross itself
+OK  catalog: F-channel (soffit) fits a form box
+OK  catalog: F-channel (soffit) shows its 0 angle(s) that aren't 90°
+OK  catalog: Window head / drip cap is valid
+     Window head / drip cap: Enter how much to order
+OK  catalog: Window head / drip cap doesn't cross itself
+OK  catalog: Window head / drip cap fits a form box
+OK  catalog: Window head / drip cap shows its 0 angle(s) that aren't 90°
+OK  catalog: Window sill is valid
+     Window sill: Enter how much to order
+OK  catalog: Window sill doesn't cross itself
+OK  catalog: Window sill fits a form box
+OK  catalog: Window sill shows its 2 angle(s) that aren't 90°
+OK  catalog: Window / door jamb is valid
+     Window / door jamb: Enter how much to order
+OK  catalog: Window / door jamb doesn't cross itself
+OK  catalog: Window / door jamb fits a form box
+OK  catalog: Window / door jamb shows its 0 angle(s) that aren't 90°
+OK  catalog: Door jamb, hemmed is valid
+     Door jamb, hemmed: Enter how much to order
+OK  catalog: Door jamb, hemmed doesn't cross itself
+OK  catalog: Door jamb, hemmed fits a form box
+OK  catalog: Door jamb, hemmed shows its 0 angle(s) that aren't 90°
+OK  catalog: Corner with kick lip is valid
+     Corner with kick lip: Enter how much to order
+OK  catalog: Corner with kick lip doesn't cross itself
+OK  catalog: Corner with kick lip fits a form box
+OK  catalog: Corner with kick lip shows its 1 angle(s) that aren't 90°
+OK  catalog: Hat channel is valid
+     Hat channel: Enter how much to order
+OK  catalog: Hat channel doesn't cross itself
+OK  catalog: Hat channel fits a form box
+OK  catalog: Hat channel shows its 0 angle(s) that aren't 90°
+OK  catalog: Phone sample, 2 folds is valid
+     Phone sample, 2 folds: Enter how much to order
+OK  catalog: Phone sample, 2 folds doesn't cross itself
+OK  catalog: Phone sample, 2 folds fits a form box
+OK  catalog: Phone sample, 2 folds labels don't overlap
+OK  catalog: Phone sample, 2 folds shows its 0 angle(s) that aren't 90°
+All render checks passed.
