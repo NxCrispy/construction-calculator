@@ -96,6 +96,14 @@ struct LayoutTool: View {
             labels.append(store.inputLabel("layout.spacing", tx("On centre"), 0.3, 0.36))
         }
         labels.append(store.resultLabel("count", tx("Pieces"), 0.5, 0.06, real ? "\(p.count)" : nil))
+        // Every mark's distance from the hook end, just above the bottom plate (staggered when they're close).
+        if real, p.pieces.count <= 60 {
+            let rows = p.pieces.count > 16 ? 3 : (p.pieces.count > 6 ? 2 : 1)
+            for (i, piece) in p.pieces.enumerated() {
+                let d = p.mark(piece, at: markAt)
+                labels.append(store.resultLabel("mk\(i)", "", X(d), botY - 0.04 - Double(i % rows) * 0.055, store.length(d), bare: true))
+            }
+        }
         let sel = picked
         return ToolDiagram(aspect: 2.1, labels: labels, onTap: { u in
             guard real else { return }

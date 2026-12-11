@@ -373,9 +373,10 @@ struct WallPanelsTool: View {
         switch view {
         case 1:
             let firstRow = l.openings.filter { $0.row == 0 }
-            if firstRow.count <= 6 {
+            if firstRow.count <= 40 {
+                // Every space gets its size; narrow ones alternate height so they don't sit on each other.
                 for (i, o) in firstRow.enumerated() {
-                    let p = f.p(o.x + o.w / 2, o.y + o.h / 2)
+                    let p = f.p(o.x + o.w / 2, o.y + o.h * (firstRow.count > 6 ? (i % 2 == 0 ? 0.62 : 0.38) : 0.5))
                     out.append(store.resultLabel("w\(i)", "", p.0, p.1, store.length(o.w), bare: true))
                 }
                 if style == .frames || style == .grid {
@@ -395,11 +396,18 @@ struct WallPanelsTool: View {
             }
         case 2:
             let marks = installMarks(l)
-            let shown = marks.count <= 7 ? Array(marks.enumerated()) : Array(marks.enumerated()).filter { $0.offset < 2 || $0.offset == marks.count - 1 }
-            for (i, m) in shown {
+            // Every mark, staggered on up to three rows when they're close together.
+            let rows = marks.count > 14 ? 3 : (marks.count > 5 ? 2 : 1)
+            for (i, m) in marks.enumerated() {
                 let x = fromRight ? l.width - m : m
                 let p = f.p(x, l.height)
-                out.append(store.resultLabel("m\(i)", "", p.0, p.1 - 0.04 - Double(i % 2) * 0.05, store.length(m), bare: true))
+                out.append(store.resultLabel("m\(i)", "", p.0, p.1 - 0.04 - Double(i % rows) * 0.05, store.length(m), bare: true))
+            }
+            // Heights on the left side, from the bottom (or top).
+            for (i, hgt) in heightMarks(l).enumerated() {
+                let y = fromTop ? l.height - hgt : hgt
+                let p = f.p(0, y)
+                out.append(store.resultLabel("hm\(i)", "", p.0 - 0.07, p.1, "↕ " + store.length(hgt), bare: true))
             }
         default: break
         }
@@ -411,6 +419,23 @@ struct WallPanelsTool: View {
         for m in installMarks(l) {
             let x = fromRight ? l.width - m : m
             s.stroke([f.p(x, l.height), f.p(x, l.height * 1.02)], width: 1, color: Color.measure, record: false)
+        }
+        for hgt in heightMarks(l) {
+            let y = fromTop ? l.height - hgt : hgt
+            s.stroke([f.p(0, y), f.p(-l.width * 0.02, y)], width: 1, color: Color.measure, record: false)
+        }
+    }
+
+    /// Heights up the wall from the chosen end (bottom or top): rail edges for grids, frame edges for picture frames.
+    private func heightMarks(_ l: PanelLayout) -> [Double] {
+        switch style {
+        case .frames:
+            return Array(Set(l.openings.filter { $0.column == 0 }.flatMap { o in [fromEnd(o.y, o.h, l), fromEnd(o.y, o.h, l) + o.h] }
+                .map { ($0 * 64).rounded() / 64 })).sorted()
+        case .grid:
+            return Array(Set(l.parts.filter { $0.kind == .rail }.map { (fromEnd($0.y, $0.h, l) * 64).rounded() / 64 })).sorted()
+        case .batten, .slats:
+            return []
         }
     }
 

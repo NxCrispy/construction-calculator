@@ -344,6 +344,15 @@ struct SpacingDiagram: View {
             let gp = p(gx, yBottom(gx) + pieceH + run * 0.06)
             labels.append(store.resultLabel("gap", tx("Gap"), gp.0, gp.1, real ? store.length(l.gap) : nil, bare: true))
         }
+        // Where each piece goes: its near edge from the start, above the top rail (staggered when they're close).
+        if real, l.count > 0, l.count <= 60 {
+            let rows = l.count > 16 ? 3 : (l.count > 6 ? 2 : 1)
+            for i in 0..<l.count {
+                let x = l.edge(i)
+                let at = p(x + l.width / 2, yBottom(x) + pieceH + run * (0.14 + 0.07 * Double(i % rows)))
+                labels.append(store.resultLabel("pos\(i)", "", at.0, at.1, store.length(x), bare: true))
+            }
+        }
         let countAt = p(run / 2, (stairs ? rise / 2 : 0) + pieceH * 0.5)
         labels.append(store.resultLabel("count", tx("Pieces"), countAt.0, countAt.1, real ? "\(l.count)" : nil))
 
