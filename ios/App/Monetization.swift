@@ -7,17 +7,20 @@ import GoogleMobileAds
 
 /// Ad units and products. Until the real AdMob ad units are set, Google's test units are used (they show "Test Ad").
 enum AdConfig {
-    /// Real units from the AdMob dashboard (Apps → BuildKey → Ad units). Empty: test ads.
-    static let bannerUnit = ""
-    static let interstitialUnit = ""
+    /// Real units from the AdMob dashboard (Apps → BuildKey → Ad units). Used only in App Store builds:
+    /// TestFlight shows Google's test ads, so nobody taps our own real ads (AdMob bans accounts for that).
+    static let realBanner = "ca-app-pub-5422649261088769/1251127511"
+    static let realInterstitial = "ca-app-pub-5422649261088769/5484392705"
+    @MainActor static var bannerUnit: String { Ads.shared.state.testFlight ? "" : realBanner }
+    @MainActor static var interstitialUnit: String { Ads.shared.state.testFlight ? "" : realInterstitial }
 
     static let testBanner = "ca-app-pub-3940256099942544/2435281174"
     static let testInterstitial = "ca-app-pub-3940256099942544/4411468910"
 
-    static var banner: String { bannerUnit.isEmpty ? testBanner : bannerUnit }
+    @MainActor static var banner: String { bannerUnit.isEmpty ? testBanner : bannerUnit }
     /// Google's test unit for a fixed 320 × 50 banner (the adaptive test unit doesn't fill a fixed size).
-    static var fixedBanner: String { bannerUnit.isEmpty ? "ca-app-pub-3940256099942544/2934735716" : bannerUnit }
-    static var interstitial: String { interstitialUnit.isEmpty ? testInterstitial : interstitialUnit }
+    @MainActor static var fixedBanner: String { bannerUnit.isEmpty ? "ca-app-pub-3940256099942544/2934735716" : bannerUnit }
+    @MainActor static var interstitial: String { interstitialUnit.isEmpty ? testInterstitial : interstitialUnit }
 
     /// No ads at all for the first days: people try the app clean first.
     static let graceDays = 3.0
