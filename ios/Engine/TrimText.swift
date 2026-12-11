@@ -137,6 +137,8 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Version {0}": "Version {0}",
+        "Support": "Soutien",
         "It shows first in Standard profiles, ready to start a new trim from.": "Il apparaît en premier dans Profils standards, prêt pour commencer une nouvelle moulure.",
         "Added to Standard profiles": "Ajouté aux profils standards",
         "Reads the sizes and pitch written on a PDF plan or photo, for a material order or a roof to frame.": "Lit les dimensions et la pente écrites sur un plan PDF ou une photo, pour une commande de matériaux ou un toit à charpenter.",

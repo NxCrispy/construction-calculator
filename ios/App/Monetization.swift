@@ -29,8 +29,9 @@ enum AdConfig {
     static let yearly = "com.thinkkey.constructioncalculator.adfree.yearly"
 
     static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    /// The privacy policy's web address (needed for the App Store once ads are in). Empty: no link shown.
-    static let privacy = ""
+    /// The privacy policy and support pages (on the ThinkKey support site).
+    static let privacy = "https://thinkkeyai.github.io/thinkkey-support/buildkey/privacy.html"
+    static let support = "https://thinkkeyai.github.io/thinkkey-support/buildkey/support.html"
 }
 
 // MARK: - Ad-free subscription

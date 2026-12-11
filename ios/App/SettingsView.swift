@@ -70,6 +70,14 @@ struct SettingsView: View {
                     VStack(spacing: 4) {
                         Text("BuildKey").font(.headline).foregroundStyle(.brand)
                         Text("Measure. Calculate. Build.")
+                        Text(tx("Version {0}", (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                                + " (" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") + ")"))
+                            .font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 16) {
+                            Link(tx("Privacy policy"), destination: URL(string: AdConfig.privacy)!)
+                            Link(tx("Support"), destination: URL(string: AdConfig.support)!)
+                        }
+                        .font(.caption)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
