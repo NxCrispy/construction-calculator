@@ -114,6 +114,10 @@ final class AdState {
     var bannerError: String?
     var fullScreenError: String?
     var fullScreenReady = false
+    /// TestFlight only: no ads at all, for store screenshots.
+    var hiddenForTesting = UserDefaults.standard.bool(forKey: "ads.hiddenTF") {
+        didSet { UserDefaults.standard.set(hiddenForTesting, forKey: "ads.hiddenTF") }
+    }
 }
 
 @MainActor
@@ -136,7 +140,7 @@ final class Ads: NSObject, FullScreenContentDelegate, BannerViewDelegate {
     /// Ads are on: past the first days, not ad-free, not a screenshot run.
     /// TestFlight builds skip the first days without ads, so they can be checked.
     var due: Bool {
-        TrimDemo.screen == nil && !Purchases.shared.adFree
+        TrimDemo.screen == nil && !Purchases.shared.adFree && !(state.testFlight && state.hiddenForTesting)
             && (state.testFlight || Date().timeIntervalSince(firstLaunch) > AdConfig.graceDays * 86_400)
     }
 
@@ -247,7 +251,7 @@ struct AdBannerSlot: View {
     @State private var width: CGFloat = 0
 
     var body: some View {
-        if ads.started && !purchases.adFree {
+        if ads.started && !purchases.adFree && !(ads.testFlight && ads.hiddenForTesting) {
             VStack(spacing: 2) {
                 Button(tx("Remove ads")) { paywall = true }
                     .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
@@ -338,7 +342,11 @@ struct RemoveAdsView: View {
                     if let url = URL(string: AdConfig.privacy), !AdConfig.privacy.isEmpty { Link(tx("Privacy policy"), destination: url) }
                 }
                 if Ads.shared.state.testFlight {
-                    Section("TestFlight") { Text(Ads.shared.status).font(.footnote.monospaced()).textSelection(.enabled) }
+                    Section("TestFlight") {
+                        Toggle("Hide ads (TestFlight only)", isOn: Binding(get: { Ads.shared.state.hiddenForTesting },
+                                                                          set: { Ads.shared.state.hiddenForTesting = $0 }))
+                        Text(Ads.shared.status).font(.footnote.monospaced()).textSelection(.enabled)
+                    }
                 }
             }
             .navigationTitle(tx("Remove ads"))
