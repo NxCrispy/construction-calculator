@@ -137,6 +137,8 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "See the plywood layout": "Voir la disposition du contreplaqué",
+        "The plywood layout places every sheet on each slope. The order above uses the area plus waste, so the two counts can differ a little.": "La disposition place chaque feuille sur chaque versant. La commande ci-dessus utilise la surface plus la perte, donc les deux nombres peuvent différer un peu.",
         "Each board: the edge nearest where you measure from → its far edge. Every mark is measured from the same edge, from the exact layout (no adding up rounded sizes).": "Chaque planche : le bord le plus près d'où vous mesurez → son bord éloigné. Toutes les marques sont prises du même bord, à partir de la disposition exacte (sans additionner des tailles arrondies).",
         "Near edge → far edge, from the {0} and {1}": "Bord proche → bord éloigné, à partir de la {0} et du {1}",
         "centre {0}": "centre {0}",

@@ -233,7 +233,12 @@ struct RoofProjectRow: View {
     let project: RoofProject
     var body: some View {
         let model = RoofModel.make(project.inputs).0
-        HStack {
+        HStack(spacing: 12) {
+            if let model {
+                RoofDrawing(model: model, view: .iso, interactive: false)
+                    .frame(width: 76, height: 48)
+                    .allowsHitTesting(false)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(project.name)
                 Text(project.inputs.template.title + (project.inputs.pitch.map { " · " + store.number($0, places: 2) + "/12" } ?? ""))

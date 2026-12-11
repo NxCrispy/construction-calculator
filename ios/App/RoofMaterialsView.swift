@@ -446,7 +446,12 @@ private struct RoofProductSettings: View {
 
 struct RoofSheathingView: View {
     @Environment(CalculatorStore.self) private var store
-    let projectID: UUID
+    /// A saved roof, or just its sizes (Material order, Read blueprint).
+    var projectID: UUID?
+    var inputs: RoofInputs?
+
+    init(projectID: UUID) { self.projectID = projectID }
+    init(inputs: RoofInputs) { self.inputs = inputs }
     @State private var plane = "A"
     @State private var selected: String?
     @AppStorage("rmf.stagger") private var watchStagger = true
@@ -454,7 +459,7 @@ struct RoofSheathingView: View {
     private var project: RoofProject? { store.roofProjects.first { $0.id == projectID } }
 
     var body: some View {
-        let model = project.flatMap { RoofModel.make($0.inputs).0 }
+        let model = (project?.inputs ?? inputs).flatMap { RoofModel.make($0).0 }
         let detail = project?.framing ?? FramingDetail()
         let layout = model.flatMap { m in
             SheathingLayout.make(m, framing: RoofFraming.make(m, detail), rafterThickness: detail.rafter.thickness,
@@ -526,7 +531,7 @@ struct RoofSheathingView: View {
         }
         let text = l.pieces.map { "\($0.id)\t" + ($0.full ? "full" : store.length($0.width) + " × " + store.length($0.height)) }.joined(separator: "\n")
         return WorkList(title: tx("Panel layout"), reference: tx("Rows from the eave, pieces from the left looking up the slope."), items: items, text: text,
-                        storageKey: WorkList.key("roofsheath", [projectID.uuidString] + l.pieces.map { "\($0.id)\($0.area)" }))
+                        storageKey: WorkList.key("roofsheath", [projectID?.uuidString ?? "quick"] + l.pieces.map { "\($0.id)\($0.area)" }))
     }
 }
 

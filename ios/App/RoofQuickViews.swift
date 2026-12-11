@@ -100,6 +100,39 @@ struct QuickOrderPrefs {
 }
 
 /// Plywood sheets and shingle bundles in seconds: roof size, a known area, or a count of sheets or bundles.
+/// A roof's 3D view from its sizes, with the plywood layout one tap away.
+struct QuickRoofPreview: View {
+    let inputs: RoofInputs
+    var body: some View {
+        if let m = RoofModel.make(inputs).0 {
+            RoofDrawing(model: m, view: .iso, interactive: false)
+                .frame(maxWidth: .infinity)
+                .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+            NavigationLink { RoofSheathingView(inputs: inputs) } label: {
+                Label(tx("See the plywood layout"), systemImage: "square.grid.3x2")
+            }
+        }
+    }
+
+    /// Gable or hip from overall sizes; with a wing, an L (flush) or T (centred).
+    static func inputs(width: Double, length: Double, pitch: Double, eave: Double, gable: Double, shape: RoofTemplate,
+                       wingWidth: Double? = nil, wingProjection: Double? = nil, ell: Bool = true) -> RoofInputs {
+        var i = RoofInputs()
+        i.pitch = pitch
+        i.eave1 = eave; i.eave2 = eave; i.gable1 = gable; i.gable2 = gable
+        if let ww = wingWidth, let wp = wingProjection {
+            i.template = .wing
+            i.length = length; i.width = width
+            i.wingWidth = ww; i.wingLength = wp
+            i.wingOffset = ell ? 0 : nil
+        } else {
+            i.template = shape
+            i.length = max(width, length); i.width = min(width, length)
+        }
+        return i
+    }
+}
+
 struct QuickMaterialOrderView: View {
     @Environment(CalculatorStore.self) private var store
     /// 0 roof size, 1 area, 2 sheets / bundles, 3 a saved roof.
@@ -114,6 +147,17 @@ struct QuickMaterialOrderView: View {
     @State private var showSettings = false
     @State private var readingPlan = false
     @State private var confirmNew = false
+    @AppStorage("mo.shape") private var shapeRaw = RoofTemplate.gable.rawValue
+
+    /// What the preview draws: the sizes typed in, or the saved roof.
+    private var previewInputs: RoofInputs? {
+        if entry == 3 { return UUID(uuidString: roofID).flatMap { id in store.roofProjects.first { $0.id == id }?.inputs } }
+        guard entry == 0, let w = v("mo.w"), let l = v("mo.l"), let p = v("mo.p") else { return nil }
+        let oh = v("mo.oh") ?? 0
+        return QuickRoofPreview.inputs(width: w, length: l, pitch: p, eave: split ? (v("mo.eave") ?? 0) : oh,
+                                       gable: split ? (v("mo.gable") ?? 0) : oh, shape: RoofTemplate(rawValue: shapeRaw) ?? .gable,
+                                       wingWidth: wing ? v("mo.ww") : nil, wingProjection: wing ? v("mo.wp") : nil)
+    }
 
     private static let inputKeys = ["mo.w", "mo.l", "mo.p", "mo.oh", "mo.eave", "mo.gable", "mo.ww", "mo.wp", "mo.wpitch", "mo.area", "mo.count"]
 
@@ -191,6 +235,20 @@ struct QuickMaterialOrderView: View {
         let o = order
         Form {
             if let o { answer(o) }
+            if o != nil, let pi = previewInputs {
+                Section {
+                    QuickRoofPreview(inputs: pi)
+                    if entry == 0, !wing {
+                        Picker(tx("Roof shape"), selection: $shapeRaw) {
+                            Text(RoofTemplate.gable.title).tag(RoofTemplate.gable.rawValue)
+                            Text(RoofTemplate.hip.title).tag(RoofTemplate.hip.rawValue)
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                } footer: {
+                    Text(tx("The plywood layout places every sheet on each slope. The order above uses the area plus waste, so the two counts can differ a little."))
+                }
+            }
             Section {
                 Picker(tx("From"), selection: Binding(get: { entry }, set: { store.endEdit(); entry = $0 })) {
                     Text(tx("Roof size")).tag(0)
@@ -686,6 +744,13 @@ struct SmartBlueprintView: View {
                 Section {
                     Button(tx("Open in Material order"), systemImage: "shippingbox") { sendToOrder(L.0, W.0, P.0, O.0) }
                         .disabled(area == nil)
+                    if area != nil, let l = L.0, let w = W.0, let p = P.0 {
+                        let wp = outline > 0 ? v("pb.wp") : nil
+                        QuickRoofPreview(inputs: QuickRoofPreview.inputs(width: min(l, w) - (wp ?? 0), length: max(l, w), pitch: p,
+                                                                         eave: O.0 ?? 0, gable: O.0 ?? 0, shape: shape,
+                                                                         wingWidth: outline > 0 ? v("pb.ww") : nil, wingProjection: wp,
+                                                                         ell: outline == 1))
+                    }
                     if outline == 0 {
                         Picker(tx("Roof shape"), selection: $shape) {
                             Text(RoofTemplate.gable.title).tag(RoofTemplate.gable)
