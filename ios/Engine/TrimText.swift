@@ -137,6 +137,9 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Each board: the edge nearest where you measure from → its far edge. Every mark is measured from the same edge, from the exact layout (no adding up rounded sizes).": "Chaque planche : le bord le plus près d'où vous mesurez → son bord éloigné. Toutes les marques sont prises du même bord, à partir de la disposition exacte (sans additionner des tailles arrondies).",
+        "Near edge → far edge, from the {0} and {1}": "Bord proche → bord éloigné, à partir de la {0} et du {1}",
+        "centre {0}": "centre {0}",
         "From a blueprint": "À partir d'un plan",
         "Start a new roof? The sizes are cleared; waste and material settings stay.": "Commencer un nouveau toit? Les dimensions sont effacées; la perte et les réglages des matériaux restent.",
         "Tap the right one to use it:": "Touchez la bonne pour l'utiliser :",

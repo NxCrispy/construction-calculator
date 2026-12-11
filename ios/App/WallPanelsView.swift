@@ -718,7 +718,7 @@ struct WallPanelsTool: View {
             } label: { Text(tx("Installation marks")) }
             WorkListButton(list: installList(l))
         } footer: {
-            if showInstall { Text(tx("Every mark is measured from the same edge, from the exact layout (no adding up rounded sizes).")) }
+            if showInstall { Text(tx("Each board: the edge nearest where you measure from → its far edge. Every mark is measured from the same edge, from the exact layout (no adding up rounded sizes).")) }
         }
     }
 
@@ -749,15 +749,18 @@ struct WallPanelsTool: View {
             }
         case .grid:
             for (i, p) in l.parts.filter({ $0.kind == .stile && ($0.row == 0 || $0.h == l.height) }).sorted(by: { fromSide($0.x, $0.w, l) < fromSide($1.x, $1.w, l) }).enumerated() {
-                out.append((tx("Stile {0}, from the {1}", "\(i + 1)", side), store.length(fromSide(p.x, p.w, l))))
+                let a = fromSide(p.x, p.w, l)
+                out.append((tx("Stile {0}, from the {1}", "\(i + 1)", side), store.length(a) + " → " + store.length(a + p.w)))
             }
             for (i, p) in l.parts.filter({ $0.kind == .rail && ($0.column == 0 || $0.w == l.width) }).sorted(by: { fromEnd($0.y, $0.h, l) < fromEnd($1.y, $1.h, l) }).enumerated() {
-                out.append((tx("Rail {0}, from the {1}", "\(i + 1)", end), store.length(fromEnd(p.y, p.h, l))))
+                let a = fromEnd(p.y, p.h, l)
+                out.append((tx("Rail {0}, from the {1}", "\(i + 1)", end), store.length(a) + " → " + store.length(a + p.h)))
             }
         case .batten, .slats:
             let name = style == .batten ? tx("Batten") : tx("Slat")
+            let w = l.parts.first { $0.kind == .batten || $0.kind == .slat }?.w ?? 0
             for (i, m) in installMarks(l).enumerated() {
-                out.append((name + " \(i + 1)", store.length(m)))
+                out.append((name + " \(i + 1)", centreMarks ? tx("centre {0}", store.length(m)) : store.length(m) + " → " + store.length(m + w)))
             }
             for p in l.parts where p.kind == .rail {
                 out.append((p.y > 0 ? tx("Top rail, from the {0}", end) : tx("Bottom rail, from the {0}", end), store.length(fromEnd(p.y, p.h, l))))
