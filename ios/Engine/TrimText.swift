@@ -137,6 +137,8 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Set up the opening.": "Configure l'ouverture.",
+        "Wall height is only for the king studs and the cripples above the header; empty means a standard 8' wall (92 5/8\" studs). Layout start is from where the stud layout starts to the opening's left edge: it places the cripples.": "La hauteur du mur sert seulement aux montants pleins et aux cripples au-dessus du linteau; vide = mur standard de 8' (montants de 92 5/8\"). Le début de la disposition est mesuré jusqu'au côté gauche de l'ouverture : il place les cripples.",
         "Pick the shape, enter 4 sizes or read them off a blueprint": "Choisis la forme, entre 4 mesures ou lis-les sur un plan",
         "Quick tools": "Outils rapides",
         "Material order from an area or count": "Commande de matériaux selon une surface ou un nombre",

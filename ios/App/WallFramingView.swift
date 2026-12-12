@@ -140,7 +140,9 @@ struct WallFramingTool: View {
     }
 
     private var quickWall: FramedWall? {
-        guard let o = quickOpening, let h = v("wall.qh") else { return nil }
+        guard let o = quickOpening else { return nil }
+        // A standard 8' wall (92 5/8" studs + 3 plates) until you give yours.
+        let h = v("wall.qh") ?? 97.125
         return WallFraming.quickOpening(o.resolved { store.toolValues[$0]?.value }, wallHeight: h, settings: settings,
                                         layoutReference: v("wall.qref"))
     }
@@ -524,7 +526,7 @@ struct WallFramingTool: View {
             keys = [("wall.qh", tx("Wall height"), .length), ("wall.qref", tx("Layout start to the opening"), .length),
                     ("wall.spacing", tx("On centre"), .length)]
             if lumber == .custom { keys += [("wall.width", tx("Stud thickness"), .length), ("wall.depth", tx("Stud depth"), .length)] }
-            return keys.map { ToolField(key: $0.0, title: $0.1, kind: $0.2) }
+            return keys.map { ToolField(key: $0.0, title: $0.1, kind: $0.2, optional: $0.0 != "wall.spacing") }
         }
         switch kind {
         case .rake:
@@ -684,7 +686,7 @@ extension WallFramingTool {
                     memberCard(m, wall)
                 }
             } else {
-                Text(entry == 1 ? tx("Enter the wall height and set up the opening.") : tx("Enter the wall measurements to see the framing."))
+                Text(entry == 1 ? tx("Set up the opening.") : tx("Enter the wall measurements to see the framing."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             let all = issues(issue, wall)
@@ -843,13 +845,7 @@ extension WallFramingTool {
 
     @ViewBuilder
     fileprivate var quickInputs: some View {
-        Section {
-            MeasureField(title: tx("Wall height"), key: "wall.qh")
-            MeasureField(title: tx("Layout start to the opening"), key: "wall.qref", placeholder: tx("Optional"))
-        } footer: {
-            Text(tx("From where the stud layout starts to the rough opening's left edge. Without it, cripple lengths are known but not how many or where."))
-        }
-        framingSection
+        // The opening first; the wall's height only changes the king studs and the cripples above the header.
         Section {
             if let o = quickOpening {
                 Button { store.endEdit(); editing = o.id } label: {
@@ -872,6 +868,13 @@ extension WallFramingTool {
                 } label: { Label(tx("Set up the opening"), systemImage: "plus") }
             }
         }
+        Section {
+            MeasureField(title: tx("Wall height"), key: "wall.qh", placeholder: store.length(97.125))
+            MeasureField(title: tx("Layout start to the opening"), key: "wall.qref", placeholder: tx("Optional"))
+        } footer: {
+            Text(tx("Wall height is only for the king studs and the cripples above the header; empty means a standard 8' wall (92 5/8\" studs). Layout start is from where the stud layout starts to the opening's left edge: it places the cripples."))
+        }
+        framingSection
     }
 
     // MARK: Results
