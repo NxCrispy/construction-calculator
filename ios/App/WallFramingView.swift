@@ -378,7 +378,7 @@ struct WallFramingTool: View {
                         Text(tx("Section {0}", "\(sec.index + 1)")).foregroundStyle(.secondary)
                         Spacer()
                         Text(store.length(sec.run) + " · " + angleText(abs(sec.angle)) + " · " + pitchText(abs(sec.pitch))
-                             + (sec.rise < -1e-9 ? " ↘" : (sec.rise > 1e-9 ? " ↗" : "")))
+                             + (sec.rise < -1e-9 ? " \u{2198}\u{FE0E}" : (sec.rise > 1e-9 ? " \u{2197}\u{FE0E}" : "")))
                             .font(.footnote).monospacedDigit()
                     }
                 }

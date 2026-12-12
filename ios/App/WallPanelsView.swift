@@ -407,7 +407,7 @@ struct WallPanelsTool: View {
             for (i, hgt) in heightMarks(l).enumerated() {
                 let y = fromTop ? l.height - hgt : hgt
                 let p = f.p(0, y)
-                out.append(store.resultLabel("hm\(i)", "", p.0 - 0.07, p.1, "↕ " + store.length(hgt), bare: true))
+                out.append(store.resultLabel("hm\(i)", "", p.0 - 0.07, p.1, store.length(hgt), bare: true))
             }
         default: break
         }
