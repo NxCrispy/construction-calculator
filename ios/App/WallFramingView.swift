@@ -141,10 +141,37 @@ struct WallFramingTool: View {
 
     private var quickWall: FramedWall? {
         guard let o = quickOpening else { return nil }
-        // A standard 8' wall (92 5/8" studs + 3 plates) until you give yours.
-        let h = v("wall.qh") ?? 97.125
-        return WallFraming.quickOpening(o.resolved { store.toolValues[$0]?.value }, wallHeight: h, settings: settings,
-                                        layoutReference: v("wall.qref"))
+        let resolved = o.resolved { store.toolValues[$0]?.value }
+        let frame = { (h: Double) in WallFraming.quickOpening(resolved, wallHeight: h, settings: settings, layoutReference: v("wall.qref")) }
+        if let h = v("wall.qh") { return frame(h) }
+        // No wall height given: a standard 8' wall (92 5/8" studs + 3 plates), or the lowest wall the opening and its
+        // header fit under when 8' is too short (a tall window or door).
+        let fits = { (w: FramedWall) in !(w.openings.first?.issues.contains { $0 == .tooTallForHeader || $0 == .headerAboveTop } ?? false) }
+        let standard = frame(97.125)
+        if fits(standard) { return standard }
+        var lo = 97.125, hi = 600.0
+        guard fits(frame(hi)) else { return standard }
+        for _ in 0..<40 { let mid = (lo + hi) / 2; if fits(frame(mid)) { hi = mid } else { lo = mid } }
+        // Round up to the next 1/8 in.
+        return frame((hi * 8).rounded(.up) / 8)
+    }
+
+    /// Copies the quick opening into the whole wall, centred where you say, and opens it there.
+    private func putInWall() {
+        guard let o = quickOpening else { return }
+        store.endEdit()
+        var c = o
+        c.id = UUID()
+        c.tag = WallOpening.nextTag(o.kind, in: openings)
+        c.positionReference = .center
+        c.positionUnknown = false
+        for (key, q) in store.toolValues where key.hasPrefix(o.key) {
+            store.toolValues[c.key + String(key.dropFirst(o.key.count))] = q
+        }
+        store.toolValues[c.key + "pos"] = nil
+        setOpenings(openings + [c])
+        entry = 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editing = c.id }
     }
 
     /// The upper profile from what's typed, or a reason it can't be worked out yet.
@@ -867,12 +894,19 @@ extension WallFramingTool {
                     }
                 } label: { Label(tx("Set up the opening"), systemImage: "plus") }
             }
+            if quickOpening != nil {
+                Button(tx("Put it in a wall"), systemImage: "rectangle.portrait.and.arrow.right") { putInWall() }
+            }
+        } footer: {
+            if quickOpening != nil {
+                Text(tx("Adds this opening to Whole wall, where you give its place: centre (or an edge) from the left or right end."))
+            }
         }
         Section {
             MeasureField(title: tx("Wall height"), key: "wall.qh", placeholder: store.length(97.125))
             MeasureField(title: tx("Layout start to the opening"), key: "wall.qref", placeholder: tx("Optional"))
         } footer: {
-            Text(tx("Wall height is only for the king studs and the cripples above the header; empty means a standard 8' wall (92 5/8\" studs). Layout start is from where the stud layout starts to the opening's left edge: it places the cripples."))
+            Text(tx("Wall height is only for the king studs and the cripples above the header; empty means a standard 8' wall, or taller if the opening needs it. Layout start is from where the stud layout starts to the opening's left edge: it places the cripples."))
         }
         framingSection
     }

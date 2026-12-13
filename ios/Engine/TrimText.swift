@@ -137,6 +137,10 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Put it in a wall": "La mettre dans un mur",
+        "Adds this opening to Whole wall, where you give its place: centre (or an edge) from the left or right end.": "Ajoute cette ouverture au Mur complet, où tu donnes sa place : le centre (ou un côté) depuis le bout gauche ou droit.",
+        "The top of the opening is higher than the bottom of the header: lower the opening, or make the wall taller.": "Le haut de l'ouverture dépasse le dessous du linteau : baisse l'ouverture ou monte le mur.",
+        "Wall height is only for the king studs and the cripples above the header; empty means a standard 8' wall, or taller if the opening needs it. Layout start is from where the stud layout starts to the opening's left edge: it places the cripples.": "La hauteur du mur sert seulement aux montants pleins et aux cripples au-dessus du linteau; vide = mur standard de 8', ou plus haut si l'ouverture le demande. Le début de la disposition est mesuré jusqu'au côté gauche de l'ouverture : il place les cripples.",
         "Rafters and trusses are worked out for one rectangle roof: remove the wings to get them.": "Les chevrons et les fermes sont calculés pour un toit rectangulaire : retire les ailes pour les obtenir.",
         "Rafters and trusses need the same slope front and back on a hip roof.": "Les chevrons et les fermes demandent la même pente à l'avant et à l'arrière sur un toit en croupe.",
         "Baluster spacing": "Espacement des barreaux",

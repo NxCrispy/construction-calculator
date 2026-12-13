@@ -51,7 +51,7 @@ extension OpeningIssue {
         case .outsideWall: return tx("Its framing runs past the end of the wall.")
         case .againstEndStud: return tx("Its king lands on the end stud: check the corner.")
         case .overlaps(let t): return tx("Its framing overlaps {0}.", t)
-        case .tooTallForHeader: return tx("The opening (with its head flat) is above the header. Lower it or move the header.")
+        case .tooTallForHeader: return tx("The top of the opening is higher than the bottom of the header: lower the opening, or make the wall taller.")
         case .headerAboveTop: return tx("The header doesn't fit under the top plates.")
         case .sillBelowPlate: return tx("The sill ends up below the bottom plate.")
         case .collision(let c): return tx("The layout mark at {0} lands against a king: nothing on the layout there to carry the sheathing. Check the sheet joint, or add supports in Framing options.", store.inches(c))
