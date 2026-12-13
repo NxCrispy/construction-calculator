@@ -455,7 +455,8 @@ struct RoofSheathingView: View {
     init(projectID: UUID) { self.projectID = projectID }
     init(inputs: RoofInputs) { self.inputs = inputs }
     init(model: RoofModel) { self.given = model }
-    @State private var plane = "A"
+    /// "*": every plane from above.
+    @State private var plane = "*"
     @State private var selected: String?
     @AppStorage("rmf.stagger") private var watchStagger = true
 
@@ -471,18 +472,24 @@ struct RoofSheathingView: View {
         Form {
             if let layout, let model {
                 Section {
-                    if model.planes.count > 6 {
+                    if model.planes.count > 5 {
                         Picker(tx("Plane"), selection: $plane) {
+                            Text(tx("All, from above")).tag("*")
                             ForEach(model.planes) { Text($0.id).tag($0.id) }
                         }
                         .pickerStyle(.menu)
                     } else {
                         Picker(tx("Plane"), selection: $plane) {
+                            Text(tx("All")).tag("*")
                             ForEach(model.planes) { Text($0.id).tag($0.id) }
                         }
                         .pickerStyle(.segmented)
                     }
-                    if let p = layout.planes.first(where: { $0.id == plane }) {
+                    if plane == "*" {
+                        SheathingTopView(model: model, layout: layout, selected: $selected) { id in plane = id }
+                            .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                        if let sel = selected, let piece = layout.planes.flatMap(\.pieces).first(where: { $0.id == sel }) { pieceCard(piece) }
+                    } else if let p = layout.planes.first(where: { $0.id == plane }) {
                         SheathingPlaneDrawing(plane: p, selected: $selected)
                             .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
                         if let sel = selected, let piece = p.pieces.first(where: { $0.id == sel }) { pieceCard(piece) }
@@ -590,5 +597,85 @@ struct SheathingPlaneDrawing: View {
             }
         }
         selected = nil
+    }
+}
+
+
+/// Every plane's sheets seen from above, so the whole roof shows at once. Tap a panel for its cut, a letter to open that plane.
+struct SheathingTopView: View {
+    let model: RoofModel
+    let layout: SheathingLayout
+    @Binding var selected: String?
+    var openPlane: (String) -> Void
+
+    private struct Shape2 { let id: String; let plane: String; let pts: [CGPoint]; let full: Bool }
+    private struct Outline: Identifiable { let id: String; let pts: [CGPoint] }
+
+    /// Plan outline of each panel, and each plane's outline and label spot.
+    private var geometry: (pieces: [Shape2], planes: [Outline]) {
+        var pieces: [Shape2] = []
+        var planes: [Outline] = []
+        for sp in layout.planes {
+            guard let f = RoofPlaneFrame(model, sp.id) else { continue }
+            let plan = { (uv: UV) -> CGPoint in
+                CGPoint(x: f.origin.x + uv.u * f.eu.x + uv.v * f.ev.x, y: f.origin.y + uv.u * f.eu.y + uv.v * f.ev.y)
+            }
+            planes.append(Outline(id: sp.id, pts: sp.polygon.map(plan)))
+            for pc in sp.pieces { pieces.append(Shape2(id: pc.id, plane: sp.id, pts: pc.shape.map(plan), full: pc.full)) }
+        }
+        return (pieces, planes)
+    }
+
+    var body: some View {
+        let g = geometry
+        let all = g.planes.flatMap(\.pts)
+        let minX = all.map(\.x).min() ?? 0, maxX = all.map(\.x).max() ?? 1
+        let minY = all.map(\.y).min() ?? 0, maxY = all.map(\.y).max() ?? 1
+        ZoomableDrawing {
+            GeometryReader { geo in
+                let pad: CGFloat = 16
+                let sc = min((geo.size.width - 2 * pad) / max(maxX - minX, 1), (geo.size.height - 2 * pad) / max(maxY - minY, 1))
+                let ox = (geo.size.width - (maxX - minX) * sc) / 2, oy = (geo.size.height - (maxY - minY) * sc) / 2
+                // Front (y = 0) at the bottom of the screen.
+                let s = { (p: CGPoint) in CGPoint(x: ox + (p.x - minX) * sc, y: oy + (maxY - p.y) * sc) }
+                ZStack {
+                    Canvas { ctx, _ in
+                        for pc in g.pieces {
+                            var path = Path(); path.addLines(pc.pts.map(s)); path.closeSubpath()
+                            let on = pc.id == selected
+                            let fill = on ? Color.cyan.opacity(0.55) : (pc.full ? Color.brand.opacity(0.32) : Color(red: 0.27, green: 0.38, blue: 0.45))
+                            ctx.fill(path, with: .color(fill))
+                            ctx.stroke(path, with: .color(on ? .cyan : Color.brand.opacity(0.9)), lineWidth: on ? 2 : 0.7)
+                        }
+                        for pl in g.planes {
+                            var path = Path(); path.addLines(pl.pts.map(s)); path.closeSubpath()
+                            ctx.stroke(path, with: .color(Color.brand), lineWidth: 2)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { loc in
+                        let hit = g.pieces.first { pc in
+                            var path = Path(); path.addLines(pc.pts.map(s)); path.closeSubpath()
+                            return path.contains(loc)
+                        }
+                        selected = hit.map { $0.id == selected ? nil : $0.id } ?? nil
+                    }
+                    ForEach(g.planes) { pl in
+                        let c = pl.pts.reduce(CGPoint.zero) { CGPoint(x: $0.x + $1.x / CGFloat(pl.pts.count), y: $0.y + $1.y / CGFloat(pl.pts.count)) }
+                        Button(pl.id) { openPlane(pl.id) }
+                            .font(.caption.weight(.heavy)).foregroundStyle(.black)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.brand, in: Capsule())
+                            .position(s(c))
+                    }
+                }
+            }
+        }
+        .aspectRatio(max(0.6, min(2, (maxX - minX) / max(maxY - minY, 1))), contentMode: .fit)
+        .background(Color.drawing, in: RoundedRectangle(cornerRadius: 14))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(alignment: .bottomLeading) {
+            Text(tx("Seen from above · front at the bottom")).font(.caption2).foregroundStyle(.secondary).padding(8)
+        }
     }
 }

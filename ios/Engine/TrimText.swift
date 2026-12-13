@@ -137,6 +137,8 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "All, from above": "Tous, vus d'en haut",
+        "Seen from above · front at the bottom": "Vu d'en haut · avant en bas",
         "Circular saw": "Scie circulaire",
         "{0} bevel": "biseau {0}",
         "over 45°: hand saw": "plus de 45° : égoïne",
