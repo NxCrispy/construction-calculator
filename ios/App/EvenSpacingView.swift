@@ -69,7 +69,10 @@ struct EvenSpacingTool: View {
         Form {
             Section {
                 EvenSpacingPreview(layout: l, rail: stairs ? (rail ?? StairRail(run: 48, rise: 30)) : nil, real: l != nil,
-                                   sampleCount: fixed ? quantity : nil, expanded: false, picked: nil, onTap: { _ in expanded = true })
+                                   sampleCount: fixed ? quantity : nil, expanded: false, picked: nil,
+                                   spanKey: stairs ? (given == .runRise || given == .runAngle ? "even.run" : nil) : "even.length",
+                                   riseKey: stairs && (given == .runRise || given == .slopedRise) ? "even.rise" : nil,
+                                   onTap: { _ in expanded = true })
                     .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
             } header: {
                 HStack {
@@ -439,6 +442,9 @@ struct EvenSpacingPreview: View {
     /// Marks along the rail (expanded view, selected piece).
     var alongRail = false
     var markKind = 1
+    /// Boxes the span and rise on the drawing edit (tap to type); nil: just shown.
+    var spanKey: String? = nil
+    var riseKey: String? = nil
     var onTap: ((Double) -> Void)?
 
     struct Frame {
@@ -479,13 +485,21 @@ struct EvenSpacingPreview: View {
         var labels: [DiagramLabel] = []
         let dimY = -run * 0.07
         let b = f.p(run / 2, dimY)
-        labels.append(store.resultLabel("span", "", b.0, b.1, real ? store.length(run) : nil, bare: true))
+        if let spanKey {
+            labels.append(store.inputLabel(spanKey, rail == nil ? tx("Span") : tx("Horizontal run"), b.0, b.1))
+        } else {
+            labels.append(store.resultLabel("span", "", b.0, b.1, real ? store.length(run) : nil, bare: true))
+        }
         let z = f.p(-postW * 0.9, dimY)
         labels.append(store.resultLabel("zero", "", z.0, z.1, "0", bare: true))
         let rx = run + postW * 1.6 + run * 0.07
         if stairs {
             let r = f.p(rx, rise / 2)
-            labels.append(store.resultLabel("rise", "", r.0, r.1, real ? store.length(rise) : nil, bare: true))
+            if let riseKey {
+                labels.append(store.inputLabel(riseKey, tx("Rise"), r.0, r.1))
+            } else {
+                labels.append(store.resultLabel("rise", "", r.0, r.1, real ? store.length(rise) : nil, bare: true))
+            }
         }
         if expanded, let rail, real {
             let a = f.p(run * 0.42, railY(run * 0.42) + run * 0.08)
