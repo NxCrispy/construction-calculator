@@ -87,20 +87,24 @@ func compositeRoofTests() {
     check(alone.count == 4 && near(alone.reduce(0) { $0 + $1.sloped }, main.area!.sloped), "composite: plain hip matches")
     // A hip wing on the front at the same slope: plan area is the union, everything at 4/12.
     let w = QuickWing(side: .front, hip: true)
-    let f = RoofComposite.faces(main.parts([(w, 168, 96, 48, nil)]))
+    let one: (wing: QuickWing, along: Double, out: Double, from: Double, slope: Double?) = (w, 168, 96, 48, nil)
+    let f = RoofComposite.faces(main.parts([one]))
     let proj = f.reduce(0) { $0 + $1.projected }
     let expect: Double = 536 * 320 + 200 * 96
     check(near(proj, expect, 0.5), "composite: front wing adds its footprint (\(proj) vs \(expect))")
     check(near(f.reduce(0) { $0 + $1.sloped }, expect * QuickOrder.multiplier(4), 1), "composite: same slope all over")
     // Two wings, like a house with a wing each side at the front.
-    let two = RoofComposite.faces(main.parts([(QuickWing(side: .front, hip: true), 144, 72, 0, nil), (QuickWing(side: .front, hip: true), 144, 84, 360, nil)]))
+    let left: (wing: QuickWing, along: Double, out: Double, from: Double, slope: Double?) = (QuickWing(side: .front, hip: true), 144, 72, 0, nil)
+    let rightW: (wing: QuickWing, along: Double, out: Double, from: Double, slope: Double?) = (QuickWing(side: .front, hip: true), 144, 84, 360, nil)
+    let two = RoofComposite.faces(main.parts([left, rightW]))
     let mainA: Double = 536 * 320
     let wingsA: Double = 176 * 72 + 176 * 84
     let e2 = mainA + wingsA
     check(near(two.reduce(0) { $0 + $1.projected }, e2, 0.5), "composite: two wings")
     // Gable main, gable wing on the left.
     let g = QuickRoof(shape: .gable, length: 480, width: 288, front: 6, back: 6, ends: 6)
-    let gw = RoofComposite.faces(g.parts([(QuickWing(side: .left, hip: false), 120, 144, 84, nil)]))
+    let gwing: (wing: QuickWing, along: Double, out: Double, from: Double, slope: Double?) = (QuickWing(side: .left, hip: false), 120, 144, 84, nil)
+    let gw = RoofComposite.faces(g.parts([gwing]))
     check(near(gw.reduce(0) { $0 + $1.projected }, Double(480 * 288 + 120 * 144), 0.5), "composite: gable wing on a gable")
     check(RoofComposite.model(two, length: 504, width: 288, height: 48) != nil, "composite: becomes a model")
 }
