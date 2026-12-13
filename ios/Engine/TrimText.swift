@@ -137,6 +137,11 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Circular saw": "Scie circulaire",
+        "{0} bevel": "biseau {0}",
+        "over 45°: hand saw": "plus de 45° : égoïne",
+        "Circular saw: too steep for most saws (45° max). Cut it with a hand saw or a beam saw.": "Scie circulaire : trop raide pour la plupart des scies (45° max). Coupe à l'égoïne ou à la scie à poutres.",
+        "Circular saw: set the bevel to {0}, stud flat, cut square across the wide face.": "Scie circulaire : règle le biseau à {0}, montant à plat, coupe d'équerre sur la face large.",
         "Against the top plates (level walls)": "Contre les sablières (murs de niveau)",
         "Tap a size on the drawing, or in the list below, to type it.": "Touche une mesure sur le dessin, ou dans la liste plus bas, pour l'entrer.",
         "Put it in a wall": "La mettre dans un mur",

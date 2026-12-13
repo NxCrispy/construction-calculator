@@ -821,6 +821,9 @@ extension WallFramingTool {
                 }
             }
             .font(.footnote).foregroundStyle(.secondary)
+            if m.bevel > 0.01 {
+                Text(WallSaw.text(m.bevel)).font(.footnote).foregroundStyle(Color.brand.opacity(0.85))
+            }
             Text(m.role.isVertical ? tx("Mark {0} from the layout end", markText(near)) : tx("Starts {0} from the left end", markText(m.x)))
                 .font(.footnote).foregroundStyle(.secondary)
             if m.role == .stud || m.role == .endStud, let n = Int(m.id.dropFirst()), wall.studs.indices.contains(n - 1) {
@@ -1079,7 +1082,10 @@ extension WallFramingTool {
         let items = groups.map { g in
             var details: [WorkItem.Detail] = [WorkItem.Detail(name: tx("Quantity"), value: "\(g.count)")]
             if abs(g.length - g.short) > 1e-6 { details.append(WorkItem.Detail(name: tx("Short point"), value: store.inches(g.short))) }
-            if g.bevel > 0.01 { details.append(WorkItem.Detail(name: tx("Angle"), value: angleText(g.bevel))) }
+            if g.bevel > 0.01 {
+                details.append(WorkItem.Detail(name: tx("Angle"), value: angleText(g.bevel)))
+                details.append(WorkItem.Detail(name: tx("Circular saw"), value: WallSaw.setting(g.bevel)))
+            }
             if g.bevelNote == .interiorLong { details.append(WorkItem.Detail(name: tx("Long point"), value: tx("interior"))) }
             return WorkItem(id: g.key, number: "\(g.count)×", value: store.inches(g.length),
                             caption: g.role.title + (g.opening.map { " · " + $0 } ?? ""), details: details, tag: g.opening)
@@ -1607,5 +1613,25 @@ struct StudCutDrawing: View {
             ctx.draw(Text(store.length(width)).font(.system(size: 10)).foregroundColor(.gray), at: CGPoint(x: size.width / 2, y: yb + 10))
         } }
         .background(Color.black.opacity(0.25))
+    }
+}
+
+
+/// The cut angle as you'd set it on a circular saw: stud flat (wide face up), blade bevelled, cut square across.
+enum WallSaw {
+    /// Nearest ¼°, the finest a saw's bevel scale reads.
+    static func degrees(_ a: Double) -> String {
+        let q = (a * 4).rounded() / 4
+        let whole = Int(q.rounded(.down)), frac = Int(((q - Double(whole)) * 4).rounded())
+        return "\(whole)" + ["", "¼", "½", "¾"][min(max(frac, 0), 3)] + "°"
+    }
+
+    static func setting(_ a: Double) -> String {
+        a > 45.01 ? tx("over 45°: hand saw") : tx("{0} bevel", degrees(a))
+    }
+
+    static func text(_ a: Double) -> String {
+        a > 45.01 ? tx("Circular saw: too steep for most saws (45° max). Cut it with a hand saw or a beam saw.")
+                  : tx("Circular saw: set the bevel to {0}, stud flat, cut square across the wide face.", degrees(a))
     }
 }
