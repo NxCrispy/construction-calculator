@@ -342,12 +342,11 @@ struct RemoveAdsView: View {
                     Link(tx("Terms of use"), destination: AdConfig.terms)
                     if let url = URL(string: AdConfig.privacy), !AdConfig.privacy.isEmpty { Link(tx("Privacy policy"), destination: url) }
                 }
-                if Ads.shared.state.testFlight {
+                // Developer only: shown after 7 taps on the version in Settings, gone after 7 more.
+                if Ads.shared.state.testFlight, UserDefaults.standard.bool(forKey: "ads.devUnlocked") {
                     Section("TestFlight") {
-                        if UserDefaults.standard.bool(forKey: "ads.devUnlocked") {
                         Toggle("Hide ads (TestFlight only)", isOn: Binding(get: { Ads.shared.state.hiddenForTesting },
                                                                           set: { Ads.shared.state.hiddenForTesting = $0 }))
-                        }
                         Text(Ads.shared.status).font(.footnote.monospaced()).textSelection(.enabled)
                     }
                 }
