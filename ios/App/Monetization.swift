@@ -345,8 +345,11 @@ struct RemoveAdsView: View {
                 // Developer only: shown after 7 taps on the version in Settings, gone after 7 more.
                 if Ads.shared.state.testFlight, UserDefaults.standard.bool(forKey: "ads.devUnlocked") {
                     Section("TestFlight") {
-                        Toggle("Hide ads (TestFlight only)", isOn: Binding(get: { Ads.shared.state.hiddenForTesting },
-                                                                          set: { Ads.shared.state.hiddenForTesting = $0 }))
+                        Toggle("Show ads (TestFlight test ads)", isOn: Binding(get: { !Ads.shared.state.hiddenForTesting },
+                                                                              set: { on in
+                            Ads.shared.state.hiddenForTesting = !on
+                            if on { Ads.shared.start() }   // ads start right away, no restart needed
+                        }))
                         Text(Ads.shared.status).font(.footnote.monospaced()).textSelection(.enabled)
                     }
                 }
