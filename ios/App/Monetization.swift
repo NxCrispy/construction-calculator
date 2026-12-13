@@ -147,6 +147,7 @@ final class Ads: NSObject, FullScreenContentDelegate, BannerViewDelegate {
     /// Why there are no ads right now (TestFlight status line).
     var status: String {
         if Purchases.shared.adFree { return "Ad-free" }
+        if state.testFlight && state.hiddenForTesting { return "Hidden on this phone (TestFlight)" }
         if !due { return "Waiting \(Int(AdConfig.graceDays)) days (not TestFlight)" }
         if !started { return "Not started" }
         var s = "On · banner: " + (state.bannerError ?? "ok") + " · full screen: "
