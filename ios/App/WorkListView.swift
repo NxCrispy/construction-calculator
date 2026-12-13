@@ -47,6 +47,8 @@ struct WorkListButton: View {
 struct WorkListView: View {
     @Environment(\.dismiss) private var dismiss
     let list: WorkList
+    /// Settings kept in view above the rows (e.g. which edge the marks are to).
+    var controls: AnyView? = nil
     @AppStorage("work.awake") private var keepAwake = true
     @State private var done: Set<String> = []
     @State private var single = false
@@ -56,6 +58,11 @@ struct WorkListView: View {
         NavigationStack {
             Group {
                 if single, !list.items.isEmpty { oneAtATime } else { allRows }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let controls, !single {
+                    controls.padding(.horizontal).padding(.vertical, 8).background(.bar)
+                }
             }
             .navigationTitle(list.title)
             .navigationBarTitleDisplayMode(.inline)

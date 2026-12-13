@@ -53,4 +53,13 @@ func runSpacingTests() {
     check(!one.withinMax, "spacing: suggested count is the fewest that works")
     // 100 mm and 4 in are different limits.
     check(abs(100 / 25.4 - 4) > 0.06, "spacing: 100 mm is not 4 in")
+    // Screenshot job: 96 in run, 60 in rise, 1 1/2 in pieces, 4 in max gap.
+    let job = EvenSpacing.layout(span: 96, width: 1.5, method: .maxGap(4), flush: true).0!
+    check(job.count == 19 && n(job.gap, 3.75, 1e-9) && n(job.centres, 5.25, 1e-9), "spacing: flush job is 19 at 3 3/4 gap, 5 1/4 o.c.")
+    check(n(job.centre(0), 0.75, 1e-9) && n(job.centre(1), 6, 1e-9) && n(job.centre(2), 11.25, 1e-9)
+          && n(job.centre(3), 16.5, 1e-9) && n(job.centre(18), 95.25, 1e-9), "spacing: flush job centre marks")
+    check(EvenSpacing.layout(span: 96, width: 1.5, method: .maxGap(4), flush: false).0?.count == 17, "spacing: equal gaps job is 17")
+    // Along the rail is each horizontal mark scaled, never a running total.
+    let jr = StairRail(run: 96, rise: 60)
+    check(n(jr.along(job.centre(18)), 95.25 * jr.sloped / 96, 1e-9), "spacing: along-rail mark from the same zero")
 }

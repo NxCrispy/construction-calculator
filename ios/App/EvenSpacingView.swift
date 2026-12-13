@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 
-// Even spacing: level runs and stair railings, by max gap or a set number of pieces, with layout marks.
+// Even spacing: level runs and stair railings, by max gap or a set number of pieces.
+// One compact result, one input group, one live preview, one tape-ready marks list.
 // Every number and the drawing come from EvenSpacing.layout and StairRail.
 
 struct EvenSpacingTool: View {
@@ -9,15 +10,14 @@ struct EvenSpacingTool: View {
     @AppStorage("even.stairs") private var stairs = false
     @AppStorage("even.fixed") private var fixed = false
     @AppStorage("even.qty") private var quantity = 10
-    @AppStorage("even.check") private var checkMax = false
     @AppStorage("even.given") private var givenRaw = StairRail.Given.runRise.rawValue
     @AppStorage("even.along") private var alongRail = false
-    @AppStorage("even.mark") private var markKind = 1          // 0 edge, 1 centre, 2 far edge
+    @AppStorage("even.mark") private var markKind = 1          // 0 near edge, 1 centre, 2 far edge
     @AppStorage("even.flush") private var flush = false
-    @State private var showMore = false
     @State private var showMarks = false
-    @State private var showOptions = false
-    @State private var picked: Int?
+    @State private var expanded = false
+    @State private var typingCount = false
+    @State private var countText = ""
 
     private func v(_ key: String) -> Double? { store.toolValues[key]?.value }
     private var given: StairRail.Given { StairRail.Given(rawValue: givenRaw) ?? .runRise }
@@ -37,366 +37,578 @@ struct EvenSpacingTool: View {
         } else {
             span = v("even.length")
         }
-        let method: EvenSpacing.Method = fixed ? .quantity(quantity, check: checkMax ? v("even.gap") : nil) : .maxGap(v("even.gap") ?? 0)
+        // Fixed count still checks a max gap if one was entered.
+        let method: EvenSpacing.Method = fixed ? .quantity(quantity, check: v("even.gap")) : .maxGap(v("even.gap") ?? 0)
         return EvenSpacing.layout(span: span, width: v("even.width"), method: method, flush: flush)
     }
 
-    private var fields: [ToolField] {
-        var f: [ToolField] = []
-        if stairs {
-            switch given {
-            case .runRise: f += [ToolField(key: "even.run", title: tx("Horizontal run")), ToolField(key: "even.rise", title: tx("Rise"))]
-            case .slopedAngle: f += [ToolField(key: "even.sloped", title: tx("Along the rail")), ToolField(key: "even.angle", title: tx("Angle"), kind: .number)]
-            case .slopedRise: f += [ToolField(key: "even.sloped", title: tx("Along the rail")), ToolField(key: "even.rise", title: tx("Rise"))]
-            case .runAngle: f += [ToolField(key: "even.run", title: tx("Horizontal run")), ToolField(key: "even.angle", title: tx("Angle"), kind: .number)]
-            }
-        } else {
-            f.append(ToolField(key: "even.length", title: tx("Between posts")))
+    private var spanFields: [ToolField] {
+        guard stairs else { return [ToolField(key: "even.length", title: tx("Span"))] }
+        switch given {
+        case .runRise: return [ToolField(key: "even.run", title: tx("Horizontal run")), ToolField(key: "even.rise", title: tx("Rise"))]
+        case .slopedAngle: return [ToolField(key: "even.sloped", title: tx("Along the rail")), ToolField(key: "even.angle", title: tx("Angle"), kind: .number)]
+        case .slopedRise: return [ToolField(key: "even.sloped", title: tx("Along the rail")), ToolField(key: "even.rise", title: tx("Rise"))]
+        case .runAngle: return [ToolField(key: "even.run", title: tx("Horizontal run")), ToolField(key: "even.angle", title: tx("Angle"), kind: .number)]
         }
+    }
+
+    private var fields: [ToolField] {
+        var f = spanFields
         f.append(ToolField(key: "even.width", title: tx("Piece width")))
-        if !fixed || checkMax { f.append(ToolField(key: "even.gap", title: tx("Max gap"))) }
+        if !fixed { f.append(ToolField(key: "even.gap", title: tx("Max gap"))) }
         return f
     }
 
-    /// Horizontal → what's shown (along the rail on stairs when picked).
-    private func shown(_ x: Double) -> Double { stairs && alongRail ? (rail?.along(x) ?? x) : x }
+    /// Where the span is measured, said at the span itself.
+    private var spanReference: String { flush ? tx("Outside face to outside face") : tx("Inside face to inside face") }
 
     var body: some View {
         let (l, issue) = calc
         let anyTyped = fields.contains { v($0.key) != nil }
+        let shownIssue = anyTyped ? issue : nil
         Form {
-            if let l {
-                Section {
-                    AnswerCard(items: [AnswerItem(label: tx("Pieces"), value: "\(l.count)", big: true),
-                                       AnswerItem(label: tx("Clear gap"), value: store.length(l.gap), big: true),
-                                       AnswerItem(label: tx("On centre"), value: store.length(l.centres))],
-                               share: tx("{0} pieces, {1} gap, {2} on centre", "\(l.count)", store.length(l.gap), store.length(l.centres)), shareTitle: tx("Copy all"))
-                }
-            }
+            resultCard(l)
+            inputs(l, issue: shownIssue)
             Section {
-                SystemPicker()
-                Picker(tx("Where"), selection: $stairs) {
-                    Text(tx("Level")).tag(false)
-                    Text(tx("Stairs")).tag(true)
-                }
-                .pickerStyle(.segmented)
-                SpacingDiagram(layout: l, rail: stairs ? (rail ?? StairRail(run: 48, rise: 36)) : nil, real: l != nil,
-                               stairs: stairs, given: given, picked: picked, sampleCount: fixed ? quantity : nil)
+                EvenSpacingPreview(layout: l, rail: stairs ? (rail ?? StairRail(run: 48, rise: 30)) : nil, real: l != nil,
+                                   sampleCount: fixed ? quantity : nil, expanded: false, picked: nil, onTap: { _ in expanded = true })
                     .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-                Picker(tx("Method"), selection: $fixed) {
-                    Text(tx("Max gap")).tag(false)
-                    Text(tx("Fixed quantity")).tag(true)
+            } header: {
+                HStack {
+                    Text(tx("Layout preview"))
+                    Spacer()
+                    Button { expanded = true } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                        .accessibilityLabel(tx("Expand"))
                 }
-                .pickerStyle(.segmented)
+            } footer: {
+                Text(tx("Checks spacing only, not railing strength, height or code."))
             }
-            Section {
-                if stairs {
-                    Picker(tx("Measured"), selection: $givenRaw) {
-                        Text(tx("Run + rise")).tag(StairRail.Given.runRise.rawValue)
-                        Text(tx("Rail + angle")).tag(StairRail.Given.slopedAngle.rawValue)
-                        Text(tx("Rail + rise")).tag(StairRail.Given.slopedRise.rawValue)
-                        Text(tx("Run + angle")).tag(StairRail.Given.runAngle.rawValue)
-                    }
-                    .pickerStyle(.menu)
-                }
-                ForEach(fields.filter { $0.key != "even.gap" }, id: \.key) { f in
-                    MeasureField(title: f.title, key: f.key, kind: f.kind, suffix: f.kind == .number ? "°" : "")
-                }
-                if fixed {
-                    QuantityStepper(tx("Pieces: {0}", "\(quantity)"), value: $quantity, in: flush ? 2...999 : 0...999)
-                    Toggle(tx("Check a max gap"), isOn: $checkMax)
-                }
-                if !fixed || checkMax {
-                    MeasureField(title: stairs ? tx("Max gap (level)") : tx("Max gap"), key: "even.gap")
-                    HStack(spacing: 8) {
-                        ForEach(store.isMetric ? [100.0 / 25.4] : [4.0], id: \.self) { g in
-                            Button(store.length(g)) { store.endEdit(); store.toolValues["even.gap"] = Quantity(value: g, dimension: 1) }
-                                .buttonStyle(.bordered).tint(.brand).controlSize(.small)
-                        }
-                        Text(tx("Use your local code's limit.")).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                if let issue, anyTyped, issue != .missingSpan || stairs {
-                    if issue != .missingWidth && issue != .missingSpan {
-                        Label(tx(issue.rawValue), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.red)
-                    }
-                }
-            }
-            if let l { results(l) }
-            if let l, l.count > 0 { marks(l) }
-            options
         }
         .navigationTitle(tx("Even spacing"))
         .charcoalBackground()
         .toolKeypad(fields)
         .onDisappear { store.toolEdit = nil }
+        .fullScreenCover(isPresented: $showMarks) {
+            if let l {
+                WorkListView(list: workList(l), controls: AnyView(EvenMarkControls(stairs: stairs, flush: flush)))
+            }
+        }
+        .sheet(isPresented: $expanded) {
+            EvenSpacingExpanded(layout: l, rail: stairs ? (rail ?? StairRail(run: 48, rise: 30)) : nil, sampleCount: fixed ? quantity : nil)
+        }
+        .alert(tx("Pieces"), isPresented: $typingCount) {
+            TextField("10", text: $countText).keyboardType(.numberPad)
+            Button(tx("OK")) {
+                if let n = Int(countText.trimmingCharacters(in: .whitespaces)) { quantity = min(max(n, flush ? 2 : 0), 999) }
+            }
+            Button(tx("Cancel"), role: .cancel) {}
+        } message: { Text(tx("Total pieces in the layout")) }
     }
 
-    // MARK: Results
+    // MARK: Result
 
-    private func results(_ l: SpacingLayout) -> some View {
+    private func resultCard(_ l: SpacingLayout?) -> some View {
         Section {
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
-                GridRow {
-                    big(tx("Pieces"), "\(l.count)")
-                    big(stairs && alongRail ? tx("Gap (level)") : tx("Clear gap"), store.length(l.gap))
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 0) {
+                    stat(tx("Pieces"), l.map { "\($0.count)" })
+                    Divider().frame(height: 44)
+                    stat(tx("Clear gap"), l.map { store.length($0.gap) }).padding(.leading, 10)
+                    Divider().frame(height: 44)
+                    stat(tx("On centre"), l.map { store.length($0.centres) }).padding(.leading, 10)
                 }
-                GridRow {
-                    small(tx("On centre"), store.length(shown(l.centres)))
-                    small(tx("First centre"), l.firstCentre.map { store.length(shown($0)) } ?? "—")
+                Text(summaryLine(l)).font(.footnote).foregroundStyle(.secondary)
+                Button { store.endEdit(); showMarks = true } label: {
+                    Label(tx("Layout marks"), systemImage: "list.bullet")
+                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8)
                 }
+                .buttonStyle(.borderedProminent).tint(Color.brand).foregroundStyle(.black)
+                .disabled((l?.count ?? 0) == 0)
             }
             .padding(.vertical, 4)
-            if stairs {
-                Picker(tx("Measured"), selection: $alongRail) {
-                    Text(tx("Horizontal")).tag(false)
-                    Text(tx("Along rail")).tag(true)
+            .overlay(alignment: .topTrailing) {
+                if let l {
+                    Menu {
+                        Button(tx("Copy all"), systemImage: "doc.on.doc") {
+                            UIPasteboard.general.string = shareText(l)
+                            Ads.shared.afterResult()
+                        }
+                        ShareLink(item: shareText(l)) { Label(tx("Share"), systemImage: "square.and.arrow.up") }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.body.weight(.semibold)).padding(6).contentShape(Rectangle())
+                    }
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(tx("More"))
+                    .offset(x: 6, y: -6)
+                }
+            }
+        }
+    }
+
+    private func stat(_ title: String, _ value: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value ?? "–").font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(Color.brand)
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contextMenu { if let value { Button(tx("Copy"), systemImage: "doc.on.doc") { UIPasteboard.general.string = value } } }
+    }
+
+    private func summaryLine(_ l: SpacingLayout?) -> String {
+        guard let l else { return tx("Enter the measurements below.") }
+        guard let first = l.firstCentre else { return tx("No pieces needed: the opening is already under your max gap.") }
+        let line = tx("First centre {0}", store.length(first))
+        return stairs ? tx("Horizontal") + " · " + line : line
+    }
+
+    private func shareText(_ l: SpacingLayout) -> String {
+        var lines = [tx("{0} pieces, {1} gap, {2} on centre", "\(l.count)", store.length(l.gap), store.length(l.centres))]
+        if stairs { lines[0] += " (" + tx("Horizontal").lowercased() + ")" }
+        if let f = l.firstCentre { lines.append(tx("First centre {0}", store.length(f))) }
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: Inputs
+
+    private func inputs(_ l: SpacingLayout?, issue: SpacingIssue?) -> some View {
+        @Bindable var store = store
+        func pick(_ kinds: [SpacingIssue]) -> SpacingIssue? { issue.flatMap { kinds.contains($0) ? $0 : nil } }
+        let spanIssue = pick([.missingSpan, .stairs])
+        let widthIssue = pick([.missingWidth, .tooWide])
+        let limitIssue = pick([.maxGap, .quantity, .tooMany, .flushNeedsTwo])
+        return Section {
+            HStack(spacing: 10) {
+                Picker(tx("Where"), selection: $stairs) {
+                    Text(tx("Level")).tag(false)
+                    Text(tx("Stairs")).tag(true)
                 }
                 .pickerStyle(.segmented)
+                Menu {
+                    Picker(tx("Units"), selection: $store.isMetric) {
+                        Text(tx("Imperial")).tag(false)
+                        Text(tx("Metric")).tag(true)
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(store.isMetric ? "mm" : "in")
+                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.2)))
+                }
+                .accessibilityLabel(tx("Units"))
             }
-            status(l)
-            DisclosureGroup(isExpanded: $showMore) {
-                ResultRow(tx("Gaps"), "\(l.gaps)")
-                if l.count > 0 {
-                    ResultRow(tx("First edge"), store.length(shown(l.edge(0))), measure: Quantity(value: shown(l.edge(0)), dimension: 1))
-                    ResultRow(tx("Last centre"), store.length(shown(l.lastCentre ?? 0)), measure: Quantity(value: shown(l.lastCentre ?? 0), dimension: 1))
+            if stairs {
+                Picker(tx("Measured"), selection: $givenRaw) {
+                    Text(tx("Run + rise")).tag(StairRail.Given.runRise.rawValue)
+                    Text(tx("Rail + angle")).tag(StairRail.Given.slopedAngle.rawValue)
+                    Text(tx("Rail + rise")).tag(StairRail.Given.slopedRise.rawValue)
+                    Text(tx("Run + angle")).tag(StairRail.Given.runAngle.rawValue)
                 }
-                ResultRow(tx("Width taken by pieces"), store.length(l.occupied), measure: Quantity(value: l.occupied, dimension: 1))
-                ResultRow(tx("Open space"), store.length(l.open), measure: Quantity(value: l.open, dimension: 1))
-                if stairs, let r = rail {
-                    ResultRow(tx("Along the rail"), store.length(r.sloped), measure: Quantity(value: r.sloped, dimension: 1))
-                    ResultRow(tx("Angle"), store.number(r.angle, places: 2) + "°")
-                    ResultRow(tx("Run"), store.length(r.run), measure: Quantity(value: r.run, dimension: 1))
-                    ResultRow(tx("Rise"), store.length(r.rise), measure: Quantity(value: r.rise, dimension: 1))
-                    ResultRow(tx("Gap along the rail"), store.length(r.along(l.gap)), measure: Quantity(value: r.along(l.gap), dimension: 1))
-                    ResultRow(tx("Piece along the rail"), store.length(r.along(l.width)), measure: Quantity(value: r.along(l.width), dimension: 1))
-                }
-            } label: { Text(tx("More")) }
-        } header: {
-            Text(tx("Result"))
+                .pickerStyle(.menu)
+            }
+            ForEach(Array(spanFields.enumerated()), id: \.element.key) { n, f in
+                EvenInputRow(title: f.title, key: f.key, kind: f.kind, suffix: f.kind == .number ? "°" : "",
+                             note: n == 0 ? spanReference : nil, error: n == 0 ? spanIssue.map { tx($0.rawValue) } : nil)
+            }
+            EvenInputRow(title: tx("Piece width"), key: "even.width", note: stairs ? tx("Measured level") : nil,
+                         error: widthIssue.map { tx($0.rawValue) })
+            limitRow(l, issue: limitIssue)
+            Picker(tx("Ends"), selection: $flush) {
+                Text(tx("Equal gaps")).tag(false)
+                Text(tx("Flush ends")).tag(true)
+            }
+            .pickerStyle(.menu)
         } footer: {
-            if stairs { Text(alongRail ? tx("Along rail: measured on the slope of the rail.") : tx("Horizontal: measured level.")) }
+            Text(flush ? tx("Flush ends: the first and last pieces sit against the span's ends and count in the total.")
+                       : tx("Equal gaps: the gaps at both ends match the gaps between pieces."))
         }
     }
 
-    private func big(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(Color.brand)
+    /// Max gap or Fixed count: switch from the label, edit the active value on the right.
+    @ViewBuilder private func limitRow(_ l: SpacingLayout?, issue: SpacingIssue?) -> some View {
+        let mode = Menu {
+            Button { fixed = false } label: { if !fixed { Label(tx("Max gap"), systemImage: "checkmark") } else { Text(tx("Max gap")) } }
+            Button {
+                if let l, !fixed { quantity = max(l.count, flush ? 2 : 0) }
+                fixed = true
+            } label: { if fixed { Label(tx("Fixed count"), systemImage: "checkmark") } else { Text(tx("Fixed count")) } }
+        } label: {
+            HStack(spacing: 4) {
+                Text(fixed ? tx("Fixed count") : (stairs ? tx("Max gap (level)") : tx("Max gap"))).foregroundStyle(.primary)
+                Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(Color.brand)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contextMenu { Button(tx("Copy"), systemImage: "doc.on.doc") { UIPasteboard.general.string = value } }
+        .buttonStyle(.borderless)
+        if fixed {
+            VStack(alignment: .trailing, spacing: 4) {
+                HStack {
+                    mode
+                    Spacer()
+                    Button { countText = "\(quantity)"; typingCount = true } label: {
+                        Text("\(quantity)").font(.body.monospacedDigit()).foregroundStyle(Color.brand)
+                    }
+                    .buttonStyle(.borderless)
+                    Stepper("", value: $quantity, in: (flush ? 2 : 0)...999).labelsHidden().fixedSize()
+                }
+                if let issue { Text(tx(issue.rawValue)).font(.caption).foregroundStyle(.red) }
+                if let l { gapWarning(l) }
+            }
+        } else {
+            VStack(alignment: .trailing, spacing: 4) {
+                HStack {
+                    mode
+                    Spacer()
+                    EvenValueButton(title: tx("Max gap"), key: "even.gap")
+                }
+                if let issue { Text(tx(issue.rawValue)).font(.caption).foregroundStyle(.red) }
+                if let l { gapWarning(l) }
+            }
+            .listRowBackground(store.toolEdit?.key == "even.gap" ? Color.brand.opacity(0.15) : nil)
+        }
     }
 
-    private func small(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.body.monospacedDigit())
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contextMenu { Button(tx("Copy"), systemImage: "doc.on.doc") { UIPasteboard.general.string = value } }
-    }
-
-    @ViewBuilder private func status(_ l: SpacingLayout) -> some View {
+    /// Only when something needs fixing: over the max, or rounding that would leave a gap over it.
+    @ViewBuilder private func gapWarning(_ l: SpacingLayout) -> some View {
         let step = store.isMetric ? 1 / 25.4 : 1 / Double(store.precision)
         if let m = l.maxGap {
             if !l.withinMax {
-                Label(tx("Over the max gap you entered."), systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange)
-                // The fewest pieces that keep every gap within it, from the same exact numbers.
+                Label(tx("Gap {0} is over your {1} max.", store.length(l.gap), store.length(m)), systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange)
                 if fixed, let fix = EvenSpacing.layout(span: l.span, width: l.width, method: .maxGap(m), flush: l.flush).0, fix.count > l.count {
                     Button(tx("Use {0} pieces (gap {1})", "\(fix.count)", store.length(fix.gap))) { quantity = fix.count }
                         .buttonStyle(.borderedProminent).controlSize(.small)
                 }
             } else if l.count > 0, EvenSpacing.rounded(l, step: step).largestGap > m + 1e-9 {
                 Label(tx("Rounded marks can leave a gap over your max. Use a finer precision or measure exactly."),
-                      systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange)
-            } else {
-                Label(tx("Within the max gap you entered"), systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(.green)
+                      systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
             }
-        }
-        if l.count == 0 {
-            Text(tx("The opening is already under your max: no pieces needed for spacing.")).font(.footnote).foregroundStyle(.secondary)
         }
     }
 
     // MARK: Layout marks
 
+    private func horizontalMark(_ l: SpacingLayout, _ i: Int) -> Double {
+        markKind == 0 ? l.edge(i) : (markKind == 1 ? l.centre(i) : l.farEdge(i))
+    }
+
+    /// Each mark from the same zero at full precision; along the rail on stairs when picked.
     private func markValue(_ l: SpacingLayout, _ i: Int) -> Double {
-        shown(markKind == 0 ? l.edge(i) : (markKind == 1 ? l.centre(i) : l.farEdge(i)))
+        let h = horizontalMark(l, i)
+        return stairs && alongRail ? (rail?.along(h) ?? h) : h
     }
 
-    private func marks(_ l: SpacingLayout) -> some View {
-        Section {
-            DisclosureGroup(isExpanded: $showMarks) {
-                Picker(tx("Mark"), selection: $markKind) {
-                    Text(tx("Edge")).tag(0)
-                    Text(tx("Centre")).tag(1)
-                    Text(tx("Far edge")).tag(2)
-                }
-                .pickerStyle(.segmented)
-                ForEach(0..<min(l.count, 500), id: \.self) { i in
-                    Button {
-                        picked = picked == i ? nil : i
-                    } label: {
-                        HStack {
-                            Text("\(i + 1)").foregroundStyle(.secondary).monospacedDigit().frame(width: 36, alignment: .leading)
-                            Spacer()
-                            Text(store.length(markValue(l, i))).monospacedDigit()
-                                .foregroundStyle(picked == i ? Color.brand : .primary)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-                Button(tx("Copy the marks"), systemImage: "doc.on.doc") {
-                    let lines = (0..<l.count).map { "\($0 + 1)\t" + store.length(markValue(l, $0)) }
-                    UIPasteboard.general.string = lines.joined(separator: "\n")
-                }
-            } label: { Text(tx("Layout marks")) }
-            WorkListButton(list: workList(l))
-        } footer: {
-            if showMarks {
-                Text(stairs && alongRail ? tx("All from the start post, along the rail. Each mark is worked out on its own, never added up.")
-                     : tx("All from the start post. Each mark is worked out on its own, never added up."))
-            }
-        }
+    private func exact(_ x: Double) -> String {
+        store.isMetric ? store.number(x * 25.4, places: 2) + " mm" : store.number(x, places: 4) + " in"
     }
 
-    /// The marks full screen, with check-offs.
     private func workList(_ l: SpacingLayout) -> WorkList {
-        let kind = [tx("Edge"), tx("Centre"), tx("Far edge")][min(max(markKind, 0), 2)]
-        let reference = (stairs && alongRail ? tx("From the start post, along the rail") : tx("From the start post")) + " · " + kind
+        let kind = [tx("Near edge"), tx("Centre"), tx("Far edge")][min(max(markKind, 0), 2)]
+        let reference = tx("{0} pieces", "\(l.count)") + " · " + (flush ? tx("Flush ends") : tx("Equal gaps"))
         let items = (0..<min(l.count, 500)).map { i in
-            WorkItem(id: "p\(i)", number: "\(i + 1)", value: store.length(markValue(l, i)), caption: kind,
-                     details: markKind == 1 ? [] : [WorkItem.Detail(name: tx("Centre"), value: store.length(shown(l.centre(i))))])
+            WorkItem(id: "p\(i)", number: "\(i + 1)", value: store.length(markValue(l, i)))
         }
-        let text = ([tx("Even spacing"), reference] + items.map { $0.number + "\t" + $0.value }).joined(separator: "\n")
+        let axis = stairs ? (alongRail ? tx("Along rail") : tx("Horizontal")) : ""
+        let head = [tx("Even spacing"), EvenMarkControls.origin(stairs: stairs, flush: flush, along: stairs && alongRail),
+                    [kind, axis].filter { !$0.isEmpty }.joined(separator: " · ")]
+        let text = (head + (0..<min(l.count, 500)).map { "\($0 + 1)\t" + store.length(markValue(l, $0)) + "\t(" + exact(markValue(l, $0)) + ")" })
+            .joined(separator: "\n")
+        // Check-offs belong to the job, not to how the marks are read.
         return WorkList(title: tx("Layout marks"), reference: reference, items: items, text: text,
                         storageKey: WorkList.key("even", [String(l.span), String(l.width), String(l.count), String(l.flush)]))
     }
+}
 
-    private var options: some View {
-        Section {
-            DisclosureGroup(isExpanded: $showOptions) {
-                Picker(tx("Ends"), selection: $flush) {
-                    Text(tx("Equal end gaps")).tag(false)
-                    Text(tx("Flush ends")).tag(true)
+/// Kept visible above the marks while they scroll: where to hook the tape, which edge, which axis.
+struct EvenMarkControls: View {
+    let stairs: Bool
+    let flush: Bool
+    @AppStorage("even.mark") private var markKind = 1
+    @AppStorage("even.along") private var alongRail = false
+
+    static func origin(stairs: Bool, flush: Bool, along: Bool) -> String {
+        let start = flush ? tx("Start at outside face of first piece")
+                          : (stairs ? tx("Start at inside face of bottom post") : tx("Start at inside face of start post"))
+        return along ? start + ", " + tx("along the rail") : start
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if stairs {
+                Picker(tx("Axis"), selection: $alongRail) {
+                    Text(tx("Horizontal")).tag(false)
+                    Text(tx("Along rail")).tag(true)
                 }
                 .pickerStyle(.segmented)
-            } label: { Text(tx("Layout options")) }
-        } footer: {
-            Text(tx("Checks spacing only, not railing strength, height or code."))
+            }
+            Picker(tx("Mark"), selection: $markKind) {
+                Text(tx("Near edge")).tag(0)
+                Text(tx("Centre")).tag(1)
+                Text(tx("Far edge")).tag(2)
+            }
+            .pickerStyle(.segmented)
+            HStack(spacing: 10) {
+                Text("0").font(.caption.weight(.heavy)).foregroundStyle(.black)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Color.brand, in: RoundedRectangle(cornerRadius: 4))
+                Text(Self.origin(stairs: stairs, flush: flush, along: stairs && alongRail)).font(.subheadline)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// A measurement input with a short note under its name and a reason beside it when it can't work.
+struct EvenInputRow: View {
+    @Environment(CalculatorStore.self) private var store
+    let title: String
+    let key: String
+    var kind: ValueInput.Kind = .length
+    var suffix: String = ""
+    var note: String?
+    var error: String?
+
+    var body: some View {
+        let editing = store.toolEdit?.key == key
+        Button {
+            store.beginEdit(key, title: title, kind: kind)
+        } label: {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(.primary)
+                    if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    EvenValueText(key: key, kind: kind, suffix: suffix)
+                    if let error { Text(error).font(.caption).foregroundStyle(.red).multilineTextAlignment(.trailing) }
+                }
+            }
+        }
+        .listRowBackground(editing ? Color.brand.opacity(0.15) : nil)
+        .id(key)
+        .swipeActions { if store.toolValues[key] != nil { Button(tx("Clear"), role: .destructive) { store.toolValues[key] = nil } } }
+    }
+}
+
+/// Just the value side of an input (for rows whose label is a menu).
+struct EvenValueButton: View {
+    @Environment(CalculatorStore.self) private var store
+    let title: String
+    let key: String
+    var body: some View {
+        Button { store.beginEdit(key, title: title, kind: .length) } label: { EvenValueText(key: key, kind: .length, suffix: "") }
+            .buttonStyle(.borderless)
+            .id(key)
+    }
+}
+
+struct EvenValueText: View {
+    @Environment(CalculatorStore.self) private var store
+    let key: String
+    let kind: ValueInput.Kind
+    let suffix: String
+    var body: some View {
+        if store.toolEdit?.key == key {
+            HStack(spacing: 2) {
+                MeasureLine(text: store.toolEditText.isEmpty ? " " : store.toolEditText, size: 17)
+                Rectangle().fill(Color.brand).frame(width: 2, height: 18)
+            }
+        } else if let q = store.toolValues[key] {
+            Text(kind == .length ? (store.inputLength(key) ?? "") : store.number(q.value) + suffix).foregroundStyle(Color.brand)
+        } else {
+            Text(tx("Enter")).foregroundStyle(.secondary)
         }
     }
 }
 
-/// Posts, rails and the pieces at their real positions; stairs at their real slope.
-struct SpacingDiagram: View {
+// MARK: - Preview
+
+/// Posts with caps, the handrail on the slope, balusters landing on the treads (or the floor when level),
+/// every piece at its calculated place. Only the span (and rise) and the tape's zero are labelled.
+struct EvenSpacingPreview: View {
     @Environment(CalculatorStore.self) private var store
     let layout: SpacingLayout?
     let rail: StairRail?
     let real: Bool
-    let stairs: Bool
-    let given: StairRail.Given
-    let picked: Int?
-    /// Fixed quantity: the illustration shows that many pieces even before the sizes are in.
-    var sampleCount: Int? = nil
-    let aspect = 1.6
+    var sampleCount: Int?
+    var expanded: Bool
+    var picked: Int?
+    /// Marks along the rail (expanded view, selected piece).
+    var alongRail = false
+    var markKind = 1
+    var onTap: ((Double) -> Void)?
+
+    struct Frame {
+        let aspect: Double, xmin: Double, ymin: Double, s: Double, ox: Double, oy: Double
+        func p(_ x: Double, _ y: Double) -> Sketch.P { ((ox + (x - xmin) * s) / aspect, oy - (y - ymin) * s) }
+        /// Drawing fraction → horizontal inches.
+        func worldX(_ fx: Double) -> Double { (fx * aspect - ox) / s + xmin }
+    }
+
+    static func sample(_ span: Double, count: Int?) -> SpacingLayout {
+        if let n = count, let l = EvenSpacing.layout(span: span, width: min(1.5, span / Double(max(n, 1)) * 0.5), method: .quantity(n, check: nil)).0 { return l }
+        return EvenSpacing.layout(span: span, width: 1.5, method: .maxGap(4)).0!
+    }
 
     var body: some View {
-        let sampleSpan = rail?.run ?? 60
-        let sample = sampleCount.flatMap { n in
-            EvenSpacing.layout(span: sampleSpan, width: min(1.5, sampleSpan / Double(max(n, 1)) * 0.5), method: .quantity(n, check: nil)).0
-        } ?? EvenSpacing.layout(span: sampleSpan, width: 1.5, method: .maxGap(4)).0!
-        let l = layout ?? sample
+        let l = layout ?? Self.sample(rail?.run ?? 60, count: sampleCount)
         let run = rail?.run ?? l.span, rise = rail?.rise ?? 0
-        let ratio = rise / max(run, 1e-9)
-        // Uniform scale: rails at their real slope; pieces stand a set height above the bottom rail.
-        let tall = stairs ? max(rise, 1e-9) + 0.45 * (run * run + rise * rise).squareRoot() * 0.6 : run * 0.42
-        let s = min(aspect * 0.78 / run, 0.66 / tall)
-        let ox = (aspect - run * s) / 2, baseY = 0.5 + tall * s / 2
-        let pieceH = stairs ? 0.45 * (run * run + rise * rise).squareRoot() * 0.6 : run * 0.36
-        func p(_ x: Double, _ y: Double) -> Sketch.P { ((ox + x * s) / aspect, baseY - y * s) }
-        let yBottom = { (x: Double) in x * ratio }
-        var labels: [DiagramLabel] = []
-        let bottom = p(run / 2, -run * 0.09)
-        if stairs {
-            switch given {
-            case .runRise, .runAngle: labels.append(store.inputLabel("even.run", tx("Horizontal run"), bottom.0, bottom.1))
-            default: labels.append(store.resultLabel("run", tx("Run"), bottom.0, bottom.1, real ? store.length(run) : nil, bare: true))
-            }
-            let riseAt = p(run + run * 0.08, rise / 2)
-            if given == .runRise || given == .slopedRise {
-                labels.append(store.inputLabel("even.rise", tx("Rise"), riseAt.0, riseAt.1))
-            } else {
-                labels.append(store.resultLabel("rise", tx("Rise"), riseAt.0, riseAt.1, real ? store.length(rise) : nil, bare: true))
-            }
-            let slopeAt = p(run * 0.42, run * 0.42 * ratio + pieceH + run * 0.08)
-            if given == .slopedAngle || given == .slopedRise {
-                labels.append(store.inputLabel("even.sloped", tx("Along the rail"), slopeAt.0, slopeAt.1))
-            } else {
-                labels.append(store.resultLabel("sloped", tx("Along the rail"), slopeAt.0, slopeAt.1, real ? rail.map { store.length($0.sloped) } : nil, bare: true))
-            }
-        } else {
-            labels.append(store.inputLabel("even.length", tx("Between posts"), bottom.0, bottom.1))
+        let stairs = rail != nil
+        let aspect = expanded ? 1.15 : 1.75
+        let railH = stairs ? min(max(0.3 * run, 0.55 * rise), 0.9 * run) : 0.32 * run
+        let postW = max(3.5, run * 0.035)
+        let capH = postW * 0.45
+        let xmin = -postW * 1.6, xmax = run + postW * 1.6 + (stairs ? run * 0.16 : 0)
+        let ymin = -run * (expanded ? 0.16 : 0.13), ymax = rise + railH + capH * 3 + (expanded && stairs ? run * 0.12 : 0)
+        let s = min(aspect * 0.94 / (xmax - xmin), 0.92 / (ymax - ymin))
+        let f = Frame(aspect: aspect, xmin: xmin, ymin: ymin, s: s,
+                      ox: (aspect - (xmax - xmin) * s) / 2, oy: 0.5 + (ymax - ymin) * s / 2)
+        let ratio = stairs ? rise / max(run, 1e-9) : 0
+        let steps = stairs ? max(3, Int((rise / 7.5).rounded())) : 1
+        let tw = run / Double(steps), rh = stairs ? rise / Double(max(steps - 1, 1)) : 0
+        let tread = { (x: Double) -> Double in
+            guard stairs else { return 0 }
+            return Double(min(steps - 1, max(0, Int(floor(x / tw))))) * rh
         }
-        if l.count > 0 {
-            let gx = l.flush ? l.farEdge(0) + l.gap / 2 : l.gap / 2
-            let gp = p(gx, yBottom(gx) + pieceH + run * 0.06)
-            labels.append(store.resultLabel("gap", tx("Gap"), gp.0, gp.1, real ? store.length(l.gap) : nil, bare: true))
-        }
-        // Where each piece goes: its near edge from the start, above the top rail (staggered when they're close).
-        if real, l.count > 0, l.count <= 60 {
-            let rows = l.count > 16 ? 3 : (l.count > 6 ? 2 : 1)
-            for i in 0..<l.count {
-                let x = l.edge(i)
-                let at = p(x + l.width / 2, yBottom(x) + pieceH + run * (0.14 + 0.07 * Double(i % rows)))
-                labels.append(store.resultLabel("pos\(i)", "", at.0, at.1, store.length(x), bare: true))
-            }
-        }
-        let countAt = p(run / 2, (stairs ? rise / 2 : 0) + pieceH * 0.5)
-        labels.append(store.resultLabel("count", tx("Pieces"), countAt.0, countAt.1, real ? "\(l.count)" : nil))
+        let railY = { (x: Double) -> Double in x * ratio + railH }
+        let railT = max(1.2, run * 0.014)
 
-        return ToolDiagram(aspect: aspect, labels: labels) { sk in
-            let postW = max(run * 0.025, 1)
-            let top = { (x: Double) in yBottom(x) + pieceH }
-            // Posts
-            for x in [-postW, run] {
-                let y0 = (x < 0 ? 0 : rise) - run * 0.02, y1 = (x < 0 ? 0 : rise) + pieceH + run * 0.06
-                sk.fill([p(x, y0), p(x + postW, y0), p(x + postW, y1), p(x, y1)], color: Color.brand.opacity(0.18))
-                sk.stroke([p(x, y0), p(x + postW, y0), p(x + postW, y1), p(x, y1)], closed: true, width: 1.5)
-            }
-            // Rails
-            let railT = pieceH * 0.06
-            for y in [0.0, pieceH] {
-                let quad = [p(0, y - railT / 2), p(run, run * ratio + y - railT / 2), p(run, run * ratio + y + railT / 2), p(0, y + railT / 2)]
-                sk.fill(quad, color: Color.brand.opacity(0.12))
-                sk.stroke(quad, closed: true, width: 1.2)
-            }
-            // Pieces (vertical), cut to the rails
-            for i in 0..<min(l.count, 400) {
-                let a = l.edge(i), b = l.farEdge(i)
-                let quad = [p(a, yBottom(a) + railT / 2), p(b, yBottom(b) + railT / 2), p(b, top(b) - railT / 2), p(a, top(a) - railT / 2)]
-                sk.fill(quad, color: Color.brand.opacity(picked == i ? 0.7 : 0.25))
-                sk.stroke(quad, closed: true, width: picked == i ? 2 : 1, record: false)
-            }
-            // Measurements
-            let dy = -run * 0.09
-            sk.ext(p(0, -run * 0.02), p(0, dy - run * 0.02))
-            sk.ext(p(run, (stairs ? 0 : 0) - run * 0.02), p(run, dy - run * 0.02))
-            sk.dimension(p(0, dy), p(run, dy))
+        var labels: [DiagramLabel] = []
+        let dimY = -run * 0.07
+        let b = f.p(run / 2, dimY)
+        labels.append(store.resultLabel("span", "", b.0, b.1, real ? store.length(run) : nil, bare: true))
+        let z = f.p(-postW * 0.9, dimY)
+        labels.append(store.resultLabel("zero", "", z.0, z.1, "0", bare: true))
+        let rx = run + postW * 1.6 + run * 0.07
+        if stairs {
+            let r = f.p(rx, rise / 2)
+            labels.append(store.resultLabel("rise", "", r.0, r.1, real ? store.length(rise) : nil, bare: true))
+        }
+        if expanded, let rail, real {
+            let a = f.p(run * 0.42, railY(run * 0.42) + run * 0.08)
+            labels.append(store.resultLabel("sloped", tx("Along the rail"), a.0, a.1, store.length(rail.sloped)))
+            let g = f.p(run * 0.12, run * 0.02 - run * 0.0)
+            labels.append(store.resultLabel("angle", tx("Angle"), g.0 + 0.04, g.1 - 0.06, store.number(rail.angle, places: 1) + "°"))
+        }
+        if expanded, real, let i = picked, i < l.count {
+            let h = markKind == 0 ? l.edge(i) : (markKind == 1 ? l.centre(i) : l.farEdge(i))
+            let value = alongRail ? (rail?.along(h) ?? h) : h
+            let at = alongRail ? f.p(h / 2, railY(h / 2) + run * 0.05) : f.p(h / 2, dimY - run * 0.05)
+            labels.append(store.resultLabel("pick", tx("Piece {0}", "\(i + 1)"), at.0, at.1, store.length(value)))
+        }
+
+        return ToolDiagram(aspect: aspect, labels: labels, onTap: { pt in onTap?(f.worldX(pt.x)) }) { sk in
+            let faint = !real
+            let line = Color.brand.opacity(faint ? 0.5 : 1)
+            // Stair profile (or the floor)
             if stairs {
-                let rx = run + run * 0.08
-                sk.ext(p(run + postW, rise), p(rx + run * 0.02, rise))
-                sk.ext(p(run * 0.0 + run, 0), p(rx + run * 0.02, 0))
-                sk.dimension(p(rx, 0), p(rx, rise))
-                let off = pieceH + run * 0.08
-                sk.dimension(p(0, off), p(run, rise + off))
+                var pts: [Sketch.P] = [f.p(-postW * 1.6, -run * 0.02), f.p(-postW * 1.6, 0)]
+                for j in 0..<steps {
+                    let x0 = Double(j) * tw, y = Double(j) * rh
+                    pts.append(f.p(x0, y)); pts.append(f.p(x0 + tw, y))
+                    if j < steps - 1 { pts.append(f.p(x0 + tw, y + rh)) }
+                }
+                pts += [f.p(run + postW * 1.6, rise), f.p(run + postW * 1.6, -run * 0.02)]
+                sk.fill(pts, color: Color.brand.opacity(0.06))
+                sk.stroke(Array(pts.dropFirst().dropLast()), width: 1.6, color: line)
+            } else {
+                sk.stroke([f.p(-postW * 1.6, 0), f.p(run + postW * 1.6, 0)], width: 1.6, color: line)
             }
-            if l.count > 0 {
-                let a = l.flush ? l.farEdge(0) : 0.0, b = l.flush ? l.edge(1) : l.edge(0)
-                let y = pieceH + run * 0.035
-                sk.dimension(p(a, yBottom(a) + y), p(b, yBottom(b) + y))
+            // Balusters
+            for i in 0..<min(l.count, 400) {
+                let a = l.edge(i), c = l.centre(i), e = l.farEdge(i)
+                let bottom = tread(c), top = railY(c) - railT / 2
+                let quad = [f.p(a, bottom), f.p(e, bottom), f.p(e, top), f.p(a, top)]
+                sk.fill(quad, color: picked == i ? Color.cyan.opacity(0.5) : Color.drawing)
+                sk.stroke(quad, closed: true, width: picked == i ? 2 : 1.2, color: picked == i ? .cyan : line, record: false)
+            }
+            // Handrail
+            let pl = -postW / 2, pr = run + postW / 2
+            let railQuad = [f.p(pl, railY(pl) - railT / 2), f.p(pr, railY(pr) - railT / 2), f.p(pr, railY(pr) + railT / 2), f.p(pl, railY(pl) + railT / 2)]
+            sk.fill(railQuad, color: Color.drawing)
+            sk.stroke(railQuad, closed: true, width: 1.8, color: line)
+            // Posts with caps
+            for (x, base) in [(-postW, 0.0), (run, rise)] {
+                let top = railY(x + postW / 2) + capH * 1.5
+                let post = [f.p(x, base), f.p(x + postW, base), f.p(x + postW, top), f.p(x, top)]
+                sk.fill(post, color: Color.drawing)
+                sk.stroke(post, closed: true, width: 1.8, color: line)
+                let cap = [f.p(x - postW * 0.2, top), f.p(x + postW * 1.2, top), f.p(x + postW * 1.2, top + capH), f.p(x - postW * 0.2, top + capH)]
+                sk.fill(cap, color: Color.drawing)
+                sk.stroke(cap, closed: true, width: 1.8, color: line)
+            }
+            // Span from the tape's zero
+            sk.ext(f.p(0, -run * 0.01), f.p(0, dimY - run * 0.025))
+            sk.ext(f.p(run, (stairs ? 0 : 0) - run * 0.01), f.p(run, dimY - run * 0.025))
+            sk.dimension(f.p(0, dimY), f.p(run, dimY))
+            if stairs {
+                sk.ext(f.p(run + postW * 1.2, rise), f.p(rx + run * 0.02, rise))
+                sk.ext(f.p(run + postW * 1.7, 0), f.p(rx + run * 0.02, 0))
+                sk.dimension(f.p(rx, 0), f.p(rx, rise))
+            }
+            // Expanded: the picked piece's mark on its axis
+            if expanded, real, let i = picked, i < l.count {
+                let h = markKind == 0 ? l.edge(i) : (markKind == 1 ? l.centre(i) : l.farEdge(i))
+                if alongRail {
+                    let o = run * 0.035
+                    sk.dimension(f.p(0, railY(0) + o), f.p(h, railY(h) + o))
+                } else {
+                    let y = dimY - run * 0.05
+                    sk.ext(f.p(h, tread(h)), f.p(h, y - run * 0.02))
+                    sk.dimension(f.p(0, y), f.p(h, y))
+                }
             }
         }
+    }
+}
+
+/// The preview full size: pinch and pan, rail length and angle, tap a piece to see its mark.
+struct EvenSpacingExpanded: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(CalculatorStore.self) private var store
+    let layout: SpacingLayout?
+    let rail: StairRail?
+    var sampleCount: Int?
+    @AppStorage("even.mark") private var markKind = 1
+    @AppStorage("even.along") private var alongRail = false
+    @State private var picked: Int?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                EvenSpacingPreview(layout: layout, rail: rail, real: layout != nil, sampleCount: sampleCount, expanded: true,
+                                   picked: picked, alongRail: rail != nil && alongRail, markKind: markKind) { x in
+                    guard let l = layout, l.count > 0 else { return }
+                    let i = (0..<l.count).min { abs(l.centre($0) - x) < abs(l.centre($1) - x) }!
+                    picked = abs(l.centre(i) - x) < max(l.centres, l.width) ? (picked == i ? nil : i) : nil
+                }
+                if rail != nil {
+                    Picker(tx("Axis"), selection: $alongRail) {
+                        Text(tx("Horizontal")).tag(false)
+                        Text(tx("Along rail")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Picker(tx("Mark"), selection: $markKind) {
+                    Text(tx("Near edge")).tag(0)
+                    Text(tx("Centre")).tag(1)
+                    Text(tx("Far edge")).tag(2)
+                }
+                .pickerStyle(.segmented)
+                Text(picked == nil ? tx("Tap a piece to see its mark. Pinch to zoom.") : tx("Measured from the tape's zero."))
+                    .font(.footnote).foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding()
+            .navigationTitle(tx("Layout preview"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tx("Done")) { dismiss() } } }
+            .background(Color.charcoal)
+        }
+        .tint(.brand)
+        .preferredColorScheme(.dark)
     }
 }
