@@ -150,14 +150,75 @@ struct QuickMaterialOrderView: View {
     @AppStorage("mo.shape") private var shapeRaw = RoofTemplate.gable.rawValue
     @AppStorage("mo.perSide") private var perSide = false
 
-    /// Roof size without a wing: the 3D drawing you type on.
+    @AppStorage("mo.wings") private var wingsJSON = ""
+    private var wings: [QuickWing] { (try? JSONDecoder().decode([QuickWing].self, from: Data(wingsJSON.utf8))) ?? [] }
+    private func setWings(_ w: [QuickWing]) { wingsJSON = (try? JSONEncoder().encode(w)).flatMap { String(data: $0, encoding: .utf8) } ?? "" }
+    private func wk(_ n: Int, _ k: String) -> String { "mo.g\(n).\(k)" }
+    private static let wingKeys = ["a", "o", "f", "p"]
+
+    /// Each wing's sizes, once the needed ones are in.
+    private var wingSizes: [(wing: QuickWing, along: Double, out: Double, from: Double, slope: Double?)]? {
+        var out: [(wing: QuickWing, along: Double, out: Double, from: Double, slope: Double?)] = []
+        for (n, w) in wings.enumerated() {
+            guard let a = v(wk(n, "a")), let o = v(wk(n, "o")), a > 0, o > 0 else { return nil }
+            out.append((w, a, o, v(wk(n, "f")) ?? 0, v(wk(n, "p"))))
+        }
+        return out
+    }
+
+    private var wingIssue: String? {
+        guard let ws = wingSizes else { return nil }
+        for (n, w) in ws.enumerated() {
+            let wall = (w.wing.side == .front || w.wing.side == .back) ? quick.length : quick.width
+            if wall > 0, w.from + w.along > wall + 1e-6 { return tx("Wing {0} goes past the end of the wall it's on.", "\(n + 1)") }
+        }
+        return nil
+    }
+
+    /// The roof's planes, wings and valleys included.
+    private var composite: [RoofCompositeFace] {
+        guard quick.check == nil, let ws = wingSizes, wingIssue == nil else { return [] }
+        return RoofComposite.faces(quick.parts(ws))
+    }
+
+    private func addWing() {
+        store.endEdit()
+        setWings(wings + [QuickWing(side: .front, hip: shapeRaw == RoofTemplate.hip.rawValue)])
+    }
+
+    private func removeWing(_ n: Int) {
+        store.endEdit()
+        var w = wings
+        guard n < w.count else { return }
+        w.remove(at: n)
+        for m in n..<w.count { for k in Self.wingKeys { store.toolValues[wk(m, k)] = store.toolValues[wk(m + 1, k)] } }
+        for k in Self.wingKeys { store.toolValues[wk(w.count, k)] = nil }
+        setWings(w)
+    }
+
+    /// A wing from the old screen or a blueprint becomes one of the wings here.
+    private func adoptOldWing() {
+        guard wing else { return }
+        wing = false
+        guard let ww = v("mo.ww"), let wp = v("mo.wp") else { return }
+        let n = wings.count
+        let ell = UserDefaults.standard.object(forKey: "mo.ell") as? Bool ?? true
+        setWings(wings + [QuickWing(side: .front, hip: shapeRaw == RoofTemplate.hip.rawValue)])
+        store.toolValues[wk(n, "a")] = Quantity(value: ww, dimension: 1)
+        store.toolValues[wk(n, "o")] = Quantity(value: wp, dimension: 1)
+        let from = ell ? 0 : max(0, ((v("mo.l") ?? ww) - ww) / 2)
+        store.toolValues[wk(n, "f")] = from > 0 ? Quantity(value: from, dimension: 1) : nil
+        store.toolValues["mo.ww"] = nil; store.toolValues["mo.wp"] = nil
+    }
+
+    /// Roof size: the 3D drawing you type on.
     private var plain: Bool { entry == 0 && !wing }
     private var quick: QuickRoof { QuickRoof.typed(store, hip: shapeRaw == RoofTemplate.hip.rawValue, perSide: perSide, split: split) }
 
     /// What the preview draws: the sizes typed in, or the saved roof.
     private var previewInputs: RoofInputs? {
         if entry == 3 { return UUID(uuidString: roofID).flatMap { id in store.roofProjects.first { $0.id == id }?.inputs } }
-        if plain { return quick.modelInputs }
+        if plain { return nil }
         guard entry == 0, let w = v("mo.w"), let l = v("mo.l"), let p = v("mo.p") else { return nil }
         let oh = v("mo.oh") ?? 0
         return QuickRoofPreview.inputs(width: w, length: l, pitch: p, eave: split ? (v("mo.eave") ?? 0) : oh,
@@ -171,6 +232,8 @@ struct QuickMaterialOrderView: View {
     private func newRoof() {
         store.endEdit()
         for k in Self.inputKeys { store.toolValues[k] = nil }
+        for k in store.toolValues.keys where k.hasPrefix("mo.g") && k != "mo.gable" { store.toolValues[k] = nil }
+        setWings([])
         entry = 0; wing = false; split = false
     }
     @State private var copied = false
@@ -195,7 +258,11 @@ struct QuickMaterialOrderView: View {
             guard let p = store.roofProjects.first(where: { $0.id.uuidString == roofID }), let m = RoofModel.make(p.inputs).0 else { return nil }
             return (nil, m.netArea)
         default:
-            if !wing { return quick.area.map { (Optional($0.projected), $0.sloped) } }
+            if !wing {
+                let f = composite
+                guard !f.isEmpty else { return nil }
+                return (f.reduce(0) { $0 + $1.projected }, f.reduce(0) { $0 + $1.sloped })
+            }
             guard let w = v("mo.w"), let l = v("mo.l"), let p = v("mo.p") else { return nil }
             let oh = v("mo.oh") ?? 0
             if wing {
@@ -234,6 +301,12 @@ struct QuickMaterialOrderView: View {
                 f.append(ToolField(key: "mo.h", title: tx("Height, plate to ridge")))
             } else {
                 f.append(ToolField(key: "mo.p", title: tx("Slope (per 12)"), kind: .number))
+            }
+            for n in wings.indices {
+                let name = tx("Wing {0}", "\(n + 1)") + " · "
+                f += [ToolField(key: wk(n, "a"), title: name + tx("width along the wall")), ToolField(key: wk(n, "o"), title: name + tx("sticks out")),
+                      ToolField(key: wk(n, "f"), title: name + tx("from the start of the wall"), optional: true),
+                      ToolField(key: wk(n, "p"), title: name + tx("slope (per 12)"), kind: .number, optional: true)]
             }
             f += split ? [ToolField(key: "mo.eave", title: tx("Eave overhang"), optional: true), ToolField(key: "mo.gable", title: tx("Gable overhang"), optional: true)]
                        : [ToolField(key: "mo.oh", title: tx("Overhang"), optional: true)]
@@ -288,6 +361,8 @@ struct QuickMaterialOrderView: View {
         .toolKeypad(fields)
         .onDisappear { store.toolEdit = nil }
         .onChange(of: store.toolValues["mo.wc"]) { _, q in if let q { waste = max(0, q.value) } }
+        .onAppear { adoptOldWing() }
+        .onChange(of: wing) { _, _ in adoptOldWing() }
         .onChange(of: store.toolEdit?.key) { _, key in
             guard plain, !perSide else { return }
             if key == "mo.p", v("mo.h") != nil {
@@ -362,7 +437,7 @@ struct QuickMaterialOrderView: View {
                 Text(RoofTemplate.hip.title).tag(RoofTemplate.hip.rawValue)
             }
             .pickerStyle(.segmented)
-            RoofSizeDiagram(roof: quick, perSide: perSide)
+            RoofSizeDiagram(roof: quick, perSide: perSide, parts: wingSizes.map { quick.parts($0) } ?? [], faces: composite)
                 .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
             Text(perSide ? tx("Tap a size or a slope to type it.") : tx("Tap a size to type it. Type the slope or the height: the other is worked out."))
                 .font(.footnote).foregroundStyle(.secondary)
@@ -392,12 +467,38 @@ struct QuickMaterialOrderView: View {
                     }
                 }
             }
-            if let mi = quick.modelInputs {
-                NavigationLink { RoofSheathingView(inputs: mi) } label: {
+            if let m = RoofComposite.model(composite, length: quick.length, width: quick.width, height: quick.height) {
+                NavigationLink { RoofSheathingView(model: m) } label: {
                     Label(tx("See the plywood layout"), systemImage: "square.grid.3x2")
                 }
             }
-            Toggle(tx("L or T shape (a wing)"), isOn: Binding(get: { wing }, set: { store.endEdit(); wing = $0 })).font(.callout)
+            ForEach(Array(wings.enumerated()), id: \.element.id) { n, w in
+                HStack {
+                    Text(tx("Wing {0}", "\(n + 1)")).font(.headline)
+                    Spacer()
+                    Button(role: .destructive) { removeWing(n) } label: { Image(systemName: "trash") }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(tx("Remove"))
+                }
+                Picker(tx("Side"), selection: Binding(get: { w.side }, set: { s in var all = wings; all[n].side = s; setWings(all) })) {
+                    Text(tx("Front")).tag(QuickWing.Side.front)
+                    Text(tx("Back")).tag(QuickWing.Side.back)
+                    Text(tx("Left")).tag(QuickWing.Side.left)
+                    Text(tx("Right")).tag(QuickWing.Side.right)
+                }
+                .pickerStyle(.segmented)
+                Picker(tx("Wing roof"), selection: Binding(get: { w.hip }, set: { h in var all = wings; all[n].hip = h; setWings(all) })) {
+                    Text(tx("Gable end")).tag(false)
+                    Text(tx("Hip end")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                MeasureField(title: tx("Width along the wall"), key: wk(n, "a"))
+                MeasureField(title: tx("Sticks out"), key: wk(n, "o"))
+                MeasureField(title: w.side == .front || w.side == .back ? tx("From the left end") : tx("From the front"), key: wk(n, "f"), placeholder: "0")
+                MeasureField(title: tx("Slope (per 12)"), key: wk(n, "p"), kind: .number, suffix: "/12", placeholder: tx("Same"))
+            }
+            Button(tx("Add a wing (L, T or more)"), systemImage: "plus") { addWing() }
+            if let wingIssue { Text(wingIssue).font(.footnote).foregroundStyle(.red) }
             if split {
                 MeasureField(title: tx("Eave overhang"), key: "mo.eave", placeholder: "0")
                 MeasureField(title: tx("Gable overhang"), key: "mo.gable", placeholder: "0")

@@ -137,6 +137,20 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Wing {0}": "Aile {0}",
+        "Wing {0} goes past the end of the wall it's on.": "L'aile {0} dépasse le bout du mur où elle est.",
+        "width along the wall": "largeur le long du mur",
+        "sticks out": "dépassement",
+        "from the start of the wall": "depuis le début du mur",
+        "slope (per 12)": "pente (sur 12)",
+        "Wing roof": "Toit de l'aile",
+        "Gable end": "Bout pignon",
+        "Hip end": "Bout en croupe",
+        "Width along the wall": "Largeur le long du mur",
+        "Sticks out": "Dépasse de",
+        "From the left end": "Depuis le bout gauche",
+        "From the front": "Depuis l'avant",
+        "Add a wing (L, T or more)": "Ajouter une aile (L, T ou plus)",
         "Front": "Avant",
         "Back": "Arrière",
         "Front slope (per 12)": "Pente avant (sur 12)",

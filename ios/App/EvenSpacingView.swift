@@ -67,8 +67,6 @@ struct EvenSpacingTool: View {
         let anyTyped = fields.contains { v($0.key) != nil }
         let shownIssue = anyTyped ? issue : nil
         Form {
-            resultCard(l)
-            inputs(l, issue: shownIssue)
             Section {
                 EvenSpacingPreview(layout: l, rail: stairs ? (rail ?? StairRail(run: 48, rise: 30)) : nil, real: l != nil,
                                    sampleCount: fixed ? quantity : nil, expanded: false, picked: nil, onTap: { _ in expanded = true })
@@ -83,6 +81,8 @@ struct EvenSpacingTool: View {
             } footer: {
                 Text(tx("Checks spacing only, not railing strength, height or code."))
             }
+            resultCard(l)
+            inputs(l, issue: shownIssue)
         }
         .navigationTitle(tx("Even spacing"))
         .charcoalBackground()

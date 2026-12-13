@@ -449,9 +449,12 @@ struct RoofSheathingView: View {
     /// A saved roof, or just its sizes (Material order, Read blueprint).
     var projectID: UUID?
     var inputs: RoofInputs?
+    /// A roof put together from parts (Material order with wings): no framing, just the planes.
+    var given: RoofModel?
 
     init(projectID: UUID) { self.projectID = projectID }
     init(inputs: RoofInputs) { self.inputs = inputs }
+    init(model: RoofModel) { self.given = model }
     @State private var plane = "A"
     @State private var selected: String?
     @AppStorage("rmf.stagger") private var watchStagger = true
@@ -459,19 +462,26 @@ struct RoofSheathingView: View {
     private var project: RoofProject? { store.roofProjects.first { $0.id == projectID } }
 
     var body: some View {
-        let model = (project?.inputs ?? inputs).flatMap { RoofModel.make($0).0 }
+        let model = given ?? (project?.inputs ?? inputs).flatMap { RoofModel.make($0).0 }
         let detail = project?.framing ?? FramingDetail()
         let layout = model.flatMap { m in
-            SheathingLayout.make(m, framing: RoofFraming.make(m, detail), rafterThickness: detail.rafter.thickness,
+            SheathingLayout.make(m, framing: given == nil ? RoofFraming.make(m, detail) : nil, rafterThickness: detail.rafter.thickness,
                                  spacing: detail.spacingValue, store.roofTakeoffSettings.sheathing)
         }
         Form {
             if let layout, let model {
                 Section {
-                    Picker(tx("Plane"), selection: $plane) {
-                        ForEach(model.planes) { Text($0.id).tag($0.id) }
+                    if model.planes.count > 6 {
+                        Picker(tx("Plane"), selection: $plane) {
+                            ForEach(model.planes) { Text($0.id).tag($0.id) }
+                        }
+                        .pickerStyle(.menu)
+                    } else {
+                        Picker(tx("Plane"), selection: $plane) {
+                            ForEach(model.planes) { Text($0.id).tag($0.id) }
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
                     if let p = layout.planes.first(where: { $0.id == plane }) {
                         SheathingPlaneDrawing(plane: p, selected: $selected)
                             .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
