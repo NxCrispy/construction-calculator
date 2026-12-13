@@ -197,8 +197,10 @@ struct WallFramingTool: View {
     /// The names shown on the sample drawing, before anything's typed.
     private var drawingNames: [String: String] {
         var n: [String: String] = [:]
-        for (spot, key) in drawingKeys { n[spot] = order.first { $0.key == key }?.title ?? "" }
-        if n["slope"] == nil, kind == .rake, rakeMode == 0 { n["slope"] = "" }
+        for (spot, key) in drawingKeys where store.toolValues[key] == nil { n[spot] = order.first { $0.key == key }?.title ?? "" }
+        // Worked out, not typed: blank until it can be.
+        if drawingKeys["slope"] == nil { n["slope"] = "" }
+        if kind == .gable, gableMode == 1 { n["peak"] = "" }
         return n
     }
 
@@ -210,12 +212,33 @@ struct WallFramingTool: View {
 
     /// A typical wall of the chosen kind, drawn before the sizes are in.
     private var sampleWall: FramedWall {
+        // What's typed so far, typical sizes for the rest: the drawing follows each box as you fill it.
+        let L = v("wall.length").flatMap { $0 > 0 ? $0 : nil } ?? (kind == .rake ? 144 : 288)
         let pts: [WallPoint]
         switch kind {
-        case .rake: pts = highOnLeft ? [WallPoint(x: 0, h: 120), WallPoint(x: 144, h: 96)] : [WallPoint(x: 0, h: 96), WallPoint(x: 144, h: 120)]
-        case .gable: pts = [WallPoint(x: 0, h: 96), WallPoint(x: 144, h: 144), WallPoint(x: 288, h: 96)]
-        case .asymmetric: pts = [WallPoint(x: 0, h: 96), WallPoint(x: 192, h: 144), WallPoint(x: 288, h: 108)]
-        case .custom: pts = [WallPoint(x: 0, h: 96), WallPoint(x: 96, h: 120), WallPoint(x: 192, h: 120), WallPoint(x: 288, h: 96)]
+        case .rake:
+            var low = v("wall.low"), high = v("wall.high")
+            if rakeMode != 0 {
+                let known = v("wall.known")
+                let rise: Double? = rakeMode == 1 ? v("wall.pitch").map { L * $0 / 12 } : v("wall.angle").map { L * tan($0 * .pi / 180) }
+                if knownLow { low = known; high = known.flatMap { k in rise.map { k + $0 } } } else { high = known; low = known.flatMap { k in rise.map { k - $0 } } }
+                if low == nil, let h = high { low = h - (rise ?? 24) }
+                if high == nil, let l0 = low { high = l0 + (rise ?? 24) }
+            }
+            let lo = low ?? max((high ?? 120) - 24, 12), hi = high ?? lo + 24
+            pts = highOnLeft ? [WallPoint(x: 0, h: hi), WallPoint(x: L, h: lo)] : [WallPoint(x: 0, h: lo), WallPoint(x: L, h: hi)]
+        case .gable:
+            let end = v("wall.end") ?? 96
+            let peak = gableMode == 0 ? (v("wall.peak") ?? end + L / 6) : end + (v("wall.pitch") ?? 4) * L / 24
+            pts = [WallPoint(x: 0, h: end), WallPoint(x: L / 2, h: max(peak, end)), WallPoint(x: L, h: end)]
+        case .asymmetric:
+            let left = v("wall.left") ?? 96, right = v("wall.right") ?? left
+            let at = min(max(v("wall.peakAt") ?? L * 2 / 3, 1), L - 1)
+            let peak = v("wall.peak") ?? max(left, right) + L / 6
+            pts = [WallPoint(x: 0, h: left), WallPoint(x: at, h: max(peak, left, right)), WallPoint(x: L, h: right)]
+        case .custom:
+            let start = v("wall.start") ?? 96
+            pts = [WallPoint(x: 0, h: start), WallPoint(x: 96, h: start + 24), WallPoint(x: 192, h: start + 24), WallPoint(x: 288, h: start)]
         }
         return WallFraming.frame(pts, settings: settings, openings: [])
     }
@@ -1437,7 +1460,7 @@ struct WallDiagram: View {
         // overall length
         let yb = f.oy + 16
         arrowLine(CGPoint(x: f.ox, y: yb), f.p(l, 0).applying(.init(translationX: 0, y: 16)))
-        label(sample ? (sampleNames["length"] ?? "") : store.length(l), at: CGPoint(x: f.ox + CGFloat(l) * f.sc / 2, y: yb + 8),
+        label((sample ? sampleNames["length"] : nil) ?? store.length(l), at: CGPoint(x: f.ox + CGFloat(l) * f.sc / 2, y: yb + 8),
               color: editKeys["length"] != nil ? amber : .white)
         // end heights (custom walls label every point instead)
         if kind == .custom {
@@ -1447,11 +1470,11 @@ struct WallDiagram: View {
         } else {
             let first = wall.points[0], last = wall.points[wall.points.count - 1]
             arrowLine(CGPoint(x: f.ox - 14, y: f.oy), CGPoint(x: f.ox - 14, y: f.p(0, first.h).y))
-            label(sample ? (sampleNames["left"] ?? "") : store.length(first.h), at: CGPoint(x: f.ox - 16, y: (f.oy + f.p(0, first.h).y) / 2),
+            label((sample ? sampleNames["left"] : nil) ?? store.length(first.h), at: CGPoint(x: f.ox - 16, y: (f.oy + f.p(0, first.h).y) / 2),
                   color: editKeys["left"] != nil ? amber : .white, anchor: .trailing)
             let xr = f.p(l, 0).x + 14
             arrowLine(CGPoint(x: xr, y: f.oy), CGPoint(x: xr, y: f.p(l, last.h).y))
-            label(sample ? (sampleNames["right"] ?? "") : store.length(last.h), at: CGPoint(x: xr + 2, y: (f.oy + f.p(l, last.h).y) / 2),
+            label((sample ? sampleNames["right"] : nil) ?? store.length(last.h), at: CGPoint(x: xr + 2, y: (f.oy + f.p(l, last.h).y) / 2),
                   color: editKeys["right"] != nil ? amber : .white, anchor: .leading)
         }
         // peak position and height
@@ -1460,9 +1483,9 @@ struct WallDiagram: View {
             var dash = Path()
             dash.move(to: f.p(pk.x, 0)); dash.addLine(to: f.p(pk.x, pk.h))
             ctx.stroke(dash, with: .color(dim), style: StrokeStyle(lineWidth: 0.6, dash: [3, 3]))
-            label(sample ? (sampleNames["peak"] ?? "") : store.length(pk.h), at: f.p(pk.x, pk.h).applying(.init(translationX: 0, y: -10)), color: amber)
+            label((sample ? sampleNames["peak"] : nil) ?? store.length(pk.h), at: f.p(pk.x, pk.h).applying(.init(translationX: 0, y: -10)), color: amber)
             if kind == .asymmetric {
-                label(sample ? (sampleNames["peakAt"] ?? "") : "↤ " + store.length(pk.x), at: f.p(pk.x, 0).applying(.init(translationX: 4, y: -8)),
+                label((sample ? sampleNames["peakAt"] : nil) ?? "↤ " + store.length(pk.x), at: f.p(pk.x, 0).applying(.init(translationX: 4, y: -8)),
                       color: editKeys["peakAt"] != nil ? amber : dim, anchor: .trailing)
             }
         }
@@ -1472,7 +1495,7 @@ struct WallDiagram: View {
             let a = f.p(sec.start.x, sec.start.h), e = f.p(sec.end.x, sec.end.h)
             // Lift the label clear of the plate: half the text width rides up the slope.
             let slope = abs(e.y - a.y) / max(abs(e.x - a.x), 1)
-            label(sample ? (sampleNames["slope"] ?? "") : store.number(abs(sec.angle), places: 2) + "°",
+            label((sample ? sampleNames["slope"] : nil) ?? store.number(abs(sec.angle), places: 2) + "°",
                   at: mid.applying(.init(translationX: 0, y: -(12 + 24 * min(slope, 3)))), color: amber)
         }
     }

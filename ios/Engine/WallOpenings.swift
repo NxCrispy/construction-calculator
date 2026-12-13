@@ -404,7 +404,12 @@ extension WallFraming {
         // Header.
         var headerBottom: Double
         switch placement {
-        case .againstPlates: headerBottom = under - topF - D
+        case .againstPlates:
+            // A level header can't sit against a sloped top: on a slope it goes right above the opening,
+            // with cripples up to the plates.
+            let over = [headerLeft, headerRight].map { studTop(wall, $0) }
+            let sloped = (over.max() ?? 0) - (over.min() ?? 0) > 0.125
+            headerBottom = sloped && o.heightMode != .maximum ? head + flat : under - topF - D
         case .followsOpening: headerBottom = head + flat
         case .custom: headerBottom = elevation(o.headerElevation, o.elevationReference, o, s)
         }

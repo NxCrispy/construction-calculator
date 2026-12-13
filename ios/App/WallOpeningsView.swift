@@ -404,7 +404,7 @@ struct OpeningEditor: View {
         Section {
             if opening.kind.isDoor || opening.heightMode != .maximum {
                 Picker(tx("Header"), selection: $opening.headerPlacement) {
-                    Text(tx("Against the top plates")).tag(HeaderPlacement.againstPlates)
+                    Text(tx("Against the top plates (level walls)")).tag(HeaderPlacement.againstPlates)
                     Text(tx("Right above the opening")).tag(HeaderPlacement.followsOpening)
                     Text(tx("At a height")).tag(HeaderPlacement.custom)
                 }
