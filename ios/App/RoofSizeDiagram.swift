@@ -67,7 +67,7 @@ struct RoofSizeDiagram: View {
         // Seen from the front-right corner, from above, so both slopes and the right end show.
         let d = (x: 1.0, y: -1.0, z: 1.6)
         let right = (x: 1 / 2.0.squareRoot(), y: 1 / 2.0.squareRoot(), z: 0.0)
-        let upRaw = (x: -d.y * right.z + d.z * right.y, y: d.z * right.x - d.x * right.z, z: d.x * right.y - d.y * right.x)
+        let upRaw = (x: d.y * right.z - d.z * right.y, y: d.z * right.x - d.x * right.z, z: d.x * right.y - d.y * right.x)
         let un = (upRaw.x * upRaw.x + upRaw.y * upRaw.y + upRaw.z * upRaw.z).squareRoot()
         let up = (x: upRaw.x / un, y: upRaw.y / un, z: upRaw.z / un)
         func scr(_ x: Double, _ y: Double, _ z: Double) -> (Double, Double) {
