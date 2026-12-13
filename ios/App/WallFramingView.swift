@@ -1619,12 +1619,8 @@ struct StudCutDrawing: View {
 
 /// The cut angle as you'd set it on a circular saw: stud flat (wide face up), blade bevelled, cut square across.
 enum WallSaw {
-    /// Nearest ¼°, the finest a saw's bevel scale reads.
-    static func degrees(_ a: Double) -> String {
-        let q = (a * 4).rounded() / 4
-        let whole = Int(q.rounded(.down)), frac = Int(((q - Double(whole)) * 4).rounded())
-        return "\(whole)" + ["", "¼", "½", "¾"][min(max(frac, 0), 3)] + "°"
-    }
+    /// Nearest whole degree, as a saw's bevel scale is set.
+    static func degrees(_ a: Double) -> String { "\(Int(a.rounded()))°" }
 
     static func setting(_ a: Double) -> String {
         a > 45.01 ? tx("over 45°: hand saw") : tx("{0} bevel", degrees(a))
