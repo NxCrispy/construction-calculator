@@ -63,3 +63,19 @@ func runSpacingTests() {
     let jr = StairRail(run: 96, rise: 60)
     check(n(jr.along(job.centre(18)), 95.25 * jr.sloped / 96, 1e-9), "spacing: along-rail mark from the same zero")
 }
+
+func quickRoofTests() {
+    // Equal slopes: same as the plain footprint.
+    let g = QuickRoof(shape: .gable, length: 480, width: 288, front: 6, back: 6, ends: 6, eave: 12, gableOverhang: 12)
+    let ref = QuickOrder.footprint(width: 288, length: 480, pitch: 6, eave: 12, gable: 12)!
+    check(abs(g.area!.sloped - ref.sloped) < 1e-6 && abs(g.height - 72) < 1e-9, "quick roof: gable matches footprint, 6/12 over 24' is 6'")
+    let h = QuickRoof(shape: .hip, length: 480, width: 288, front: 6, back: 6, ends: 6, eave: 12, gableOverhang: 12)
+    check(abs(h.area!.sloped - ref.sloped) < 1e-6 && abs(h.area!.projected - ref.projected) < 1e-6, "quick roof: equal-slope hip has the same area")
+    check(abs(h.ridgeLength - (480 - 288)) < 1e-9, "quick roof: hip ridge is length minus width")
+    // Different slopes: the ridge moves toward the steeper side.
+    let a = QuickRoof(shape: .gable, length: 240, width: 240, front: 12, back: 6, ends: 0)
+    check(abs(a.ridgeFromFront - 80) < 1e-9 && abs(a.height - 80) < 1e-9, "quick roof: 12/12 and 6/12 meet 80 in from the front")
+    check(abs(a.area!.projected - 240 * 240) < 1e-6, "quick roof: plan area is the footprint")
+    check(QuickRoof(shape: .hip, length: 100, width: 288, front: 6, back: 6, ends: 3, eave: 0).check == .flatEnds, "quick roof: flat ends flagged")
+    check(abs(QuickRoof.slope(height: 72, width: 288)! - 6) < 1e-9, "quick roof: height to slope")
+}

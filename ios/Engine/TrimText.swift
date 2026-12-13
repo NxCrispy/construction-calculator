@@ -137,6 +137,18 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Front": "Avant",
+        "Back": "Arrière",
+        "Front slope (per 12)": "Pente avant (sur 12)",
+        "Back slope (per 12)": "Pente arrière (sur 12)",
+        "End slope (per 12)": "Pente des bouts (sur 12)",
+        "Height, plate to ridge": "Hauteur, sablière au faîte",
+        "Slope (per 12)": "Pente (sur 12)",
+        "Tap a size or a slope to type it.": "Touche une mesure ou une pente pour l'entrer.",
+        "Tap a size to type it. Type the slope or the height: the other is worked out.": "Touche une mesure pour l'entrer. Entre la pente ou la hauteur : l'autre est calculée.",
+        "A different slope on each side": "Une pente différente de chaque côté",
+        "Enter the length and width.": "Entre la longueur et la largeur.",
+        "Enter a slope.": "Entre une pente.",
         "Axis": "Axe",
         "Enter the measurements below.": "Entre les mesures ci-dessous.",
         "Equal gaps: the gaps at both ends match the gaps between pieces.": "Espaces égaux : les espaces aux deux bouts sont égaux aux espaces entre les pièces.",

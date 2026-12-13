@@ -261,3 +261,56 @@ enum RoofPlanReader {
         return reading
     }
 }
+
+/// A plain rectangle roof for ordering: gable or hip, one slope all around or a slope per side.
+/// Length runs along the ridge, width across it; the front is one long side. Inches, pitches per 12.
+/// Height is plate to ridge over the walls. Overhangs extend each plane at its own slope.
+struct QuickRoof: Equatable {
+    enum Shape: String { case gable, hip }
+    var shape: Shape
+    var length: Double
+    var width: Double
+    var front: Double
+    var back: Double
+    /// Hip ends (ignored on a gable).
+    var ends: Double
+    var eave: Double = 0
+    var gableOverhang: Double = 0
+
+    enum Issue: String { case sizes = "Enter the length and width.", slope = "Enter a slope.",
+                         flatEnds = "The ends are too flat for this length: the hips would cross before the ridge." }
+
+    /// Across the width: how far the ridge sits from the front wall (centred with equal slopes).
+    var ridgeFromFront: Double { front + back > 0 ? width * back / (front + back) : width / 2 }
+    /// Plate to ridge.
+    var height: Double { front * ridgeFromFront / 12 }
+    /// Hip ends: level run from the end wall to where the ridge starts.
+    var endRun: Double { shape == .hip && ends > 0 ? height * 12 / ends : 0 }
+    var ridgeLength: Double { length - 2 * endRun }
+
+    /// One slope from a height (plate to ridge) and the width.
+    static func slope(height: Double, width: Double) -> Double? { width > 0 && height >= 0 ? height * 12 / (width / 2) : nil }
+
+    var check: Issue? {
+        guard length > 0, width > 0 else { return .sizes }
+        guard front > 0, back > 0, shape == .gable || ends > 0 else { return .slope }
+        if shape == .hip, ridgeLength < -1e-9 { return .flatEnds }
+        return nil
+    }
+
+    /// Plan and sloped area including the overhangs.
+    var area: (projected: Double, sloped: Double)? {
+        guard check == nil else { return nil }
+        let m = { (p: Double) in QuickOrder.multiplier(p) }
+        let r = ridgeFromFront, L1 = length + 2 * gableOverhang, W1 = width + 2 * eave
+        switch shape {
+        case .gable:
+            let f = L1 * (r + eave), b = L1 * (width - r + eave)
+            return (f + b, f * m(front) + b * m(back))
+        case .hip:
+            let e = endRun, top = (L1 + max(0, ridgeLength)) / 2
+            let f = top * (r + eave), b = top * (width - r + eave), ends2 = W1 * (e + gableOverhang)
+            return (f + b + ends2, f * m(front) + b * m(back) + ends2 * m(self.ends))
+        }
+    }
+}
