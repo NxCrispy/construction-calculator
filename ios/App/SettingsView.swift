@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @Environment(CalculatorStore.self) private var store
@@ -86,10 +87,15 @@ struct SettingsView: View {
                         Text(tx("Version {0}", (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                                 + " (" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") + ")"))
                             .font(.caption).foregroundStyle(.secondary)
-                            // 7 taps on a TestFlight build unlock the developer switch (hide ads for screenshots).
+                            // 7 taps show the TestFlight section (hide ads for screenshots); 7 more hide it again.
                             .onTapGesture {
                                 versionTaps += 1
-                                if versionTaps >= 7 { UserDefaults.standard.set(true, forKey: "ads.devUnlocked") }
+                                if versionTaps >= 7 {
+                                    versionTaps = 0
+                                    let d = UserDefaults.standard
+                                    d.set(!d.bool(forKey: "ads.devUnlocked"), forKey: "ads.devUnlocked")
+                                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                }
                             }
                         HStack(spacing: 16) {
                             Link(tx("Privacy policy"), destination: URL(string: AdConfig.privacy)!)
