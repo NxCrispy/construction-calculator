@@ -84,13 +84,13 @@ struct EvenSpacingTool: View {
             resultCard(l)
             inputs(l, issue: shownIssue)
         }
-        .navigationTitle(tx("Even spacing"))
+        .navigationTitle(tx("Baluster spacing"))
         .charcoalBackground()
         .toolKeypad(fields)
         .onDisappear { store.toolEdit = nil }
         .fullScreenCover(isPresented: $showMarks) {
             if let l {
-                WorkListView(list: workList(l), controls: AnyView(EvenMarkControls(stairs: stairs, flush: flush)))
+                WorkListView(list: workList(l), controls: AnyView(EvenMarkControls(stairs: stairs, flush: flush)), compact: true)
             }
         }
         .sheet(isPresented: $expanded) {
@@ -310,7 +310,7 @@ struct EvenSpacingTool: View {
             WorkItem(id: "p\(i)", number: "\(i + 1)", value: store.length(markValue(l, i)))
         }
         let axis = stairs ? (alongRail ? tx("Along rail") : tx("Horizontal")) : ""
-        let head = [tx("Even spacing"), EvenMarkControls.origin(stairs: stairs, flush: flush, along: stairs && alongRail),
+        let head = [tx("Baluster spacing"), EvenMarkControls.origin(stairs: stairs, flush: flush, along: stairs && alongRail),
                     [kind, axis].filter { !$0.isEmpty }.joined(separator: " · ")]
         let text = (head + (0..<min(l.count, 500)).map { "\($0 + 1)\t" + store.length(markValue(l, $0)) + "\t(" + exact(markValue(l, $0)) + ")" })
             .joined(separator: "\n")

@@ -17,6 +17,7 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .trim: return tx("Trim Designer")
         case .rake: return tx("Wall framing")
+        case .even: return tx("Baluster spacing")   // was Even spacing; the raw value stays for saved settings
         case .pitch: return tx("Roof Builder")      // was Roof pitch; the raw value stays for saved settings
         default: return tx(rawValue)
         }
@@ -42,7 +43,7 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
         case .pitch: return tx("Pitch & slope, roof projects, area, materials")
         case .diagonal: return tx("Missing side, check a corner, square a layout")
         case .layout: return "Stud and joist marks on center"
-        case .even: return tx("Balusters, pickets, slats: level or stairs")
+        case .even: return tx("Railings, stairs, fences: even gaps and marks")
         case .panels: return tx("Picture frames, grids, board and batten, slats")
         case .rake: return tx("Rake, gable and multi-slope walls: studs and plates")
         case .concrete: return tx("Slabs, footings, walls, stairs, piers")

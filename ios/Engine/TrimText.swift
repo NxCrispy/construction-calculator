@@ -137,6 +137,8 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Baluster spacing": "Espacement des barreaux",
+        "Railings, stairs, fences: even gaps and marks": "Rampes, escaliers, clôtures : espaces égaux et marques",
         "Join the BuildKey community": "Rejoindre la communauté BuildKey",
         "Suggest a feature": "Suggérer une fonction",
         "Report a bug": "Signaler un bogue",

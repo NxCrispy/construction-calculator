@@ -49,6 +49,8 @@ struct WorkListView: View {
     let list: WorkList
     /// Settings kept in view above the rows (e.g. which edge the marks are to).
     var controls: AnyView? = nil
+    /// Tighter rows: more marks on screen at once (one short measurement each).
+    var compact = false
     @AppStorage("work.awake") private var keepAwake = true
     @State private var done: Set<String> = []
     @State private var single = false
@@ -119,11 +121,11 @@ struct WorkListView: View {
                 HStack(alignment: .center, spacing: 14) {
                     Button { toggle(item.id) } label: {
                         Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                            .font(.title2).foregroundStyle(isDone ? Color.green : Color.secondary)
+                            .font(compact ? .title3 : .title2).foregroundStyle(isDone ? Color.green : Color.secondary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(isDone ? tx("Done") : tx("Not done"))
-                    Text(item.number).font(.title3.monospacedDigit()).foregroundStyle(.secondary).frame(minWidth: 34, alignment: .leading)
+                    Text(item.number).font((compact ? Font.body : .title3).monospacedDigit()).foregroundStyle(.secondary).frame(minWidth: compact ? 28 : 34, alignment: .leading)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
                             if !item.caption.isEmpty { Text(item.caption).font(.caption).foregroundStyle(.secondary) }
@@ -132,7 +134,7 @@ struct WorkListView: View {
                                     .background(Color.brand.opacity(0.2), in: Capsule())
                             }
                         }
-                        MeasureLine(text: item.value, size: 30).foregroundStyle(isDone ? Color.secondary : Color.brand)
+                        MeasureLine(text: item.value, size: compact ? 21 : 30).foregroundStyle(isDone ? Color.secondary : Color.brand)
                         ForEach(item.details, id: \.name) { d in
                             HStack(spacing: 6) {
                                 Text(d.name).foregroundStyle(.secondary)
@@ -143,7 +145,8 @@ struct WorkListView: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, compact ? 0 : 4)
+                .listRowInsets(compact ? EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16) : nil)
                 .opacity(isDone ? 0.55 : 1)
                 .contentShape(Rectangle())
                 .onTapGesture { index = k; single = true }
@@ -152,6 +155,8 @@ struct WorkListView: View {
                 }
             }
         }
+        .environment(\.defaultMinListRowHeight, compact ? 34 : 44)
+        .listSectionSpacing(compact ? .compact : .default)
     }
 
     private var oneAtATime: some View {
