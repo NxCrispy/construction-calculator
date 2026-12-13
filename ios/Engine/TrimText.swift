@@ -137,6 +137,8 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Rafters and trusses are worked out for one rectangle roof: remove the wings to get them.": "Les chevrons et les fermes sont calculés pour un toit rectangulaire : retire les ailes pour les obtenir.",
+        "Rafters and trusses need the same slope front and back on a hip roof.": "Les chevrons et les fermes demandent la même pente à l'avant et à l'arrière sur un toit en croupe.",
         "Baluster spacing": "Espacement des barreaux",
         "Railings, stairs, fences: even gaps and marks": "Rampes, escaliers, clôtures : espaces égaux et marques",
         "Join the BuildKey community": "Rejoindre la communauté BuildKey",

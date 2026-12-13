@@ -181,38 +181,11 @@ struct QuickMaterialOrderView: View {
         return RoofComposite.faces(quick.parts(ws))
     }
 
-    private func addWing() {
-        store.endEdit()
-        setWings(wings + [QuickWing(side: .front, hip: shapeRaw == RoofTemplate.hip.rawValue)])
-    }
 
-    private func removeWing(_ n: Int) {
-        store.endEdit()
-        var w = wings
-        guard n < w.count else { return }
-        w.remove(at: n)
-        for m in n..<w.count { for k in Self.wingKeys { store.toolValues[wk(m, k)] = store.toolValues[wk(m + 1, k)] } }
-        for k in Self.wingKeys { store.toolValues[wk(w.count, k)] = nil }
-        setWings(w)
-    }
 
-    /// A wing from the old screen or a blueprint becomes one of the wings here.
-    private func adoptOldWing() {
-        guard wing else { return }
-        wing = false
-        guard let ww = v("mo.ww"), let wp = v("mo.wp") else { return }
-        let n = wings.count
-        let ell = UserDefaults.standard.object(forKey: "mo.ell") as? Bool ?? true
-        setWings(wings + [QuickWing(side: .front, hip: shapeRaw == RoofTemplate.hip.rawValue)])
-        store.toolValues[wk(n, "a")] = Quantity(value: ww, dimension: 1)
-        store.toolValues[wk(n, "o")] = Quantity(value: wp, dimension: 1)
-        let from = ell ? 0 : max(0, ((v("mo.l") ?? ww) - ww) / 2)
-        store.toolValues[wk(n, "f")] = from > 0 ? Quantity(value: from, dimension: 1) : nil
-        store.toolValues["mo.ww"] = nil; store.toolValues["mo.wp"] = nil
-    }
 
     /// Roof size: the 3D drawing you type on.
-    private var plain: Bool { entry == 0 && !wing }
+    private var plain: Bool { entry == 0 }
     private var quick: QuickRoof { QuickRoof.typed(store, hip: shapeRaw == RoofTemplate.hip.rawValue, perSide: perSide, split: split) }
 
     /// What the preview draws: the sizes typed in, or the saved roof.
@@ -258,8 +231,8 @@ struct QuickMaterialOrderView: View {
             guard let p = store.roofProjects.first(where: { $0.id.uuidString == roofID }), let m = RoofModel.make(p.inputs).0 else { return nil }
             return (nil, m.netArea)
         default:
-            if !wing {
-                let f = composite
+            let f = composite
+            if entry == 0 || f.isEmpty == false {
                 guard !f.isEmpty else { return nil }
                 return (f.reduce(0) { $0 + $1.projected }, f.reduce(0) { $0 + $1.sloped })
             }
@@ -291,7 +264,7 @@ struct QuickMaterialOrderView: View {
             if areaKind == .projected { f.append(ToolField(key: "mo.p", title: tx("Pitch (per 12)"), kind: .number)) }
         case 2: f.append(ToolField(key: "mo.count", title: countKind == .sheets ? tx("Sheets") : tx("Bundles"), kind: .number))
         case 3: break
-        case _ where !wing:
+        case 0:
             f += [ToolField(key: "mo.l", title: tx("Length")), ToolField(key: "mo.w", title: tx("Width"))]
             if perSide {
                 f += [ToolField(key: "mo.p", title: tx("Front slope (per 12)"), kind: .number),
@@ -361,16 +334,6 @@ struct QuickMaterialOrderView: View {
         .toolKeypad(fields)
         .onDisappear { store.toolEdit = nil }
         .onChange(of: store.toolValues["mo.wc"]) { _, q in if let q { waste = max(0, q.value) } }
-        .onAppear { adoptOldWing() }
-        .onChange(of: wing) { _, _ in adoptOldWing() }
-        .onChange(of: store.toolEdit?.key) { _, key in
-            guard plain, !perSide else { return }
-            if key == "mo.p", v("mo.h") != nil {
-                if let w = v("mo.w"), let h = v("mo.h"), let p = QuickRoof.slope(height: h, width: w) { store.toolValues["mo.p"] = Quantity(value: p, dimension: 0) }
-                store.toolValues["mo.h"] = nil
-            }
-            if key == "mo.h" { store.toolValues["mo.p"] = nil }
-        }
         .navigationDestination(item: $detailed) { RoofMaterialsView(projectID: $0) }
         .navigationDestination(isPresented: $readingPlan) { SmartBlueprintView(returnToOrder: true) }
         .toolbar {
@@ -431,81 +394,8 @@ struct QuickMaterialOrderView: View {
             if let p = store.roofProjects.first(where: { $0.id.uuidString == roofID }) {
                 Button(tx("Detailed materials for {0}", p.name)) { detailed = p.id }
             }
-        case _ where !wing:
-            Picker(tx("Roof shape"), selection: Binding(get: { shapeRaw }, set: { store.endEdit(); shapeRaw = $0 })) {
-                Text(RoofTemplate.gable.title).tag(RoofTemplate.gable.rawValue)
-                Text(RoofTemplate.hip.title).tag(RoofTemplate.hip.rawValue)
-            }
-            .pickerStyle(.segmented)
-            RoofSizeDiagram(roof: quick, perSide: perSide, parts: wingSizes.map { quick.parts($0) } ?? [], faces: composite)
-                .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-            Text(perSide ? tx("Tap a size or a slope to type it.") : tx("Tap a size to type it. Type the slope or the height: the other is worked out."))
-                .font(.footnote).foregroundStyle(.secondary)
-            if let issue = quick.check, quick.length > 0, quick.width > 0, quick.front > 0 {
-                Text(tx(issue.rawValue)).font(.footnote).foregroundStyle(.red)
-            }
-            Toggle(tx("A different slope on each side"), isOn: Binding(get: { perSide }, set: { on in
-                store.endEdit()
-                // Keep the slope the height gave.
-                if on, let h = v("mo.h"), let w = v("mo.w"), let p = QuickRoof.slope(height: h, width: w) {
-                    store.toolValues["mo.p"] = Quantity(value: p, dimension: 0); store.toolValues["mo.h"] = nil
-                }
-                perSide = on
-            })).font(.callout)
-            if !perSide {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach([3.0, 4, 5, 6, 7, 8, 9, 10, 12], id: \.self) { p in
-                            let on = v("mo.h") == nil && (v("mo.p").map { abs($0 - p) < 1e-9 } ?? false)
-                            Button("\(Int(p))/12") {
-                                store.endEdit()
-                                store.toolValues["mo.h"] = nil
-                                store.toolValues["mo.p"] = Quantity(value: p, dimension: 0)
-                            }
-                            .font(.subheadline.monospacedDigit()).buttonStyle(.bordered).tint(on ? Color.brand : Color.gray)
-                        }
-                    }
-                }
-            }
-            if let m = RoofComposite.model(composite, length: quick.length, width: quick.width, height: quick.height) {
-                NavigationLink { RoofSheathingView(model: m) } label: {
-                    Label(tx("See the plywood layout"), systemImage: "square.grid.3x2")
-                }
-            }
-            ForEach(Array(wings.enumerated()), id: \.element.id) { n, w in
-                HStack {
-                    Text(tx("Wing {0}", "\(n + 1)")).font(.headline)
-                    Spacer()
-                    Button(role: .destructive) { removeWing(n) } label: { Image(systemName: "trash") }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(tx("Remove"))
-                }
-                Picker(tx("Side"), selection: Binding(get: { w.side }, set: { s in var all = wings; all[n].side = s; setWings(all) })) {
-                    Text(tx("Front")).tag(QuickWing.Side.front)
-                    Text(tx("Back")).tag(QuickWing.Side.back)
-                    Text(tx("Left")).tag(QuickWing.Side.left)
-                    Text(tx("Right")).tag(QuickWing.Side.right)
-                }
-                .pickerStyle(.segmented)
-                Picker(tx("Wing roof"), selection: Binding(get: { w.hip }, set: { h in var all = wings; all[n].hip = h; setWings(all) })) {
-                    Text(tx("Gable end")).tag(false)
-                    Text(tx("Hip end")).tag(true)
-                }
-                .pickerStyle(.segmented)
-                MeasureField(title: tx("Width along the wall"), key: wk(n, "a"))
-                MeasureField(title: tx("Sticks out"), key: wk(n, "o"))
-                MeasureField(title: w.side == .front || w.side == .back ? tx("From the left end") : tx("From the front"), key: wk(n, "f"), placeholder: "0")
-                MeasureField(title: tx("Slope (per 12)"), key: wk(n, "p"), kind: .number, suffix: "/12", placeholder: tx("Same"))
-            }
-            Button(tx("Add a wing (L, T or more)"), systemImage: "plus") { addWing() }
-            if let wingIssue { Text(wingIssue).font(.footnote).foregroundStyle(.red) }
-            if split {
-                MeasureField(title: tx("Eave overhang"), key: "mo.eave", placeholder: "0")
-                MeasureField(title: tx("Gable overhang"), key: "mo.gable", placeholder: "0")
-            } else {
-                MeasureField(title: tx("Overhang"), key: "mo.oh", placeholder: "0")
-            }
-            Toggle(tx("Different eave and gable overhangs"), isOn: $split).font(.callout)
+        case 0:
+            RoofSizeEditor()
         default:
             MeasureField(title: wing ? tx("Main width") : tx("Width"), key: "mo.w")
             MeasureField(title: tx("Length"), key: "mo.l")
