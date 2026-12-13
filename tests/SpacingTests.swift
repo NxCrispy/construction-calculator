@@ -89,16 +89,18 @@ func compositeRoofTests() {
     let w = QuickWing(side: .front, hip: true)
     let f = RoofComposite.faces(main.parts([(w, 168, 96, 48, nil)]))
     let proj = f.reduce(0) { $0 + $1.projected }
-    let expect = (504 + 32.0) * (288 + 32) + (168 + 32) * 96
+    let expect: Double = 536 * 320 + 200 * 96
     check(near(proj, expect, 0.5), "composite: front wing adds its footprint (\(proj) vs \(expect))")
     check(near(f.reduce(0) { $0 + $1.sloped }, expect * QuickOrder.multiplier(4), 1), "composite: same slope all over")
     // Two wings, like a house with a wing each side at the front.
     let two = RoofComposite.faces(main.parts([(QuickWing(side: .front, hip: true), 144, 72, 0, nil), (QuickWing(side: .front, hip: true), 144, 84, 360, nil)]))
-    let e2 = (504 + 32.0) * (288 + 32) + (144 + 32) * 72 + (144 + 32) * 84
+    let mainA: Double = 536 * 320
+    let wingsA: Double = 176 * 72 + 176 * 84
+    let e2 = mainA + wingsA
     check(near(two.reduce(0) { $0 + $1.projected }, e2, 0.5), "composite: two wings")
     // Gable main, gable wing on the left.
     let g = QuickRoof(shape: .gable, length: 480, width: 288, front: 6, back: 6, ends: 6)
     let gw = RoofComposite.faces(g.parts([(QuickWing(side: .left, hip: false), 120, 144, 84, nil)]))
-    check(near(gw.reduce(0) { $0 + $1.projected }, 480 * 288 + 120 * 144, 0.5), "composite: gable wing on a gable")
+    check(near(gw.reduce(0) { $0 + $1.projected }, Double(480 * 288 + 120 * 144), 0.5), "composite: gable wing on a gable")
     check(RoofComposite.model(two, length: 504, width: 288, height: 48) != nil, "composite: becomes a model")
 }
