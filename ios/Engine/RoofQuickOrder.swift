@@ -276,6 +276,8 @@ struct QuickRoof: Equatable {
     var ends: Double
     var eave: Double = 0
     var gableOverhang: Double = 0
+    /// The boxes were typed the other way round (a hip turned so its ridge runs the long way).
+    var swapped = false
 
     enum Issue: String { case sizes = "Enter the length and width.", slope = "Enter a slope.",
                          flatEnds = "The ends are too flat for this length: the hips would cross before the ridge." }

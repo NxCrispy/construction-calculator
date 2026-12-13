@@ -9,11 +9,20 @@ extension QuickRoof {
         let v = { (k: String) in store.toolValues[k]?.value }
         let w = v("mo.w") ?? 0
         let one: Double = {
-            if !perSide, let h = v("mo.h"), let p = QuickRoof.slope(height: h, width: w) { return p }
+            if !perSide, let h = v("mo.h"), let p = QuickRoof.slope(height: h, width: hip ? min(w, v("mo.l") ?? w) : w) { return p }
             return v("mo.p") ?? 0
         }()
         let oh = v("mo.oh") ?? 0
-        return QuickRoof(shape: hip ? .hip : .gable, length: v("mo.l") ?? 0, width: w,
+        // A hip's ridge runs along the longer side, whichever box got the bigger number.
+        let l0 = v("mo.l") ?? 0
+        if hip, w > l0, l0 > 0 {
+            var r = QuickRoof(shape: .hip, length: w, width: l0, front: one, back: perSide ? (v("mo.p2") ?? one) : one,
+                              ends: perSide ? (v("mo.pe") ?? one) : one,
+                              eave: split ? (v("mo.eave") ?? 0) : oh, gableOverhang: split ? (v("mo.gable") ?? 0) : oh)
+            r.swapped = true
+            return r
+        }
+        return QuickRoof(shape: hip ? .hip : .gable, length: l0, width: w,
                          front: one, back: perSide ? (v("mo.p2") ?? one) : one, ends: perSide ? (v("mo.pe") ?? one) : one,
                          eave: split ? (v("mo.eave") ?? 0) : oh, gableOverhang: split ? (v("mo.gable") ?? 0) : oh)
     }
@@ -141,10 +150,10 @@ struct RoofSizeDiagram: View {
         var labels: [DiagramLabel] = []
         let minYW = shownParts.map(\.y0).min() ?? 0
         let lenAt = p(L / 2, minYW - W * 0.16, 0)
-        labels.append(store.inputLabel("mo.l", tx("Length"), lenAt.0, lenAt.1))
+        labels.append(store.inputLabel(roof.swapped ? "mo.w" : "mo.l", roof.swapped ? tx("Width") : tx("Length"), lenAt.0, lenAt.1))
         let maxXW = shownParts.map(\.x1).max() ?? L
         let widAt = p(maxXW + L * 0.1, W / 2, 0)
-        labels.append(store.inputLabel("mo.w", tx("Width"), widAt.0, widAt.1))
+        labels.append(store.inputLabel(roof.swapped ? "mo.l" : "mo.w", roof.swapped ? tx("Length") : tx("Width"), widAt.0, widAt.1))
         let frontAt = p(L * 0.42, y0 * 0.45, wallH + H * 0.45)
         let backAt = p(L * 0.5, (W + y0) / 2 + (W - y0) * 0.1, wallH + H * 0.5)
         let hText = { (key: String) in store.toolValues[key].map { store.number($0.value) + "/12" } }

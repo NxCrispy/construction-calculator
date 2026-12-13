@@ -108,3 +108,9 @@ func compositeRoofTests() {
     check(near(gw.reduce(0) { $0 + $1.projected }, Double(480 * 288 + 120 * 144), 0.5), "composite: gable wing on a gable")
     check(RoofComposite.model(two, length: 504, width: 288, height: 48) != nil, "composite: becomes a model")
 }
+
+func swappedHipTests() {
+    // 240 long, 480 wide at 4/12 is the same roof as 480 × 240: the hip turns.
+    let a = QuickRoof(shape: .hip, length: 480, width: 240, front: 4, back: 4, ends: 4)
+    check(a.check == nil && abs(a.ridgeLength - 240) < 1e-9, "hip: ridge along the long side")
+}

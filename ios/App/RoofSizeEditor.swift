@@ -133,9 +133,8 @@ struct RoofSizeEditor: View {
                 // Slope or height: whichever you start typing wins.
                 guard !perSide else { return }
                 if key == "mo.p", v("mo.h") != nil {
-                    if let w = v("mo.w"), let h = v("mo.h"), let p = QuickRoof.slope(height: h, width: w) {
-                        store.toolValues["mo.p"] = Quantity(value: p, dimension: 0)
-                    }
+                    let p = self.state.quick.front
+                    if p > 0 { store.toolValues["mo.p"] = Quantity(value: p, dimension: 0) }
                     store.toolValues["mo.h"] = nil
                 }
                 if key == "mo.h" { store.toolValues["mo.p"] = nil }
@@ -177,8 +176,10 @@ struct RoofSizeEditor: View {
         Toggle(tx("A different slope on each side"), isOn: Binding(get: { perSide }, set: { on in
             store.endEdit()
             // Keep the slope the height gave.
-            if on, let h = v("mo.h"), let w = v("mo.w"), let p = QuickRoof.slope(height: h, width: w) {
-                store.toolValues["mo.p"] = Quantity(value: p, dimension: 0); store.toolValues["mo.h"] = nil
+            if on, v("mo.h") != nil {
+                let p = self.state.quick.front
+                if p > 0 { store.toolValues["mo.p"] = Quantity(value: p, dimension: 0) }
+                store.toolValues["mo.h"] = nil
             }
             perSide = on
         })).font(.callout)
