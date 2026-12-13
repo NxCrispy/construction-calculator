@@ -137,6 +137,10 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Join the BuildKey community": "Rejoindre la communauté BuildKey",
+        "Suggest a feature": "Suggérer une fonction",
+        "Report a bug": "Signaler un bogue",
+        "Opens our Telegram group: post in Feature ideas or Bug reports. Features asked for most get built first and show up here to try.": "Ouvre notre groupe Telegram : écris dans Idées de fonctions ou Signaler un bogue. Les fonctions les plus demandées sont faites en premier et apparaissent ici pour les essayer.",
         "Wing {0}": "Aile {0}",
         "Wing {0} goes past the end of the wall it's on.": "L'aile {0} dépasse le bout du mur où elle est.",
         "width along the wall": "largeur le long du mur",

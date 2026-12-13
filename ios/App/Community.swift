@@ -3,7 +3,7 @@ import SwiftUI
 /// Where people talk to us: the Telegram group, to ask for features and try them early.
 enum Community {
     /// The BuildKey Telegram group's invite link (https://t.me/…). Empty: the Telegram rows stay hidden.
-    static let telegram = ""
+    static let telegram = "https://t.me/+WKMp0R8RqUhjYTMx"
 
     static var telegramURL: URL? { telegram.isEmpty ? nil : URL(string: telegram) }
 }
@@ -90,13 +90,14 @@ struct BetaFeaturesView: View {
             }
             Section {
                 if let url = Community.telegramURL {
-                    Link(destination: url) { Label(tx("Ask for a feature on Telegram"), systemImage: "paperplane") }
-                    Link(destination: url) { Label(tx("Tell us how a beta works for you"), systemImage: "bubble.left.and.bubble.right") }
+                    Link(destination: url) { Label(tx("Join the BuildKey community"), systemImage: "paperplane") }
+                    Link(destination: url) { Label(tx("Suggest a feature"), systemImage: "lightbulb") }
+                    Link(destination: url) { Label(tx("Report a bug"), systemImage: "ladybug") }
                 } else {
                     Text(tx("The Telegram group is coming soon.")).foregroundStyle(.secondary)
                 }
             } footer: {
-                Text(tx("Features asked for most get built first and show up here to try."))
+                Text(tx("Opens our Telegram group: post in Feature ideas or Bug reports. Features asked for most get built first and show up here to try."))
             }
         }
         .navigationTitle(tx("Beta features"))
