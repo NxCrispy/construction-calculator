@@ -174,6 +174,52 @@ struct WallFramingTool: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editing = c.id }
     }
 
+    /// Which size on the drawing edits which box.
+    private var drawingKeys: [String: String] {
+        switch kind {
+        case .rake:
+            if rakeMode == 0 { return ["length": "wall.length", "left": highOnLeft ? "wall.high" : "wall.low", "right": highOnLeft ? "wall.low" : "wall.high"] }
+            let leftIsLow = !highOnLeft
+            var k = ["length": "wall.length", "slope": rakeMode == 1 ? "wall.pitch" : "wall.angle"]
+            k[leftIsLow == knownLow ? "left" : "right"] = "wall.known"
+            return k
+        case .gable:
+            var k = ["length": "wall.length", "left": "wall.end", "right": "wall.end"]
+            if gableMode == 0 { k["peak"] = "wall.peak" } else { k["slope"] = "wall.pitch" }
+            return k
+        case .asymmetric:
+            return ["length": "wall.length", "left": "wall.left", "right": "wall.right", "peak": "wall.peak", "peakAt": "wall.peakAt"]
+        case .custom:
+            return ["left": "wall.start"]
+        }
+    }
+
+    /// The names shown on the sample drawing, before anything's typed.
+    private var drawingNames: [String: String] {
+        var n: [String: String] = [:]
+        for (spot, key) in drawingKeys { n[spot] = order.first { $0.key == key }?.title ?? "" }
+        if n["slope"] == nil, kind == .rake, rakeMode == 0 { n["slope"] = "" }
+        return n
+    }
+
+    /// Tap a size on the drawing: type it with the keypad (the list shows the same box).
+    private func editFromDrawing(_ key: String) {
+        guard let f = order.first(where: { $0.key == key }) else { return }
+        store.beginEdit(key, title: f.title, kind: f.kind)
+    }
+
+    /// A typical wall of the chosen kind, drawn before the sizes are in.
+    private var sampleWall: FramedWall {
+        let pts: [WallPoint]
+        switch kind {
+        case .rake: pts = highOnLeft ? [WallPoint(x: 0, h: 120), WallPoint(x: 144, h: 96)] : [WallPoint(x: 0, h: 96), WallPoint(x: 144, h: 120)]
+        case .gable: pts = [WallPoint(x: 0, h: 96), WallPoint(x: 144, h: 144), WallPoint(x: 288, h: 96)]
+        case .asymmetric: pts = [WallPoint(x: 0, h: 96), WallPoint(x: 192, h: 144), WallPoint(x: 288, h: 108)]
+        case .custom: pts = [WallPoint(x: 0, h: 96), WallPoint(x: 96, h: 120), WallPoint(x: 192, h: 120), WallPoint(x: 288, h: 96)]
+        }
+        return WallFraming.frame(pts, settings: settings, openings: [])
+    }
+
     /// The upper profile from what's typed, or a reason it can't be worked out yet.
     private var profile: (points: [WallPoint]?, issue: WallIssue?) { WallInputs.live(store).profile }
 
@@ -702,7 +748,8 @@ extension WallFramingTool {
         Section {
             if let wall, !(wall.members.isEmpty && wall.studs.isEmpty) {
                 WallDiagram(wall: wall, selected: detail, store: store, kind: kind,
-                            selectedMember: selectedMember, onMember: { selectedMember = $0 == selectedMember ? nil : $0 }) { detail = $0 }
+                            selectedMember: selectedMember, onMember: { selectedMember = $0 == selectedMember ? nil : $0 },
+                            editKeys: entry == 0 ? drawingKeys : [:], onEdit: { editFromDrawing($0) }) { detail = $0 }
                     .frame(height: 250)
                     .overlay(alignment: .topTrailing) {
                         Button { enlarged = true } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").padding(8) }
@@ -712,9 +759,14 @@ extension WallFramingTool {
                 if let id = selectedMember, let m = wall.members.first(where: { $0.id == id }) {
                     memberCard(m, wall)
                 }
+            } else if entry == 0 {
+                WallDiagram(wall: sampleWall, selected: nil, store: store, kind: kind, editKeys: drawingKeys,
+                            onEdit: { editFromDrawing($0) }, sample: true, sampleNames: drawingNames) { _ in }
+                    .frame(height: 250)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                Text(tx("Tap a size on the drawing, or in the list below, to type it.")).font(.footnote).foregroundStyle(.secondary)
             } else {
-                Text(entry == 1 ? tx("Set up the opening.") : tx("Enter the wall measurements to see the framing."))
-                    .font(.footnote).foregroundStyle(.secondary)
+                Text(tx("Set up the opening.")).font(.footnote).foregroundStyle(.secondary)
             }
             let all = issues(issue, wall)
             let soft: [WallIssue] = [.specialCuts, .checkPlateJoint, .tooSteep]
@@ -1139,6 +1191,12 @@ struct WallDiagram: View {
     let kind: WallKind
     var selectedMember: String? = nil
     var onMember: ((String) -> Void)? = nil
+    /// The sizes on the drawing you can tap to type: "length", "left", "right", "peak", "peakAt", "slope" → the value's key.
+    var editKeys: [String: String] = [:]
+    var onEdit: ((String) -> Void)? = nil
+    /// Not typed yet: drawn faint, each size shows its name instead of a number.
+    var sample = false
+    var sampleNames: [String: String] = [:]
     var onTap: (Int) -> Void
 
     /// A single opening on its own: only its pieces are drawn.
@@ -1173,6 +1231,14 @@ struct WallDiagram: View {
             Canvas { ctx, size in draw(ctx, size, f) }
                 .contentShape(Rectangle())
                 .onTapGesture { loc in
+                    // A size first: tap it to type it (the list below shows the same values).
+                    if let onEdit, let hit = sizeSpots(f).filter({ editKeys[$0.0] != nil })
+                        .min(by: { hypot($0.1.x - loc.x, $0.1.y - loc.y) < hypot($1.1.x - loc.x, $1.1.y - loc.y) }),
+                       hypot(hit.1.x - loc.x, hit.1.y - loc.y) < 34, let key = editKeys[hit.0] {
+                        onEdit(key)
+                        return
+                    }
+                    if sample { return }
                     let x = Double((loc.x - f.ox) / f.sc)
                     let z = Double((f.oy - loc.y) / f.sc)
                     if let onMember, !wall.members.isEmpty {
@@ -1192,6 +1258,28 @@ struct WallDiagram: View {
         } }
         .background(Color.black.opacity(0.25))
         .clipShape(RoundedRectangle(cornerRadius: 10))
+        .opacity(sample ? 0.75 : 1)
+    }
+
+    /// Where each size is written on the drawing.
+    private func sizeSpots(_ f: Frame) -> [(String, CGPoint)] {
+        guard !quickOnly, let first = wall.points.first, let last = wall.points.last else { return [] }
+        let l = wall.length
+        var out: [(String, CGPoint)] = [("length", CGPoint(x: f.ox + CGFloat(l) * f.sc / 2, y: f.oy + 24))]
+        out.append(("left", CGPoint(x: f.ox - 30, y: (f.oy + f.p(0, first.h).y) / 2)))
+        out.append(("right", CGPoint(x: f.p(l, 0).x + 34, y: (f.oy + f.p(l, last.h).y) / 2)))
+        if (kind == .gable || kind == .asymmetric), wall.points.count == 3 {
+            let pk = wall.points[1]
+            out.append(("peak", f.p(pk.x, pk.h).applying(.init(translationX: 0, y: -10))))
+            if kind == .asymmetric { out.append(("peakAt", f.p(pk.x, 0).applying(.init(translationX: -24, y: -8)))) }
+        }
+        if let sec = wall.sections.first(where: { abs($0.angle) > 0.01 }) {
+            let mid = f.p((sec.start.x + sec.end.x) / 2, (sec.start.h + sec.end.h) / 2)
+            let a = f.p(sec.start.x, sec.start.h), e = f.p(sec.end.x, sec.end.h)
+            let slope = abs(e.y - a.y) / max(abs(e.x - a.x), 1)
+            out.append(("slope", mid.applying(.init(translationX: 0, y: -(12 + 24 * min(slope, 3))))))
+        }
+        return out
     }
 
     private func colour(_ r: MemberRole) -> (fill: Double, base: Color) {
@@ -1349,7 +1437,8 @@ struct WallDiagram: View {
         // overall length
         let yb = f.oy + 16
         arrowLine(CGPoint(x: f.ox, y: yb), f.p(l, 0).applying(.init(translationX: 0, y: 16)))
-        label(store.length(l), at: CGPoint(x: f.ox + CGFloat(l) * f.sc / 2, y: yb + 8))
+        label(sample ? (sampleNames["length"] ?? "") : store.length(l), at: CGPoint(x: f.ox + CGFloat(l) * f.sc / 2, y: yb + 8),
+              color: editKeys["length"] != nil ? amber : .white)
         // end heights (custom walls label every point instead)
         if kind == .custom {
             for pt in wall.points {
@@ -1358,10 +1447,12 @@ struct WallDiagram: View {
         } else {
             let first = wall.points[0], last = wall.points[wall.points.count - 1]
             arrowLine(CGPoint(x: f.ox - 14, y: f.oy), CGPoint(x: f.ox - 14, y: f.p(0, first.h).y))
-            label(store.length(first.h), at: CGPoint(x: f.ox - 16, y: (f.oy + f.p(0, first.h).y) / 2), anchor: .trailing)
+            label(sample ? (sampleNames["left"] ?? "") : store.length(first.h), at: CGPoint(x: f.ox - 16, y: (f.oy + f.p(0, first.h).y) / 2),
+                  color: editKeys["left"] != nil ? amber : .white, anchor: .trailing)
             let xr = f.p(l, 0).x + 14
             arrowLine(CGPoint(x: xr, y: f.oy), CGPoint(x: xr, y: f.p(l, last.h).y))
-            label(store.length(last.h), at: CGPoint(x: xr + 2, y: (f.oy + f.p(l, last.h).y) / 2), anchor: .leading)
+            label(sample ? (sampleNames["right"] ?? "") : store.length(last.h), at: CGPoint(x: xr + 2, y: (f.oy + f.p(l, last.h).y) / 2),
+                  color: editKeys["right"] != nil ? amber : .white, anchor: .leading)
         }
         // peak position and height
         if kind == .gable || kind == .asymmetric, wall.points.count == 3 {
@@ -1369,9 +1460,10 @@ struct WallDiagram: View {
             var dash = Path()
             dash.move(to: f.p(pk.x, 0)); dash.addLine(to: f.p(pk.x, pk.h))
             ctx.stroke(dash, with: .color(dim), style: StrokeStyle(lineWidth: 0.6, dash: [3, 3]))
-            label(store.length(pk.h), at: f.p(pk.x, pk.h).applying(.init(translationX: 0, y: -10)), color: amber)
+            label(sample ? (sampleNames["peak"] ?? "") : store.length(pk.h), at: f.p(pk.x, pk.h).applying(.init(translationX: 0, y: -10)), color: amber)
             if kind == .asymmetric {
-                label("↤ " + store.length(pk.x), at: f.p(pk.x, 0).applying(.init(translationX: 4, y: -8)), color: dim, anchor: .trailing)
+                label(sample ? (sampleNames["peakAt"] ?? "") : "↤ " + store.length(pk.x), at: f.p(pk.x, 0).applying(.init(translationX: 4, y: -8)),
+                      color: editKeys["peakAt"] != nil ? amber : dim, anchor: .trailing)
             }
         }
         // slope angles
@@ -1380,7 +1472,8 @@ struct WallDiagram: View {
             let a = f.p(sec.start.x, sec.start.h), e = f.p(sec.end.x, sec.end.h)
             // Lift the label clear of the plate: half the text width rides up the slope.
             let slope = abs(e.y - a.y) / max(abs(e.x - a.x), 1)
-            label(store.number(abs(sec.angle), places: 2) + "°", at: mid.applying(.init(translationX: 0, y: -(12 + 24 * min(slope, 3)))), color: amber)
+            label(sample ? (sampleNames["slope"] ?? "") : store.number(abs(sec.angle), places: 2) + "°",
+                  at: mid.applying(.init(translationX: 0, y: -(12 + 24 * min(slope, 3)))), color: amber)
         }
     }
 }

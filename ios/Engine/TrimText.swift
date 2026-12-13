@@ -137,6 +137,7 @@ enum TrimNames {
 
 enum TrimL10n {
     static let french: [String: String] = [
+        "Tap a size on the drawing, or in the list below, to type it.": "Touche une mesure sur le dessin, ou dans la liste plus bas, pour l'entrer.",
         "Put it in a wall": "La mettre dans un mur",
         "Adds this opening to Whole wall, where you give its place: centre (or an edge) from the left or right end.": "Ajoute cette ouverture au Mur complet, où tu donnes sa place : le centre (ou un côté) depuis le bout gauche ou droit.",
         "The top of the opening is higher than the bottom of the header: lower the opening, or make the wall taller.": "Le haut de l'ouverture dépasse le dessous du linteau : baisse l'ouverture ou monte le mur.",
