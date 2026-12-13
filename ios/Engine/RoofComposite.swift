@@ -118,7 +118,8 @@ enum RoofComposite {
         var rest = poly
         for h in halves {
             let outside = clip(rest, (-h.a, -h.b, -h.c))
-            if abs(area(outside)) > 1e-6 { out.append(outside) }
+            // Slivers from the tie-breaking nudge are dropped: they'd break joining the pieces back up.
+            if abs(area(outside)) > 1e-2 { out.append(outside) }
             rest = clip(rest, h)
             if rest.count < 3 { break }
         }
@@ -127,7 +128,7 @@ enum RoofComposite {
 
     /// Pieces of one plane joined back into outlines (shared edges removed).
     static func merge(_ pieces: [[P2]]) -> [[P2]] {
-        let polys = pieces.map { area($0) < 0 ? Array($0.reversed()) : $0 }.filter { abs(area($0)) > 1e-6 }
+        let polys = pieces.map { area($0) < 0 ? Array($0.reversed()) : $0 }.filter { abs(area($0)) > 1e-2 }
         guard polys.count > 1 else { return polys.map(simplify) }
         let key = { (p: P2) in "\(Int((p.x * 1000).rounded())),\(Int((p.y * 1000).rounded()))" }
         let all = polys.flatMap { $0 }
@@ -181,7 +182,10 @@ enum RoofComposite {
             }
             if loop.count >= 3 { loops.append(simplify(loop)) }
         }
-        return loops.isEmpty ? polys.map(simplify) : loops
+        // Joined outlines must cover the same area as the pieces (all outer loops); otherwise keep the pieces.
+        let total = polys.reduce(0) { $0 + area($1) }, joined = loops.reduce(0) { $0 + area($1) }
+        let closed = loops.allSatisfy { area($0) > 0 }
+        return !loops.isEmpty && closed && abs(joined - total) <= max(1, total * 1e-4) ? loops : polys.map(simplify)
     }
 
     /// Without points on a straight line.
